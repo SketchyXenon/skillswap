@@ -1,0 +1,83 @@
+# Security notes
+
+Alignment with the OWASP API Security Top 10 and the OWASP Top 10:2025, and
+the known gaps. Read this before adding an endpoint.
+
+## Authentication
+
+- DRF token authentication (rest_framework.authtoken) on every endpoint except
+  register, token, programs and skills. Passwords use Django's built-in
+  hasher (argon2 or PBKDF2 depending on Django version), never plaintext, and
+  Django's password validators enforce length and common password checks.
+- Login (POST /auth/token/) returns the same error body whether the username
+  or password is wrong, so it does not enable user enumeration.
+- Registration does reveal uniqueness conflicts (username, email, student_id
+  already taken). Acceptable for a campus tool; a production deployment
+  should return a uniform response and confirm by email. This is the main
+  known authentication gap.
+- Tokens are long lived and do not expire. Mitigation: rotate by deleting the
+  token on logout. Upgrade path: djangorestframework-simplejwt with short
+  access tokens and rotating refresh tokens.
+
+## Authorization
+
+- Default deny: DEFAULT_PERMISSION_CLASSES is IsAuthenticated.
+- Object level checks on every write: offers and needs are owner-only
+  (IsOwnerOrReadOnly); swap requests and sessions are participant-only
+  (IsSwapParty); reviews re-verify participation and session state in the
+  view. Object access always goes through the filtered queryset, so foreign
+  objects return 404, which also hides existence.
+- Function level checks are explicit per action: accept and decline are
+  receiver only, cancel is requester only, and each validates the current
+  status before mutating.
+- Mass assignment is prevented by explicit serializer field allowlists: the
+  user, status, embedding, similarity_score and earned_at fields are never
+  client settable.
+
+## Input handling
+
+- All input is JSON parsed by DRF and validated by typed serializers; the ORM
+  parameterizes every query, so SQL injection is not reachable through the
+  API. There is no raw SQL in the codebase.
+- React escapes rendered strings by default; no dangerouslySetInnerHTML is
+  used, so stored XSS through descriptions or comments is not possible.
+- The embedding API URL is configured server side only; user text is sent to
+  it, but users cannot choose the destination (no SSRF surface from input).
+
+## Abuse protection
+
+- DRF throttling: anonymous 30 per minute, authenticated 120 per minute
+  (DEFAULT_THROTTLE_RATES). Tighten per endpoint in production; auth
+  endpoints deserve the strictest limits.
+- Pagination caps list sizes; query limits (RECOMMENDATION_LIMIT) bound the
+  matching cost. The matching recompute is O(needs x offers) per user, which
+  stays cheap at campus scale but is the endpoint to rate limit hardest if
+  the catalog grows.
+
+## Transport and headers
+
+- SECURE_CONTENT_TYPE_NOSNIFF, X-Frame-Options DENY, SameSite Lax cookies are
+  set. With DEBUG false the settings also enable HSTS-style cookie security
+  and SSL redirect; TLS terminates at the reverse proxy in a real deployment.
+- Secrets come from environment variables (.env, never committed). The
+  repo ships .env.example only.
+
+## Logging
+
+- django.request logs 4xx and 5xx with paths at INFO level via the console
+  formatter configured in settings. No tokens or passwords are logged by the
+  application code.
+- Gap: there is no alerting pipeline. A production deployment should ship
+  logs to a sink and alert on 401 or 403 spikes and failed login rates.
+
+## Checklist for new endpoints
+
+1. Authentication on, object level authorization re-checked against the
+   caller, not the URL.
+2. Serializer allowlist explicit; never trust client supplied ownership,
+   status or computed fields.
+3. Validation errors return field messages, not stack traces (DEBUG false in
+   production).
+4. New expensive queries get a limit and the throttle check.
+5. A test covers the negative path (wrong user, wrong state) alongside the
+   happy path.

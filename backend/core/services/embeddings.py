@@ -1,0 +1,41 @@
+"""
+Text embedding pipeline for the AI matching feature.
+
+Two modes:
+- EMBEDDING_API_URL set: POST {"text": ...} to that endpoint, expect a JSON
+  list of floats back. Use this in production with a real embedding model.
+- Empty (default): an offline deterministic vectorizer (hash bag of words).
+  It is a placeholder so the whole pipeline works with no external service;
+  swap in a real model by setting the env var, no code changes needed.
+"""
+import hashlib
+import json
+import urllib.request
+
+from django.conf import settings
+
+
+def _local_vector(text, dim):
+    """Deterministic bag-of-words hash vector, L2 normalized."""
+    vec = [0.0] * dim
+    for token in ''.join(c if c.isalnum() else ' ' for c in (text or '').lower()).split():
+        digest = hashlib.md5(token.encode()).digest()
+        index = int.from_bytes(digest[:4], 'big') % dim
+        vec[index] += 1.0
+    norm = sum(v * v for v in vec) ** 0.5
+    return [v / norm for v in vec] if norm else vec
+
+
+def embed_text(text):
+    """Return an embedding vector for the given text (list of floats)."""
+    if settings.EMBEDDING_API_URL:
+        request = urllib.request.Request(
+            settings.EMBEDDING_API_URL,
+            data=json.dumps({'text': text}).encode(),
+            headers={'Content-Type': 'application/json'})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            vector = json.loads(response.read())
+        if not isinstance(vector, list) or not all(isinstance(v, (int, float)) for v in vector):
+            raise ValueError('Embedding API returned a non-vector payload')
+        return vector
+    return _local_vector(text, settings.EMBEDDING_DIM)

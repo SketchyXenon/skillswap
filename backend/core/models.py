@@ -1,0 +1,218 @@
+"""
+SkillSwap data model. Mirrors the ERD: 12 tables, explicit db_table names.
+Arrows run parent to child; the child holds the foreign key.
+"""
+from django.contrib.auth.models import AbstractUser
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models
+
+
+class Program(models.Model):
+    code = models.CharField(max_length=20, unique=True)
+    name = models.CharField(max_length=100)
+
+    class Meta:
+        db_table = 'programs'
+
+    def __str__(self):
+        return self.code
+
+
+class User(AbstractUser):
+    class Role(models.TextChoices):
+        STUDENT = 'STUDENT'
+        INSTRUCTOR = 'INSTRUCTOR'
+        ADMIN = 'ADMIN'
+
+    email = models.EmailField(unique=True)
+    student_id = models.CharField(max_length=30, unique=True)
+    role = models.CharField(max_length=12, choices=Role.choices, default=Role.STUDENT)
+    program = models.ForeignKey(Program, on_delete=models.PROTECT, related_name='users')
+    year_level = models.PositiveSmallIntegerField(null=True, blank=True)
+    bio = models.TextField(blank=True)
+
+    class Meta:
+        db_table = 'users'
+
+    def __str__(self):
+        return f"{self.username} ({self.student_id})"
+
+
+class Skill(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    category = models.CharField(max_length=60, blank=True)
+    program = models.ForeignKey(Program, on_delete=models.PROTECT, related_name='skills')
+
+    class Meta:
+        db_table = 'skills'
+
+    def __str__(self):
+        return self.name
+
+
+class SkillOffer(models.Model):  # what a student can teach
+    class Level(models.TextChoices):
+        BEGINNER = 'BEGINNER'
+        INTERMEDIATE = 'INTERMEDIATE'
+        ADVANCED = 'ADVANCED'
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='offers')
+    skill = models.ForeignKey(Skill, on_delete=models.PROTECT, related_name='offers')
+    description = models.TextField()
+    level = models.CharField(max_length=12, choices=Level.choices, default=Level.BEGINNER)
+    availability = models.CharField(max_length=120, blank=True)
+    embedding = models.JSONField(null=True, blank=True)  # AI text embedding
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        db_table = 'skill_offers'
+        constraints = [models.UniqueConstraint(fields=['user', 'skill'], name='uniq_offer_user_skill')]
+
+    def __str__(self):
+        return f"{self.user} teaches {self.skill}"
+
+
+class SkillNeed(models.Model):  # what a student wants to learn
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='needs')
+    skill = models.ForeignKey(Skill, on_delete=models.PROTECT, related_name='needs')
+    description = models.TextField(blank=True)
+    embedding = models.JSONField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'skill_needs'
+        constraints = [models.UniqueConstraint(fields=['user', 'skill'], name='uniq_need_user_skill')]
+
+    def __str__(self):
+        return f"{self.user} needs {self.skill}"
+
+
+class SwapRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'PENDING'
+        ACCEPTED = 'ACCEPTED'
+        DECLINED = 'DECLINED'
+        CANCELLED = 'CANCELLED'
+        COMPLETED = 'COMPLETED'
+
+    requester = models.ForeignKey(User, on_delete=models.PROTECT, related_name='sent_requests')
+    receiver = models.ForeignKey(User, on_delete=models.PROTECT, related_name='received_requests')
+    offered_offer = models.ForeignKey(SkillOffer, on_delete=models.PROTECT, related_name='offered_in')
+    requested_offer = models.ForeignKey(SkillOffer, on_delete=models.PROTECT, related_name='requested_in')
+    message = models.TextField(blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'swap_requests'
+
+    def __str__(self):
+        return f"{self.requester} -> {self.receiver} ({self.status})"
+
+
+class SwapSession(models.Model):  # one swap = two sessions, one per direction
+    class Direction(models.TextChoices):
+        REQUESTER_TEACHES = 'REQUESTER_TEACHES'
+        RECEIVER_TEACHES = 'RECEIVER_TEACHES'
+
+    class Status(models.TextChoices):
+        SCHEDULED = 'SCHEDULED'
+        DONE = 'DONE'
+        CANCELLED = 'CANCELLED'
+
+    swap_request = models.ForeignKey(SwapRequest, on_delete=models.CASCADE, related_name='sessions')
+    direction = models.CharField(max_length=20, choices=Direction.choices)
+    scheduled_at = models.DateTimeField()
+    duration_mins = models.PositiveSmallIntegerField(default=60)
+    location = models.CharField(max_length=120, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.SCHEDULED)
+
+    class Meta:
+        db_table = 'sessions'
+
+    def participants(self):
+        return [self.swap_request.requester, self.swap_request.receiver]
+
+    def participants_ids(self):
+        return [self.swap_request.requester_id, self.swap_request.receiver_id]
+
+    def other_participant(self, user):
+        return self.swap_request.receiver if \
+            user.id == self.swap_request.requester_id else self.swap_request.requester
+
+    def __str__(self):
+        return f"{self.swap_request_id} {self.direction} @ {self.scheduled_at:%Y-%m-%d %H:%M}"
+
+
+class Review(models.Model):
+    session = models.ForeignKey(SwapSession, on_delete=models.CASCADE, related_name='reviews')
+    reviewer = models.ForeignKey(User, on_delete=models.PROTECT, related_name='reviews_written')
+    reviewee = models.ForeignKey(User, on_delete=models.PROTECT, related_name='reviews_received')
+    rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
+    comment = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'reviews'
+        constraints = [models.UniqueConstraint(fields=['session', 'reviewer'], name='uniq_review_per_session')]
+
+    def __str__(self):
+        return f"{self.reviewer} rated {self.reviewee} {self.rating}/5"
+
+
+class Recommendation(models.Model):  # cached cosine-similarity matches
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='recommendations')
+    skill_offer = models.ForeignKey(SkillOffer, on_delete=models.CASCADE, related_name='recommendations')
+    similarity_score = models.FloatField()
+    generated_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'recommendations'
+        constraints = [models.UniqueConstraint(fields=['user', 'skill_offer'], name='uniq_recommendation')]
+
+    def __str__(self):
+        return f"{self.user} <- {self.skill_offer} ({self.similarity_score:.2f})"
+
+
+class Achievement(models.Model):  # badge catalog
+    class Criteria(models.TextChoices):
+        SESSIONS_COMPLETED = 'SESSIONS_COMPLETED'
+        STREAK_WEEKS = 'STREAK_WEEKS'
+        FIVE_STAR_REVIEWS = 'FIVE_STAR_REVIEWS'
+
+    code = models.SlugField(max_length=50, unique=True)
+    name = models.CharField(max_length=100)
+    description = models.TextField()
+    criteria = models.CharField(max_length=20, choices=Criteria.choices)
+    threshold = models.PositiveIntegerField()  # e.g. 10 sessions, 4 weeks
+
+    class Meta:
+        db_table = 'achievements'
+
+    def __str__(self):
+        return self.name
+
+
+class UserAchievement(models.Model):  # badge earned by a user
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='user_achievements')
+    achievement = models.ForeignKey(Achievement, on_delete=models.CASCADE, related_name='awards')
+    earned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'user_achievements'
+        constraints = [models.UniqueConstraint(fields=['user', 'achievement'], name='uniq_user_achievement')]
+
+    def __str__(self):
+        return f"{self.user} earned {self.achievement}"
+
+
+class Streak(models.Model):  # consecutive weeks with at least one completed session
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='streak')
+    current_count = models.PositiveIntegerField(default=0)
+    longest_count = models.PositiveIntegerField(default=0)
+    last_activity_date = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'streaks'
+
+    def __str__(self):
+        return f"{self.user}: {self.current_count} weeks"

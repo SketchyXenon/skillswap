@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../api.js'
+import { Card, Error, Field } from '../components/ui.jsx'
+
+export default function Needs() {
+  const [needs, setNeeds] = useState([])
+  const [skills, setSkills] = useState([])
+  const [form, setForm] = useState({ skill_id: '', description: '' })
+  const [error, setError] = useState(null)
+  const [notice, setNotice] = useState('')
+
+  const load = useCallback(() => {
+    Promise.all([api('/needs/?mine=1'), api('/skills/')])
+      .then(([needList, skillList]) => { setNeeds(needList); setSkills(skillList) })
+      .catch(setError)
+  }, [])
+
+  useEffect(load, [load])
+
+  const addNeed = async (event) => {
+    event.preventDefault()
+    setError(null)
+    try {
+      await api('/needs/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) } })
+      setForm({ skill_id: '', description: '' })
+      setNotice('Need posted. Check Matches to see who can teach it.')
+      load()
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  const removeNeed = async (need) => {
+    setError(null)
+    try {
+      await api(`/needs/${need.id}/`, { method: 'DELETE' })
+      load()
+    } catch (err) {
+      setError(err)
+    }
+  }
+
+  return (
+    <>
+      <h1>Skills I want to learn</h1>
+      <p className="muted">Needs feed the AI matching engine, so describe what you want to learn.</p>
+      <Error error={error} />
+      {notice && <p className="muted">{notice}</p>}
+      <div className="grid">
+        <Card title="Post a new need">
+          <form onSubmit={addNeed} className="inline-form">
+            <Field label="Skill">
+              <select value={form.skill_id} required
+                onChange={(e) => setForm({ ...form, skill_id: e.target.value })}>
+                <option value="">Choose a skill</option>
+                {skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            </Field>
+            <Field label="What do you want to learn?">
+              <textarea rows={3} value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="e.g. Python basics for automating reports" />
+            </Field>
+            <button type="submit">Post need</button>
+          </form>
+        </Card>
+        <Card title={`My needs (${needs.length})`}>
+          {needs.length === 0 && <p className="muted">No needs yet.</p>}
+          {needs.map((n) => (
+            <div key={n.id} className="list-item">
+              <div>
+                <strong>{n.skill.name}</strong>
+                <p className="muted">{n.description || 'No description.'}</p>
+              </div>
+              <button className="danger" onClick={() => removeNeed(n)}>Delete</button>
+            </div>
+          ))}
+        </Card>
+      </div>
+    </>
+  )
+}
