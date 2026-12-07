@@ -105,3 +105,38 @@ Second pass per the playbook (failing-first regression tests, then fixes):
   by unit behavior on sqlite (where locks are no-ops); true concurrency was
   not load-tested here - worth a quick two-terminal double-accept check on
   your MySQL machine before trusting it under production load.
+
+## 2026-12-07 validation pass: student ID scheme and strict field validation
+
+- Student ID is now a strict scheme: exactly 7 digits starting with the
+  school code 324 (e.g. 3240000), enforced at model level (RegexValidator,
+  max_length 7) and surfaced through the API by DRF. Unique-constraint
+  messages were moved onto the model fields because DRF builds
+  UniqueValidator messages from model error_messages, not serializer
+  extra_kwargs; API and admin now show the same wording.
+- Model-level validation added: year_level 1 to 6, bio max 500,
+  offer/need/review comment descriptions max 500, swap message max 300,
+  session duration 15 to 240 minutes, achievement threshold at least 1.
+  Migration core 0002 carries the schema change (student_id varchar(7)).
+- Serializer-level messages made precise and specific: minimum description
+  lengths with explanations of why (the matcher scores the text), custom
+  messages for every bound. Blank student IDs are rejected outright
+  (allow_blank would have skipped the format validator entirely; caught by
+  the tests).
+- seed_demo and tests updated to the new format (3240001/2/3, monotonic
+  sequence for ORM users). Smoke script registers 3240400.
+- Docs updated: api-reference.md (register contract, logout endpoint),
+  database-design.md (users row).
+- Verification: suite 28 -> 40 tests, all green; smoke 21/21 on a fresh
+  database; live probes confirm each new message verbatim; zero em dashes
+  in any user-facing string (grep sweep); zero 500s in the server log.
+
+## 2026-12-07 follow-up: year level capped at 4
+
+- YEAR_LEVEL_MAX reduced from 6 to 4. The limit lives in one constant in
+  core/models.py; the serializer message now derives from the constant
+  (f-string) and the admin validator follows it, so a future change is a
+  single line. Migration core 0003 records the validator change.
+- Test boundary updated (5 rejected, message says "cannot exceed 4").
+  Docs updated: api-reference.md and database-design.md now say 1 to 4.
+- Verification: suite 40/40 green.

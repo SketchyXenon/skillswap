@@ -14,8 +14,9 @@ count, next, previous and results. Custom APIViews return plain arrays.
 
 | Method and path | Auth | Purpose |
 |---|---|---|
-| POST /api/auth/register/ | public | Create account. Body: username, email, password, student_id, program (id), year_level, bio, role. Returns token and user. |
+| POST /api/auth/register/ | public | Create account. Body: username (min 3 chars), email, password, student_id (7 digits, school code 324 first, e.g. 3240000, unique), program (id), year_level (1 to 4), bio (max 500 chars). Role is not accepted: every self-registered account is a STUDENT. Returns token and user. |
 | POST /api/auth/token/ | public | Log in with username and password. Returns token. |
+| POST /api/auth/logout/ | token | Delete the caller's token. Returns 204. |
 | GET /api/auth/me/ | token | Current user with nested program and streak. |
 
 ## Catalog
