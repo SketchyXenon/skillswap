@@ -25,22 +25,63 @@ export default function Login() {
   }
 
   return (
-    <main className="page narrow">
-      <h1>SkillSwap</h1>
-      <p className="muted">Teach one skill, learn another. Log in to continue.</p>
-      <form onSubmit={submit} className="card">
-        <Error error={error} />
-        <Field label="Username">
-          <input value={form.username} autoComplete="username" required
-            onChange={(e) => setForm({ ...form, username: e.target.value })} />
-        </Field>
-        <Field label="Password">
-          <input type="password" value={form.password} autoComplete="current-password" required
-            onChange={(e) => setForm({ ...form, password: e.target.value })} />
-        </Field>
-        <button type="submit" disabled={busy}>{busy ? 'Logging in...' : 'Log in'}</button>
-        <p className="muted">No account yet? <Link to="/register">Register</Link></p>
-      </form>
+    <main className="auth-layout">
+      <div className="auth-container">
+        {/* Left Brand Panel */}
+        <section className="auth-brand">
+          <div className="brand-badge">SkillSwap</div>
+          <h1>Teach one skill, learn another.</h1>
+          <p className="brand-subtitle">
+            Connect with peers, trade knowledge, and track your learning sessions in one place.
+          </p>
+          <ul className="brand-perks">
+            <li>Offer what you know and request what you want to learn</li>
+            <li>Match with verified skill partners</li>
+            <li>Schedule sessions and earn achievements</li>
+          </ul>
+        </section>
+
+        {/* Right Login Form */}
+        <section className="auth-form-panel">
+          <div className="auth-header">
+            <h2>Welcome to SkillSwap</h2>
+            <p className="muted">Log in to your account to continue.</p>
+          </div>
+
+          <form onSubmit={submit} className="auth-form">
+            <Error error={error} />
+
+            <Field label="Username">
+              <input
+                value={form.username}
+                autoComplete="username"
+                placeholder="Enter your username"
+                required
+                onChange={(e) => setForm({ ...form, username: e.target.value })}
+              />
+            </Field>
+
+            <Field label="Password">
+              <input
+                type="password"
+                value={form.password}
+                autoComplete="current-password"
+                placeholder="••••••••"
+                required
+                onChange={(e) => setForm({ ...form, password: e.target.value })}
+              />
+            </Field>
+
+            <button type="submit" className="btn-primary-full" disabled={busy}>
+              {busy ? 'Logging in...' : 'Log in'}
+            </button>
+
+            <p className="muted auth-footer">
+              No account yet? <Link to="/register">Create an account</Link>
+            </p>
+          </form>
+        </section>
+      </div>
     </main>
   )
 }
