@@ -1,7 +1,7 @@
 """Achievement awarding. Evaluates badge criteria after key events."""
-from django.db.models import Count, Q
+from django.db.models import Q
 
-from ..models import Achievement, Review, SwapSession, UserAchievement
+from ..models import Achievement, Review, Streak, SwapSession, UserAchievement
 
 
 def _count_sessions(user):
@@ -14,9 +14,16 @@ def _count_five_star_reviews(user):
     return Review.objects.filter(reviewee=user, rating=5).count()
 
 
+def _count_streak_weeks(user):
+    # Users created outside the API (seed_demo, admin) may have no Streak
+    # row yet; user.streak would raise RelatedObjectDoesNotExist -> 500.
+    streak = Streak.objects.filter(user=user).first()
+    return streak.current_count if streak else 0
+
+
 _METRICS = {
     Achievement.Criteria.SESSIONS_COMPLETED: _count_sessions,
-    Achievement.Criteria.STREAK_WEEKS: lambda user: user.streak.current_count,
+    Achievement.Criteria.STREAK_WEEKS: _count_streak_weeks,
     Achievement.Criteria.FIVE_STAR_REVIEWS: _count_five_star_reviews,
 }
 

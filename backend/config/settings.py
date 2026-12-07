@@ -72,6 +72,9 @@ else:
             'PASSWORD': os.environ.get('DB_PASSWORD', ''),
             'HOST': os.environ.get('DB_HOST', '127.0.0.1'),
             'PORT': os.environ.get('DB_PORT', '3306'),
+            # Reuse connections between requests: a fresh TCP handshake per
+            # request is pure latency overhead against local MySQL.
+            'CONN_MAX_AGE': int(os.environ.get('DB_CONN_MAX_AGE', '60')),
             'OPTIONS': {
                 'charset': 'utf8mb4',
                 'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
@@ -106,7 +109,8 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
-    # Abuse protection: tighter limits belong on auth endpoints in production.
+    # Abuse protection: registration and token login use the tighter 'auth'
+    # scope (credential stuffing defense), everything else the general rates.
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
         'rest_framework.throttling.UserRateThrottle',
@@ -114,6 +118,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'anon': '30/min',
         'user': '120/min',
+        'auth': '10/min',
     },
 }
 
@@ -122,6 +127,8 @@ REST_FRAMEWORK = {
 EMBEDDING_API_URL = os.environ.get('EMBEDDING_API_URL', '')
 EMBEDDING_DIM = int(os.environ.get('EMBEDDING_DIM', '64'))
 RECOMMENDATION_LIMIT = int(os.environ.get('RECOMMENDATION_LIMIT', '20'))
+# How long cached recommendations stay fresh before a read recomputes them.
+RECOMMENDATION_REFRESH_TTL = int(os.environ.get('RECOMMENDATION_REFRESH_TTL', '60'))
 
 LOGGING = {
     'version': 1,
@@ -135,8 +142,8 @@ LOGGING = {
     'root': {'handlers': ['console'], 'level': 'INFO'},
 }
 
-# Security headers (defense in depth; TLS terminates at the proxy in prod).
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'

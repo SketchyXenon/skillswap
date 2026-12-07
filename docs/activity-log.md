@@ -35,3 +35,73 @@ so future changes can be traced.
 - No notification surface (email or in-app); requests pages act as the inbox.
 - Pagination behavior tests and a double-accept concurrency test are listed
   as the next tests to add in docs/testing-guide.md.
+
+## 2026-12-07 backend hardening and optimization pass
+
+Changes guided by the engineering playbook (AGENT.md and 01-07 reference files):
+
+- Security: register and token login moved onto a dedicated ScopedRateThrottle
+  'auth' scope (10/min), tighter than the global anon rate (credential stuffing
+  defense, 06-security-architecture SS7); added SECURE_REFERRER_POLICY.
+  EMBEDDING_API_URL is validated as http(s) only (outbound call allowlist).
+- Correctness: registration now wraps user + streak + token in one transaction
+  (no half-created accounts); swap accept uses a conditional
+  filter(status=PENDING).update() so two concurrent accepts cannot both flip
+  the status (TOCTOU, 06 SS6); session 'done' wraps streak, achievements and
+  swap completion in a transaction; sessions can no longer be rescheduled into
+  the past (serializer validation).
+- Performance: GET /api/recommendations/ no longer recomputes on every read -
+  a TTL (RECOMMENDATION_REFRESH_TTL env, default 60s) serves the cache until
+  stale; offer/need create and update compute the embedding from validated
+  data before saving (one DB write instead of save-then-update);
+  refresh_recommendations returns early when the user has no needs instead of
+  backfilling every other user's offers; removed dead _other helper on the
+  session viewset.
+- Tests: 5 regression tests added (accept of non-pending request, reschedule
+  validation, recommendation cache served without recompute, no-needs early
+  exit skips embedding backfill, register throttled after a burst). Suite grew
+  from 17 to 22 tests, all green on sqlite.
+- Verification: full suite 22/22 pass, manage.py check clean, live runserver
+  smoke test (scripts/smoke_test.sh in the workspace) covers 18 checks across
+  auth, offers, swap flow, sessions, reviews, throttling and security headers;
+  ORM state after the smoke run confirmed embeddings on every offer, cached
+  recommendations, updated streaks and awarded badges.
+- Note: mysqlclient is still in requirements.txt for the MySQL (ERD) path but
+  is not needed for the sqlite fallback used here.
+
+## 2026-12-07 hardening pass: hidden bugs fixed, logout, MySQL robustness
+
+Second pass per the playbook (failing-first regression tests, then fixes):
+
+- BOPLA fix: 'role' removed from RegisterSerializer bindable fields. Self
+  registration always creates a STUDENT; passing role=ADMIN in the payload is
+  now ignored (was: created a working admin account).
+- 500 crash fix: evaluate_achievements read user.streak directly, which raises
+  RelatedObjectDoesNotExist for users without a Streak row (seed_demo/admin
+  created users). The streak metric now uses a tolerant lookup (0 if missing).
+  seed_demo also creates Streak rows now, matching the register API invariant.
+- TTL cache fix: Recommendation.generated_at is auto_now_add, so the refresh
+  path never reset it and the staleness check recomputed on every read once
+  the first rows aged past the TTL. refresh now sets generated_at explicitly.
+  refresh also prunes rows that fell out of the top set (inactive/dead offers),
+  and recommendations_stale treats cached rows pointing at deactivated offers
+  as stale so the prune actually runs on read.
+- MySQL race hardening: update_streak_for_completed_session locks the Streak
+  row with select_for_update (prevents lost increments under concurrent
+  completions; no-op on sqlite); the done action re-reads the swap request
+  with select_for_update so the COMPLETED transition cannot be missed under
+  REPEATABLE READ snapshots. accept already used a conditional update.
+- Perf: offer/need PATCH recomputes the embedding only when skill or
+  description actually changed (saves an API call per cosmetic update when a
+  live embedding endpoint is configured).
+- Feature: POST /api/auth/logout/ deletes the caller's token (204).
+- MySQL: CONN_MAX_AGE=60 (DB_CONN_MAX_AGE env) reuses connections.
+- Verification: suite 22 -> 28 tests, all green (6 red first, per regression
+  discipline); live smoke re-run 21/21 including new role-guard and logout
+  checks; server log shows zero 500s; edge probes (double done, cancel
+  completed swap, stranger session access 404, no-needs recommendations [])
+  all behave as designed.
+- Honest limitation: the select_for_update paths are verified by design and
+  by unit behavior on sqlite (where locks are no-ops); true concurrency was
+  not load-tested here - worth a quick two-terminal double-accept check on
+  your MySQL machine before trusting it under production load.

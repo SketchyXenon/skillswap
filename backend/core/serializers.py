@@ -1,5 +1,6 @@
 """Explicit serializer allowlists: never bind client input straight to models."""
 from django.contrib.auth.password_validation import validate_password
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import (Achievement, Program, Recommendation, Review, Skill,
@@ -24,7 +25,9 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        fields = ['username', 'email', 'password', 'student_id', 'role',
+        # 'role' is deliberately not bindable (BOPLA): self-registration
+        # always creates a STUDENT. Role changes are an admin action.
+        fields = ['username', 'email', 'password', 'student_id',
                   'program', 'year_level', 'bio']
 
     def validate_password(self, value):
@@ -147,6 +150,13 @@ class SwapSessionSerializer(serializers.ModelSerializer):
         fields = ['id', 'swap_request', 'direction', 'scheduled_at',
                   'duration_mins', 'location', 'status']
         read_only_fields = ['status']
+
+    def validate_scheduled_at(self, value):
+        # A reschedule into the past would instantly make the session stale.
+        if value <= timezone.now():
+            raise serializers.ValidationError(
+                'scheduled_at must be in the future.')
+        return value
 
 
 class ReviewSerializer(serializers.ModelSerializer):

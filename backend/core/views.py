@@ -12,6 +12,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import (Achievement, Program, Recommendation, Review, Skill,
@@ -26,22 +27,43 @@ from .serializers import (AchievementSerializer, ProgramSerializer,
                           UserSerializer)
 from .services.achievements import evaluate_achievements
 from .services.embeddings import embed_text
-from .services.matching import refresh_recommendations
+from .services.matching import recommendations_stale, refresh_recommendations
 from .services.streaks import update_streak_for_completed_session
 
 
 class RegisterView(APIView):
+    """Registration and token login are abuse magnets (credential stuffing):
+    they get their own tighter throttle scope, tighter than the global anon one."""
     permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth'
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        Streak.objects.get_or_create(user=user)
-        token, _ = Token.objects.get_or_create(user=user)
+        # Streak and token belong to the user: create all three or none.
+        with transaction.atomic():
+            user = serializer.save()
+            Streak.objects.get_or_create(user=user)
+            token, _ = Token.objects.get_or_create(user=user)
         return Response({'token': token.key,
                          'user': UserSerializer(user).data},
                         status=status.HTTP_201_CREATED)
+
+
+class LoginView(ObtainAuthToken):
+    """Same tighter throttle scope as registration."""
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth'
+
+
+class LogoutView(APIView):
+    """Invalidates the caller's token, so a leaked one dies immediately."""
+
+    def post(self, request):
+        Token.objects.filter(user=request.user).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class MeView(APIView):
@@ -70,6 +92,26 @@ class SkillList(APIView):
         return Response(SkillSerializer(skills, many=True).data)
 
 
+def _embedding_text(skill, description):
+    return f"{skill.name} {description or ''}"
+
+
+def _reembed(serializer):
+    """Embedding only when the embedded text actually changed.
+
+    Returns the embedding kwarg for serializer.save(): a new vector when
+    skill or description changed, nothing (keep the stored one) otherwise.
+    With a live embedding API every avoided call is real cost saved.
+    """
+    data = serializer.validated_data
+    instance = serializer.instance
+    skill = data.get('skill', instance.skill)
+    description = data.get('description', instance.description)
+    if skill == instance.skill and description == instance.description:
+        return {}
+    return {'embedding': embed_text(_embedding_text(skill, description))}
+
+
 class SkillOfferViewSet(viewsets.ModelViewSet):
     serializer_class = SkillOfferSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
@@ -85,16 +127,17 @@ class SkillOfferViewSet(viewsets.ModelViewSet):
             qs = qs.filter(skill_id=params['skill'])
         return qs.order_by('-id')
 
-    def _save_with_embedding(self, serializer):
-        offer = serializer.save(user=self.request.user)
-        offer.embedding = embed_text(f"{offer.skill.name} {offer.description}")
-        offer.save(update_fields=['embedding'])
-
     def perform_create(self, serializer):
-        self._save_with_embedding(serializer)
+        # Embedding is computed from validated data before saving: one write
+        # instead of save-then-update, and the row is never without a vector.
+        serializer.save(
+            user=self.request.user,
+            embedding=embed_text(_embedding_text(
+                serializer.validated_data['skill'],
+                serializer.validated_data.get('description', ''))))
 
     def perform_update(self, serializer):
-        self._save_with_embedding(serializer)
+        serializer.save(**_reembed(serializer))
 
 
 class SkillNeedViewSet(viewsets.ModelViewSet):
@@ -111,14 +154,14 @@ class SkillNeedViewSet(viewsets.ModelViewSet):
         return qs.order_by('-id')
 
     def perform_create(self, serializer):
-        need = serializer.save(user=self.request.user)
-        need.embedding = embed_text(f"{need.skill.name} {need.description}")
-        need.save(update_fields=['embedding'])
+        serializer.save(
+            user=self.request.user,
+            embedding=embed_text(_embedding_text(
+                serializer.validated_data['skill'],
+                serializer.validated_data.get('description', ''))))
 
     def perform_update(self, serializer):
-        need = serializer.save()
-        need.embedding = embed_text(f"{need.skill.name} {need.description}")
-        need.save(update_fields=['embedding'])
+        serializer.save(**_reembed(serializer))
 
 
 class SwapRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
@@ -156,11 +199,15 @@ class SwapRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         if swap.receiver_id != request.user.id:
             return Response({'detail': 'Only the receiver can accept.'},
                             status=status.HTTP_403_FORBIDDEN)
-        if swap.status != SwapRequest.Status.PENDING:
+        # Conditional update instead of check-then-save: two concurrent
+        # accepts cannot both flip the status (TOCTOU protection).
+        flipped = SwapRequest.objects.filter(
+            pk=swap.pk, status=SwapRequest.Status.PENDING).update(
+            status=SwapRequest.Status.ACCEPTED)
+        if not flipped:
             return Response({'detail': 'Only a pending request can be accepted.'},
                             status=status.HTTP_400_BAD_REQUEST)
-        swap.status = SwapRequest.Status.ACCEPTED
-        swap.save(update_fields=['status'])
+        swap.refresh_from_db(fields=['status'])
         start = timezone.now() + timedelta(days=7)  # placeholder schedule; reschedule via PATCH
         SwapSession.objects.bulk_create([
             SwapSession(swap_request=swap, direction=SwapSession.Direction.REQUESTER_TEACHES,
@@ -213,10 +260,6 @@ class SwapSessionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
             Q(swap_request__requester=user) | Q(swap_request__receiver=user)
         ).select_related('swap_request__requester', 'swap_request__receiver')
 
-    def _other(self, session, user):
-        return session.swap_request.receiver if \
-            user.id == session.swap_request.requester_id else session.swap_request.requester
-
     def perform_update(self, serializer):
         session = serializer.instance
         if session.status != SwapSession.Status.SCHEDULED:
@@ -229,18 +272,23 @@ class SwapSessionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         if session.status != SwapSession.Status.SCHEDULED:
             return Response({'detail': 'Only a scheduled session can be marked done.'},
                             status=status.HTTP_400_BAD_REQUEST)
-        session.status = SwapSession.Status.DONE
-        session.save(update_fields=['status'])
-        awarded = {}
-        for participant in session.participants():
-            update_streak_for_completed_session(participant)
-            awarded[participant.username] = [a.name for a in evaluate_achievements(participant)]
-        request_obj = session.swap_request
-        both_done = not request_obj.sessions.exclude(
-            status=SwapSession.Status.DONE).exists()
-        if both_done and request_obj.status == SwapRequest.Status.ACCEPTED:
-            request_obj.status = SwapRequest.Status.COMPLETED
-            request_obj.save(update_fields=['status'])
+        # Streak, achievements and swap completion update together: a partial
+        # write here would leave the badge/streak state inconsistent.
+        with transaction.atomic():
+            session.status = SwapSession.Status.DONE
+            session.save(update_fields=['status'])
+            awarded = {}
+            for participant in session.participants():
+                update_streak_for_completed_session(participant)
+                awarded[participant.username] = [
+                    a.name for a in evaluate_achievements(participant)]
+            request_obj = SwapRequest.objects.select_for_update().get(
+                pk=session.swap_request_id)
+            both_done = not request_obj.sessions.exclude(
+                status=SwapSession.Status.DONE).exists()
+            if both_done and request_obj.status == SwapRequest.Status.ACCEPTED:
+                request_obj.status = SwapRequest.Status.COMPLETED
+                request_obj.save(update_fields=['status'])
         return Response({'session': SwapSessionSerializer(session).data,
                          'new_achievements': awarded})
 
@@ -291,7 +339,10 @@ class ReviewViewSet(mixins.ListModelMixin, mixins.CreateModelMixin,
 
 class RecommendationsView(APIView):
     def get(self, request):
-        refresh_recommendations(request.user)
+        # Recomputing every read scores offers x needs and rewrites up to
+        # RECOMMENDATION_LIMIT rows. Only refresh when the cache went stale.
+        if recommendations_stale(request.user):
+            refresh_recommendations(request.user)
         return Response(RecommendationSerializer(
             Recommendation.objects.filter(user=request.user)
             .select_related('skill_offer__skill', 'skill_offer__user')

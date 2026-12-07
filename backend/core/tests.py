@@ -1,13 +1,16 @@
 """Test suite: model rules, permissions, swap flow, streaks, achievements, matching."""
 from datetime import timedelta
+from unittest import mock
 
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from core.models import (Achievement, Program, Review, Skill, SkillNeed,
-                         SkillOffer, Streak, SwapRequest, SwapSession, User)
+from core.models import (Achievement, Program, Recommendation, Review, Skill,
+                         SkillNeed, SkillOffer, Streak, SwapRequest,
+                         SwapSession, User)
 from core.services.matching import cosine_similarity, refresh_recommendations
 from core.services.streaks import update_streak_for_completed_session
 
@@ -67,6 +70,33 @@ class AuthTests(BaseTestCase):
         self.assertEqual(me.data['username'], 'ana')
         self.assertIn('streak', me.data)
 
+    def test_register_throttled_after_burst(self):
+        # Regression: registration uses the tighter 'auth' scope, so an
+        # abusive burst gets 429 well before the general anon limit.
+        cache.clear()
+        payload = {'username': 'x', 'email': 'not-an-email'}  # always invalid
+        statuses = [self.client.post('/api/auth/register/', payload).status_code
+                    for _ in range(11)]
+        self.assertEqual(statuses[-1], 429)
+        self.assertEqual(statuses[0], 400)
+        cache.clear()
+
+    def test_register_cannot_self_assign_admin_role(self):
+        # Regression (BOPLA): role is not a bindable registration field;
+        # every self-registered account is a STUDENT.
+        response = self.client.post('/api/auth/register/', {
+            'username': 'eve', 'email': 'eve@cot.edu', 'password': 'S3cure-pass!',
+            'student_id': '2024-eve', 'program': self.program.id,
+            'role': 'ADMIN'})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(User.objects.get(username='eve').role, User.Role.STUDENT)
+
+    def test_logout_invalidates_token(self):
+        self.auth(self.ana)
+        self.assertEqual(self.client.post('/api/auth/logout/').status_code, 204)
+        self.assertFalse(Token.objects.filter(user=self.ana).exists())
+        self.assertEqual(self.client.get('/api/auth/me/').status_code, 401)
+
 
 class OfferTests(BaseTestCase):
     def test_create_offer_generates_embedding(self):
@@ -89,6 +119,24 @@ class OfferTests(BaseTestCase):
         response = self.client.patch(f'/api/offers/{self.ana_offer.id}/',
                                      {'description': 'hacked'})
         self.assertIn(response.status_code, (403, 404))
+
+    def test_patch_without_content_change_skips_embedding(self):
+        # Regression: embedding is only recomputed when the text actually
+        # changes; a PATCH of availability/is_active must not re-embed.
+        self.ana_offer.embedding = [0.5] * 64
+        self.ana_offer.save()
+        self.auth(self.ana)
+        with mock.patch('core.views.embed_text', return_value=[0.9] * 64) as embed:
+            response = self.client.patch(f'/api/offers/{self.ana_offer.id}/',
+                                         {'availability': 'Fridays'},
+                                         format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(embed.called)
+            response = self.client.patch(f'/api/offers/{self.ana_offer.id}/',
+                                         {'description': 'Advanced Python scripting'},
+                                         format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(embed.called)
 
 
 class SwapFlowTests(BaseTestCase):
@@ -133,6 +181,111 @@ class SwapFlowTests(BaseTestCase):
         detail = self.client.get(f'/api/swap-requests/{response.data["id"]}/')
         self.assertEqual(detail.status_code, 404)
 
+    def test_accepting_non_pending_request_rejected(self):
+        # Regression: the conditional-update accept must refuse a request
+        # whose status is no longer pending (declined here). The receiver
+        # tries to accept, so the receiver check passes and the status
+        # guard is what must reject it.
+        response = self.create_swap()
+        swap_id = response.data['id']
+        self.auth(self.bert)
+        self.client.post(f'/api/swap-requests/{swap_id}/decline/')
+        self.assertEqual(
+            self.client.post(f'/api/swap-requests/{swap_id}/accept/').status_code,
+            400)
+
+
+class SessionThrottleTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        # Throttle counters live in the cache and would leak across tests.
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_reschedule_into_past_rejected(self):
+        self.auth(self.ana)
+        session = SwapSession.objects.create(
+            swap_request=SwapRequest.objects.create(
+                requester=self.ana, receiver=self.bert,
+                offered_offer=self.ana_offer, requested_offer=self.bert_offer,
+                status=SwapRequest.Status.ACCEPTED),
+            direction=SwapSession.Direction.REQUESTER_TEACHES,
+            scheduled_at=timezone.now() + timedelta(days=2))
+        past = self.client.patch(f'/api/sessions/{session.id}/',
+                                 {'scheduled_at': '2020-01-01T00:00:00Z'},
+                                 format='json')
+        self.assertEqual(past.status_code, 400)
+        future = self.client.patch(f'/api/sessions/{session.id}/',
+                                   {'scheduled_at': (timezone.now()
+                                                     + timedelta(days=3)).isoformat()},
+                                   format='json')
+        self.assertEqual(future.status_code, 200)
+
+
+class RecommendationCacheTests(BaseTestCase):
+    def test_cached_recommendations_served_without_recompute(self):
+        SkillNeed.objects.create(user=self.bert, skill=self.python,
+                                 description='Learn Python basics for data work')
+        refresh_recommendations(self.bert)
+        self.auth(self.bert)
+        # A fresh cache is served as-is: no refresh call on the read path.
+        with override_settings(RECOMMENDATION_REFRESH_TTL=9999), \
+                mock.patch('core.views.refresh_recommendations') as refresh:
+            self.client.get('/api/recommendations/')
+            self.assertFalse(refresh.called)
+        # TTL=0 marks the cache instantly stale, so the read recomputes.
+        with override_settings(RECOMMENDATION_REFRESH_TTL=0), \
+                mock.patch('core.views.refresh_recommendations') as refresh:
+            self.client.get('/api/recommendations/')
+            self.assertTrue(refresh.called)
+
+    def test_user_without_needs_gets_empty_and_no_backfill(self):
+        # No needs: nothing to score, and other users' offers are not
+        # backfilled with embeddings for nothing. Ana's own offer already
+        # carries a vector, so no embed_text call happens anywhere.
+        self.ana_offer.embedding = [0.1] * 64
+        self.ana_offer.save()
+        with mock.patch('core.services.matching.embed_text') as embed:
+            refresh_recommendations(self.ana)
+        self.assertFalse(self.ana.recommendations.exists())
+        self.assertFalse(embed.called)
+
+    def test_refresh_bumps_generated_at_so_ttl_cache_works(self):
+        # Regression: generated_at is auto_now_add, so an update_or_create
+        # refresh used to leave it in the past and the staleness check kept
+        # recomputing on every read forever. A refresh must reset the TTL.
+        SkillNeed.objects.create(user=self.bert, skill=self.python,
+                                 description='Learn Python basics for data work')
+        refresh_recommendations(self.bert)
+        Recommendation.objects.filter(user=self.bert).update(
+            generated_at=timezone.now() - timedelta(seconds=120))
+        self.auth(self.bert)
+        self.client.get('/api/recommendations/')  # stale -> refresh
+        ages = [(timezone.now() - r.generated_at).total_seconds()
+                for r in self.bert.recommendations.all()]
+        self.assertTrue(ages and max(ages) <= 60, f'generated_at not bumped: {ages}')
+        # Now the cache counts as fresh: the next read must not recompute.
+        with mock.patch('core.views.refresh_recommendations') as refresh:
+            self.client.get('/api/recommendations/')
+            self.assertFalse(refresh.called)
+
+    def test_deactivated_offers_pruned_from_cache(self):
+        # Regression: rows for offers that became inactive were served
+        # forever because refresh only upserts new winners.
+        SkillNeed.objects.create(user=self.bert, skill=self.python,
+                                 description='Learn Python basics for data work')
+        refresh_recommendations(self.bert)
+        self.ana_offer.is_active = False
+        self.ana_offer.save()
+        self.auth(self.bert)
+        response = self.client.get('/api/recommendations/')
+        offer_ids = [r['offer']['id'] for r in response.data]
+        self.assertNotIn(self.ana_offer.id, offer_ids)
+        self.assertFalse(self.bert.recommendations.filter(
+            skill_offer=self.ana_offer).exists())
+
 
 class SessionReviewTests(BaseTestCase):
     def setUp(self):
@@ -175,6 +328,20 @@ class SessionReviewTests(BaseTestCase):
         duplicate = self.client.post('/api/reviews/',
                                      {'session': self.session.id, 'rating': 4})
         self.assertEqual(duplicate.status_code, 400)
+
+    def test_reviewing_user_without_streak_row_does_not_crash(self):
+        # Regression: a user created outside the API (e.g. by seed_demo or
+        # the admin) has no Streak row. Reviewing them must not 500.
+        Achievement.objects.get_or_create(code='streak-1', defaults={
+            'name': 'Consistent', 'description': 'One week streak',
+            'criteria': Achievement.Criteria.STREAK_WEEKS, 'threshold': 1})
+        self.assertFalse(Streak.objects.filter(user=self.ana).exists())
+        self.session.status = SwapSession.Status.DONE
+        self.session.save()
+        self.auth(self.bert)
+        response = self.client.post('/api/reviews/',
+                                    {'session': self.session.id, 'rating': 4})
+        self.assertEqual(response.status_code, 201)
 
 
 class StreakAchievementTests(BaseTestCase):

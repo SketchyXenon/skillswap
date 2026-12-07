@@ -13,6 +13,7 @@ import json
 import urllib.request
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 
 
 def _local_vector(text, dim):
@@ -29,6 +30,11 @@ def _local_vector(text, dim):
 def embed_text(text):
     """Return an embedding vector for the given text (list of floats)."""
     if settings.EMBEDDING_API_URL:
+        # Only http(s) is allowed: the URL is operator-supplied config, but
+        # guard it anyway so a typo like file:// cannot exfiltrate data.
+        if not settings.EMBEDDING_API_URL.lower().startswith(('http://', 'https://')):
+            raise ImproperlyConfigured(
+                'EMBEDDING_API_URL must start with http:// or https://')
         request = urllib.request.Request(
             settings.EMBEDDING_API_URL,
             data=json.dumps({'text': text}).encode(),
