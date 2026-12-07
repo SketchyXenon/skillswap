@@ -5,7 +5,7 @@ from rest_framework import serializers
 
 from .models import (Achievement, Program, Recommendation, Review, Skill,
                      SkillNeed, SkillOffer, Streak, SwapRequest, SwapSession,
-                     User)
+                     User, YEAR_LEVEL_MAX)
 
 
 class ProgramSerializer(serializers.ModelSerializer):
@@ -29,6 +29,23 @@ class RegisterSerializer(serializers.ModelSerializer):
         # always creates a STUDENT. Role changes are an admin action.
         fields = ['username', 'email', 'password', 'student_id',
                   'program', 'year_level', 'bio']
+        extra_kwargs = {
+            'username': {'min_length': 3,
+                         'error_messages': {
+                             'min_length': 'Username must be at least 3 characters.'}},
+            # Blank must NOT be allowed: with allow_blank DRF skips the
+            # format validator entirely and an empty ID would pass.
+            'student_id': {'error_messages': {
+                'max_length': 'Student ID must be exactly 7 digits, for '
+                              'example 3240000.'}},
+            # Messages derive from the model constants, so changing
+            # YEAR_LEVEL_MAX in models.py updates the wording automatically.
+            'year_level': {'error_messages': {
+                'min_value': 'Year level must be at least 1.',
+                'max_value': f'Year level cannot exceed {YEAR_LEVEL_MAX}.'}},
+            'bio': {'max_length': 500, 'error_messages': {
+                'max_length': 'Bio cannot exceed 500 characters.'}},
+        }
 
     def validate_password(self, value):
         validate_password(value)
@@ -56,6 +73,15 @@ class SkillOfferSerializer(serializers.ModelSerializer):
         model = SkillOffer
         fields = ['id', 'user', 'skill', 'skill_id', 'description', 'level',
                   'availability', 'is_active']
+        extra_kwargs = {
+            'description': {'min_length': 10, 'max_length': 500,
+                            'error_messages': {
+                                'min_length': 'Describe your offer in at least '
+                                              '10 characters so matches can be scored.',
+                                'max_length': 'Description cannot exceed 500 characters.'}},
+            'availability': {'max_length': 120, 'error_messages': {
+                'max_length': 'Availability cannot exceed 120 characters.'}},
+        }
 
     def validate_skill_id(self, value):
         # Assignable only to the requesting user (mass assignment guard).
@@ -80,6 +106,15 @@ class SkillNeedSerializer(serializers.ModelSerializer):
     class Meta:
         model = SkillNeed
         fields = ['id', 'skill', 'skill_id', 'description']
+        extra_kwargs = {
+            # Optional, but when provided it must carry real content: the
+            # matcher scores the text, so "please" matches nothing.
+            'description': {'min_length': 10, 'max_length': 500,
+                            'error_messages': {
+                                'min_length': 'Describe what you want to learn in '
+                                              'at least 10 characters.',
+                                'max_length': 'Description cannot exceed 500 characters.'}},
+        }
 
     def validate(self, attrs):
         user = self.context['request'].user
@@ -113,6 +148,10 @@ class SwapRequestCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = SwapRequest
         fields = ['requested_offer_id', 'offered_offer_id', 'message']
+        extra_kwargs = {
+            'message': {'max_length': 300, 'error_messages': {
+                'max_length': 'Message cannot exceed 300 characters.'}},
+        }
 
     def validate_offered_offer_id(self, offer):
         user = self.context['request'].user
@@ -150,6 +189,13 @@ class SwapSessionSerializer(serializers.ModelSerializer):
         fields = ['id', 'swap_request', 'direction', 'scheduled_at',
                   'duration_mins', 'location', 'status']
         read_only_fields = ['status']
+        extra_kwargs = {
+            'location': {'max_length': 120, 'error_messages': {
+                'max_length': 'Location cannot exceed 120 characters.'}},
+            'duration_mins': {'error_messages': {
+                'min_value': 'Sessions must run at least 15 minutes.',
+                'max_value': 'Sessions cannot run longer than 240 minutes.'}},
+        }
 
     def validate_scheduled_at(self, value):
         # A reschedule into the past would instantly make the session stale.
@@ -169,6 +215,10 @@ class ReviewSerializer(serializers.ModelSerializer):
         model = Review
         fields = ['id', 'session', 'reviewer', 'reviewee', 'rating', 'comment', 'created_at']
         read_only_fields = ['reviewee']
+        extra_kwargs = {
+            'comment': {'max_length': 500, 'error_messages': {
+                'max_length': 'Comment cannot exceed 500 characters.'}},
+        }
 
     def validate_rating(self, value):
         if not 1 <= value <= 5:

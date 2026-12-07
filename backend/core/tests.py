@@ -1,8 +1,10 @@
 """Test suite: model rules, permissions, swap flow, streaks, achievements, matching."""
+import itertools
 from datetime import timedelta
 from unittest import mock
 
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
@@ -14,11 +16,15 @@ from core.models import (Achievement, Program, Recommendation, Review, Skill,
 from core.services.matching import cosine_similarity, refresh_recommendations
 from core.services.streaks import update_streak_for_completed_session
 
+# Monotonic 7-digit student IDs for ORM-created users; explicit IDs used by
+# registration payloads live in the 32407xx/32409xx ranges to avoid overlap.
+_STUDENT_ID_SEQ = itertools.count(3240010)
+
 
 def make_user(name, program):
     return User.objects.create_user(
         username=name, email=f'{name}@cot.edu', password='Passw0rd!123',
-        student_id=f'2024-{name}', program=program)
+        student_id=str(next(_STUDENT_ID_SEQ)), program=program)
 
 
 class BaseTestCase(TestCase):
@@ -52,7 +58,7 @@ class AuthTests(BaseTestCase):
     def test_register_creates_user_token_and_streak(self):
         response = self.client.post('/api/auth/register/', {
             'username': 'dan', 'email': 'dan@cot.edu', 'password': 'S3cure-pass!',
-            'student_id': '2024-dan', 'program': self.program.id})
+            'student_id': '3240990', 'program': self.program.id})
         self.assertEqual(response.status_code, 201)
         self.assertIn('token', response.data)
         user = User.objects.get(username='dan')
@@ -86,7 +92,7 @@ class AuthTests(BaseTestCase):
         # every self-registered account is a STUDENT.
         response = self.client.post('/api/auth/register/', {
             'username': 'eve', 'email': 'eve@cot.edu', 'password': 'S3cure-pass!',
-            'student_id': '2024-eve', 'program': self.program.id,
+            'student_id': '3240991', 'program': self.program.id,
             'role': 'ADMIN'})
         self.assertEqual(response.status_code, 201)
         self.assertEqual(User.objects.get(username='eve').role, User.Role.STUDENT)
@@ -96,6 +102,147 @@ class AuthTests(BaseTestCase):
         self.assertEqual(self.client.post('/api/auth/logout/').status_code, 204)
         self.assertFalse(Token.objects.filter(user=self.ana).exists())
         self.assertEqual(self.client.get('/api/auth/me/').status_code, 401)
+
+
+def register_payload(**overrides):
+    payload = {'username': 'val', 'email': 'val@cot.edu', 'password': 'S3cure-pass!',
+               'student_id': '3240777', 'program': None}
+    payload.update(overrides)
+    return payload
+
+
+class ValidationTests(BaseTestCase):
+    """Strict input validation: student ID scheme and field bounds."""
+
+    def setUp(self):
+        super().setUp()
+        # Several registration attempts per test: keep the auth throttle
+        # counters from bleeding between tests (they live in the cache).
+        cache.clear()
+        self.payload = register_payload(program=self.program.id)
+
+    def tearDown(self):
+        cache.clear()
+
+    def register(self, **overrides):
+        return self.client.post('/api/auth/register/', self.payload | overrides)
+
+    def test_student_id_scheme_enforced(self):
+        bad_ids = {
+            '32400001': 'too long',
+            '324000': 'too short',
+            '1230000': 'wrong school code',
+            '32400a0': 'letters',
+            '324 000': 'spaces',
+        }
+        for student_id, case in bad_ids.items():
+            with self.subTest(case=case):
+                response = self.register(student_id=student_id,
+                                         username=f'u{case[:6]}',
+                                         email=f'{case[:3]}-{case[-3:]}@cot.edu')
+                self.assertEqual(response.status_code, 400, case)
+                self.assertIn('3240000', str(response.data))
+        # Blank is rejected outright (allowing it would skip the format check).
+        response = self.register(student_id='', username='ublank',
+                                 email='blank@cot.edu')
+        self.assertEqual(response.status_code, 400)
+
+    def test_student_id_valid_accepted(self):
+        response = self.register(username='val1', email='val1@cot.edu')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(User.objects.get(username='val1').student_id, '3240777')
+
+    def test_student_id_duplicate_message(self):
+        self.register(username='first', email='first@cot.edu')
+        response = self.register(username='second', email='second@cot.edu')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('That student ID is already registered.', str(response.data))
+
+    def test_student_id_enforced_at_model_level(self):
+        # Not just the API: full_clean holds admin and shell writes too.
+        user = User(username='raw', email='raw@cot.edu',
+                    student_id='1234567', program=self.program)
+        with self.assertRaises(ValidationError) as ctx:
+            user.full_clean()
+        self.assertIn('student_id', ctx.exception.message_dict)
+
+    def test_year_level_bounds(self):
+        response = self.register(username='y0', email='y0@cot.edu', year_level=0)
+        self.assertIn('at least 1', str(response.data))
+        # One past the current YEAR_LEVEL_MAX (4) must be rejected.
+        response = self.register(username='y7', email='y7@cot.edu', year_level=5)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('cannot exceed 4', str(response.data))
+
+    def test_bio_max_length(self):
+        response = self.register(username='b1', email='b1@cot.edu',
+                                 bio='x' * 501)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('500 characters', str(response.data))
+
+    def test_offer_description_min_length(self):
+        self.auth(self.bert)
+        response = self.client.post('/api/offers/', {
+            'skill_id': self.python.id, 'description': 'short'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('at least 10', str(response.data))
+
+    def test_need_description_optional_but_meaningful(self):
+        self.auth(self.ana)
+        response = self.client.post('/api/needs/', {
+            'skill_id': self.guitar.id, 'description': ''})
+        self.assertEqual(response.status_code, 201)  # blank stays allowed
+        response = self.client.post('/api/needs/', {
+            'skill_id': self.python.id, 'description': 'guitar'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('at least 10', str(response.data))
+
+    def test_swap_message_max_length(self):
+        self.auth(self.ana)
+        response = self.client.post('/api/swap-requests/', {
+            'requested_offer_id': self.bert_offer.id,
+            'offered_offer_id': self.ana_offer.id,
+            'message': 'm' * 301})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('300 characters', str(response.data))
+
+    def test_session_duration_bounds(self):
+        response = self.create_swap()
+        self.auth(self.bert)
+        self.client.post(f'/api/swap-requests/{response.data["id"]}/accept/')
+        session = SwapSession.objects.filter(
+            swap_request_id=response.data['id']).first()
+        self.auth(self.ana)
+        for mins, expected, fragment in [(5, 400, 'at least 15'),
+                                         (300, 400, '240'),
+                                         (90, 200, '')]:
+            response = self.client.patch(
+                f'/api/sessions/{session.id}/', {'duration_mins': mins},
+                format='json')
+            self.assertEqual(response.status_code, expected, mins)
+            if fragment:
+                self.assertIn(fragment, str(response.data))
+
+    def test_review_comment_max_length(self):
+        self.session = SwapSession.objects.create(
+            swap_request=SwapRequest.objects.create(
+                requester=self.ana, receiver=self.bert,
+                offered_offer=self.ana_offer, requested_offer=self.bert_offer,
+                status=SwapRequest.Status.ACCEPTED),
+            direction=SwapSession.Direction.REQUESTER_TEACHES,
+            scheduled_at=timezone.now())
+        self.session.status = SwapSession.Status.DONE
+        self.session.save()
+        self.auth(self.bert)
+        response = self.client.post('/api/reviews/', {
+            'session': self.session.id, 'rating': 4, 'comment': 'c' * 501})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('500 characters', str(response.data))
+
+    def test_no_em_dash_in_validation_errors(self):
+        response = self.register(student_id='1234567')
+        body = str(response.data)
+        self.assertNotIn('\u2014', body)
 
 
 class OfferTests(BaseTestCase):

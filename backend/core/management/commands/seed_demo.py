@@ -33,9 +33,9 @@ BADGES = [
 ]
 
 DEMO_USERS = [
-    ('ana', 'ana@cot.edu', '2024-0001', 'I can teach Python and want to learn guitar.'),
-    ('bert', 'bert@cot.edu', '2024-0002', 'I can teach guitar and want to learn Python.'),
-    ('cely', 'cely@cot.edu', '2024-0003', 'I can teach Excel and want to learn web design.'),
+    ('ana', 'ana@cot.edu', '3240001', 'I can teach Python and want to learn guitar.'),
+    ('bert', 'bert@cot.edu', '3240002', 'I can teach guitar and want to learn Python.'),
+    ('cely', 'cely@cot.edu', '3240003', 'I can teach Excel and want to learn web design.'),
 ]
 
 
