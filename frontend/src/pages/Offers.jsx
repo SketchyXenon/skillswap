@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Card, Error, Field } from '../components/ui.jsx'
-import SwapRequestForm from '../components/SwapRequestForm.jsx'
 
 const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
 
@@ -9,7 +8,6 @@ export default function Offers() {
   const [offers, setOffers] = useState([])
   const [mine, setMine] = useState([])
   const [skills, setSkills] = useState([])
-  const [requesting, setRequesting] = useState(null)
   const [form, setForm] = useState({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
@@ -58,7 +56,7 @@ export default function Offers() {
   return (
     <>
       <h1>Skill offers</h1>
-      <p className="muted">What students can teach. Request a swap with any active offer.</p>
+      <p className="muted">What students can teach.</p>
       <Error error={error} />
       {notice && <p className="muted">{notice}</p>}
       <div className="grid">
@@ -114,11 +112,6 @@ export default function Offers() {
             <span className="tag">{o.level}</span>
             <p>{o.description}</p>
             <p className="muted">by {o.user}{o.availability ? ` - ${o.availability}` : ''}</p>
-            {requesting?.id === o.id
-              ? <SwapRequestForm offer={o} myOffers={mine.filter((m) => m.is_active)}
-                  onDone={() => { setRequesting(null); setNotice('Swap request sent.') }}
-                  onCancel={() => setRequesting(null)} />
-              : <button onClick={() => setRequesting(o)}>Request swap</button>}
           </Card>
         ))}
       </div>
