@@ -10,7 +10,7 @@ export default function Offers() {
   const [skills, setSkills] = useState([])
   const [form, setForm] = useState({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
   const [error, setError] = useState(null)
-  const [notice, setNotice] = useState('')
+  const [showSuccess, setShowSuccess] = useState(false) /*replace the noticetype with modal*/
 
   const load = useCallback(() => {
     Promise.all([api('/offers/'), api('/offers/?mine=1'), api('/skills/')])
@@ -26,7 +26,7 @@ export default function Offers() {
     try {
       await api('/offers/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) } })
       setForm({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
-      setNotice('Offer posted.')
+      setShowSuccess(true)
       load()
     } catch (err) {
       setError(err)
@@ -58,7 +58,6 @@ export default function Offers() {
       <h1>Skill Offers</h1>
       <p className="muted">What students can teach.</p>
       <Error error={error} />
-      {notice && <p className="muted">{notice}</p>}
       <div className="grid grid-lg">
         <Card title="Post a new offer">
           <form onSubmit={addOffer} className="inline-form">
@@ -115,6 +114,23 @@ export default function Offers() {
           </Card>
         ))}
       </div>
+        {showSuccess && (
+        <div className="modal-backdrop" onClick={() => setShowSuccess(false)}>
+          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="offer-success-title" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-icon ok" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor"
+                strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            </div>
+            <h3 className="modal-title" id="offer-success-title">Offer Posted!</h3>
+            <p className="modal-body">Your skill offer has been published and is now visible to other students.</p>
+            <div className="modal-actions">
+              <button className="btn-primary-full" onClick={() => setShowSuccess(false)}>Got it</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }
