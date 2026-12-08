@@ -55,11 +55,11 @@ export default function Offers() {
 
   return (
     <>
-      <h1>Skill offers</h1>
+      <h1>Skill Offers</h1>
       <p className="muted">What students can teach.</p>
       <Error error={error} />
       {notice && <p className="muted">{notice}</p>}
-      <div className="grid">
+      <div className="grid grid-lg">
         <Card title="Post a new offer">
           <form onSubmit={addOffer} className="inline-form">
             <Field label="Skill">
@@ -70,7 +70,7 @@ export default function Offers() {
               </select>
             </Field>
             <Field label="Description">
-              <textarea required rows={3} value={form.description}
+              <textarea required rows={4} value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="What exactly will you teach?" />
             </Field>
@@ -84,7 +84,7 @@ export default function Offers() {
               <input value={form.availability} placeholder="Weeknights, weekends..."
                 onChange={(e) => setForm({ ...form, availability: e.target.value })} />
             </Field>
-            <button type="submit">Post offer</button>
+            <button type="submit" className="btn-primary-full">Post offer</button>
           </form>
         </Card>
         <Card title={`My offers (${mine.length})`}>
