@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework.authtoken',
     'core',
+    'ai',
     'corsheaders',
 ]
 
@@ -125,6 +126,9 @@ REST_FRAMEWORK = {
         'anon': '30/min',
         'user': '120/min',
         'auth': '10/min',
+        # Each AI call costs money and holds a worker for up to
+        # AI_TIMEOUT seconds, so it gets the tightest scope.
+        'ai': os.environ.get('AI_RATE', '10/min'),
     },
 }
 
@@ -135,6 +139,27 @@ EMBEDDING_DIM = int(os.environ.get('EMBEDDING_DIM', '64'))
 RECOMMENDATION_LIMIT = int(os.environ.get('RECOMMENDATION_LIMIT', '20'))
 # How long cached recommendations stay fresh before a read recomputes them.
 RECOMMENDATION_REFRESH_TTL = int(os.environ.get('RECOMMENDATION_REFRESH_TTL', '60'))
+
+# AI module (app `ai`): an OpenAI-compatible chat and embeddings API. Empty
+# AI_API_KEY = AI features off (status endpoint reports it, calls get 503).
+# AI_BASE_URL works with OpenAI, Groq, OpenRouter, Gemini's compatible
+# endpoint, or a local Ollama (http://127.0.0.1:11434/v1).
+AI_API_KEY = os.environ.get('AI_API_KEY', '')
+AI_BASE_URL = os.environ.get('AI_BASE_URL', 'https://api.openai.com/v1')
+AI_MODEL = os.environ.get('AI_MODEL', 'gpt-4o-mini')
+# Empty = embeddings keep using EMBEDDING_API_URL or the offline vectorizer.
+AI_EMBEDDING_MODEL = os.environ.get('AI_EMBEDDING_MODEL', '')
+AI_TIMEOUT = int(os.environ.get('AI_TIMEOUT', '20'))
+# When true (default), an unavailable provider or a reply that keeps
+# failing the guardrails is answered by the deterministic mock assistant
+# instead of an error (docs/architecture.md, AI failure modes).
+AI_MOCK_FALLBACK = os.environ.get('AI_MOCK_FALLBACK', 'true').lower() == 'true'
+AI_MAX_TOKENS = int(os.environ.get('AI_MAX_TOKENS', '400'))
+AI_MAX_OUTPUT_CHARS = int(os.environ.get('AI_MAX_OUTPUT_CHARS', '1500'))
+# Circuit breaker: after this many consecutive failures the AI module fails
+# fast (502, no outbound call) for the cooldown period.
+AI_BREAKER_FAILURES = int(os.environ.get('AI_BREAKER_FAILURES', '3'))
+AI_BREAKER_COOLDOWN = int(os.environ.get('AI_BREAKER_COOLDOWN', '60'))
 
 LOGGING = {
     'version': 1,
