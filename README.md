@@ -222,12 +222,12 @@ pip install <package_name>
 
 Commonly missing packages:
 
-| Package               | Install command                    |
-| --------------------- | ---------------------------------- |
-| `django`              | `pip install django==4.2.16`       |
-| `djangorestframework` | `pip install djangorestframework`  |
-| `pymysql`             | `pip install pymysql`              |
-| `python-dotenv`       | `pip install python-dotenv`        |
+| Package               | Install command                   |
+| --------------------- | --------------------------------- |
+| `django`              | `pip install django==4.2.16`      |
+| `djangorestframework` | `pip install djangorestframework` |
+| `pymysql`             | `pip install pymysql`             |
+| `python-dotenv`       | `pip install python-dotenv`       |
 
 ### `NotSupportedError: MySQL 8.4 or later is required`
 
@@ -255,7 +255,7 @@ If `pip` reports packages as "already satisfied" at system paths such as `AppDat
 Remove-Item -Recurse -Force .venv
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
+pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn  Pillow django-cors-headers
 pip list
 ```
 
