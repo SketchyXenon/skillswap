@@ -175,7 +175,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1      # PowerShell (CMD: .venv\Scripts\activate)
 
 # 3. Install dependencies
-pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
+pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow django-cors-headers
 
 # 4. Configure the environment (then edit .env)
 cp .env.example .env
