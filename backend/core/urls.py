@@ -1,11 +1,11 @@
 from django.urls import include, path
-from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.routers import DefaultRouter
 
-from .views import (AchievementsView, MeView, ProgramList,
-                    RecommendationsView, RegisterView, ReviewViewSet,
-                    SkillList, SkillNeedViewSet, SkillOfferViewSet,
-                    StreakView, SwapRequestViewSet, SwapSessionViewSet)
+from .views import (AchievementsView, LoginView, LogoutView, MeView,
+                    ProgramList, RecommendationsView, RegisterView,
+                    ReviewViewSet, SkillList, SkillNeedViewSet,
+                    SkillOfferViewSet, StreakView, SwapRequestViewSet,
+                    SwapSessionViewSet)
 
 router = DefaultRouter()
 router.register('offers', SkillOfferViewSet, basename='offers')
@@ -16,7 +16,8 @@ router.register('reviews', ReviewViewSet, basename='reviews')
 
 urlpatterns = [
     path('auth/register/', RegisterView.as_view(), name='register'),
-    path('auth/token/', ObtainAuthToken.as_view(), name='login'),
+    path('auth/token/', LoginView.as_view(), name='login'),
+    path('auth/logout/', LogoutView.as_view(), name='logout'),
     path('auth/me/', MeView.as_view(), name='me'),
     path('programs/', ProgramList.as_view(), name='programs'),
     path('skills/', SkillList.as_view(), name='skills'),

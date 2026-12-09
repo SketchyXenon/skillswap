@@ -16,7 +16,9 @@ Browser (React + Vite)
   ▼
 Vite dev proxy ──► Django + DRF  ──► MySQL
                     │
-                    └──► services: embeddings, matching, streaks, achievements
+                    ├──► services: embeddings, matching, streaks, achievements
+                    │
+                    └──► ai app ──► AI provider (OpenAI-compatible API)
 ```
 
 In development the Vite proxy forwards /api to Django, so the browser sees a
@@ -56,6 +58,57 @@ which is instant and needs no worker, but the first request after many writes
 is slower. The scoring is O(needs x offers) per user, fine at club scale. The
 recommendations table is a write through cache: stale rows are possible by
 design and refreshed on every call.
+
+## The AI module (app `ai`)
+
+A separate Django app for generative features, mounted at /api/ai/. It is
+the only code that talks to a large language model.
+
+- `client.py`: stdlib HTTP client for an OpenAI-compatible API (chat and
+  embeddings). One provider interface covers OpenAI, Groq, OpenRouter,
+  Gemini's compatible endpoint and local Ollama. No new dependency.
+- `prompts.py`: prompt templates. This is the trust boundary: everything a
+  user typed is fenced in <user_input> tags and declared as data.
+- `guardrails.py`: deterministic checks on every reply. Scope: the prompts
+  tell the model to lead with the OFF_TOPIC sentinel when the request
+  leaves SkillSwap's world, and the sentinel becomes a fixed 400 message
+  (the refusal text is never shown). Profanity: a word list with leetspeak,
+  plural and letter-repeat normalization on word boundaries, so "class"
+  and "assess" stay clean. A reply failing the filter is regenerated once,
+  then the mock serves. Profane draft notes are refused before any call.
+- `mock.py`: a deterministic mock assistant. With AI_MOCK_FALLBACK=true
+  (default) it answers whenever the provider is unconfigured, unreachable,
+  breaker-open, or its output keeps failing the guardrails. Responses
+  carry `source: mock` so the frontend can say so honestly.
+- `services.py`: one function per feature, each with output validation and
+  an audit row.
+- `views.py`: four endpoints under the `ai` throttle scope.
+- `models.py`: `ai_request_logs`, an audit table with no prompt content.
+
+Features: drafting an offer or need description, explaining a match, and a
+study plan for a session.
+
+Embeddings share the provider: with AI_API_KEY and AI_EMBEDDING_MODEL set,
+core.services.embeddings embeds through the AI client, so matching becomes
+semantic instead of the hash placeholder. If the provider fails, the write
+still succeeds with an offline vector. That vector has a different size, so
+it only scores against other fallback vectors (cosine returns 0 across
+sizes) until it is recomputed.
+
+Trade off: AI calls run inside the request. The timeout (AI_TIMEOUT) and
+the circuit breaker bound the damage, but a slow provider still holds a
+worker for up to about twice the timeout because of the single retry.
+Moving generation to a background task is the first change if that hurts.
+
+### AI failure modes
+
+| Failure | Behavior |
+|---|---|
+| AI_API_KEY empty | status reports disabled; calls return 503 with no outbound request |
+| Provider slow | times out after AI_TIMEOUT, one retry, then 502 |
+| Provider down repeatedly | circuit breaker opens after AI_BREAKER_FAILURES calls; requests fail fast with 502 for AI_BREAKER_COOLDOWN seconds |
+| Provider returns junk or a stub | rejected by the client or service; 502; audited |
+| Provider key invalid | 502 with a generic message; the provider's error body is logged truncated, never returned |
 
 ## Streak and achievement triggers
 

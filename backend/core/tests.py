@@ -1,21 +1,30 @@
 """Test suite: model rules, permissions, swap flow, streaks, achievements, matching."""
+import itertools
 from datetime import timedelta
+from unittest import mock
 
-from django.test import TestCase
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient
 
-from core.models import (Achievement, Program, Review, Skill, SkillNeed,
-                         SkillOffer, Streak, SwapRequest, SwapSession, User)
+from core.models import (Achievement, Program, Recommendation, Review, Skill,
+                         SkillNeed, SkillOffer, Streak, SwapRequest,
+                         SwapSession, User)
 from core.services.matching import cosine_similarity, refresh_recommendations
 from core.services.streaks import update_streak_for_completed_session
+
+# Monotonic 7-digit student IDs for ORM-created users; explicit IDs used by
+# registration payloads live in the 32407xx/32409xx ranges to avoid overlap.
+_STUDENT_ID_SEQ = itertools.count(3240010)
 
 
 def make_user(name, program):
     return User.objects.create_user(
         username=name, email=f'{name}@cot.edu', password='Passw0rd!123',
-        student_id=f'2024-{name}', program=program)
+        student_id=str(next(_STUDENT_ID_SEQ)), program=program)
 
 
 class BaseTestCase(TestCase):
@@ -49,7 +58,7 @@ class AuthTests(BaseTestCase):
     def test_register_creates_user_token_and_streak(self):
         response = self.client.post('/api/auth/register/', {
             'username': 'dan', 'email': 'dan@cot.edu', 'password': 'S3cure-pass!',
-            'student_id': '2024-dan', 'program': self.program.id})
+            'student_id': '3240990', 'program': self.program.id})
         self.assertEqual(response.status_code, 201)
         self.assertIn('token', response.data)
         user = User.objects.get(username='dan')
@@ -66,6 +75,174 @@ class AuthTests(BaseTestCase):
         me = self.client.get('/api/auth/me/')
         self.assertEqual(me.data['username'], 'ana')
         self.assertIn('streak', me.data)
+
+    def test_register_throttled_after_burst(self):
+        # Regression: registration uses the tighter 'auth' scope, so an
+        # abusive burst gets 429 well before the general anon limit.
+        cache.clear()
+        payload = {'username': 'x', 'email': 'not-an-email'}  # always invalid
+        statuses = [self.client.post('/api/auth/register/', payload).status_code
+                    for _ in range(11)]
+        self.assertEqual(statuses[-1], 429)
+        self.assertEqual(statuses[0], 400)
+        cache.clear()
+
+    def test_register_cannot_self_assign_admin_role(self):
+        # Regression (BOPLA): role is not a bindable registration field;
+        # every self-registered account is a STUDENT.
+        response = self.client.post('/api/auth/register/', {
+            'username': 'eve', 'email': 'eve@cot.edu', 'password': 'S3cure-pass!',
+            'student_id': '3240991', 'program': self.program.id,
+            'role': 'ADMIN'})
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(User.objects.get(username='eve').role, User.Role.STUDENT)
+
+    def test_logout_invalidates_token(self):
+        self.auth(self.ana)
+        self.assertEqual(self.client.post('/api/auth/logout/').status_code, 204)
+        self.assertFalse(Token.objects.filter(user=self.ana).exists())
+        self.assertEqual(self.client.get('/api/auth/me/').status_code, 401)
+
+
+def register_payload(**overrides):
+    payload = {'username': 'val', 'email': 'val@cot.edu', 'password': 'S3cure-pass!',
+               'student_id': '3240777', 'program': None}
+    payload.update(overrides)
+    return payload
+
+
+class ValidationTests(BaseTestCase):
+    """Strict input validation: student ID scheme and field bounds."""
+
+    def setUp(self):
+        super().setUp()
+        # Several registration attempts per test: keep the auth throttle
+        # counters from bleeding between tests (they live in the cache).
+        cache.clear()
+        self.payload = register_payload(program=self.program.id)
+
+    def tearDown(self):
+        cache.clear()
+
+    def register(self, **overrides):
+        return self.client.post('/api/auth/register/', self.payload | overrides)
+
+    def test_student_id_scheme_enforced(self):
+        bad_ids = {
+            '32400001': 'too long',
+            '324000': 'too short',
+            '1230000': 'wrong school code',
+            '32400a0': 'letters',
+            '324 000': 'spaces',
+        }
+        for student_id, case in bad_ids.items():
+            with self.subTest(case=case):
+                response = self.register(student_id=student_id,
+                                         username=f'u{case[:6]}',
+                                         email=f'{case[:3]}-{case[-3:]}@cot.edu')
+                self.assertEqual(response.status_code, 400, case)
+                self.assertIn('3240000', str(response.data))
+        # Blank is rejected outright (allowing it would skip the format check).
+        response = self.register(student_id='', username='ublank',
+                                 email='blank@cot.edu')
+        self.assertEqual(response.status_code, 400)
+
+    def test_student_id_valid_accepted(self):
+        response = self.register(username='val1', email='val1@cot.edu')
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(User.objects.get(username='val1').student_id, '3240777')
+
+    def test_student_id_duplicate_message(self):
+        self.register(username='first', email='first@cot.edu')
+        response = self.register(username='second', email='second@cot.edu')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('That student ID is already registered.', str(response.data))
+
+    def test_student_id_enforced_at_model_level(self):
+        # Not just the API: full_clean holds admin and shell writes too.
+        user = User(username='raw', email='raw@cot.edu',
+                    student_id='1234567', program=self.program)
+        with self.assertRaises(ValidationError) as ctx:
+            user.full_clean()
+        self.assertIn('student_id', ctx.exception.message_dict)
+
+    def test_year_level_bounds(self):
+        response = self.register(username='y0', email='y0@cot.edu', year_level=0)
+        self.assertIn('at least 1', str(response.data))
+        # One past the current YEAR_LEVEL_MAX (4) must be rejected.
+        response = self.register(username='y7', email='y7@cot.edu', year_level=5)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('cannot exceed 4', str(response.data))
+
+    def test_bio_max_length(self):
+        response = self.register(username='b1', email='b1@cot.edu',
+                                 bio='x' * 501)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('500 characters', str(response.data))
+
+    def test_offer_description_min_length(self):
+        self.auth(self.bert)
+        response = self.client.post('/api/offers/', {
+            'skill_id': self.python.id, 'description': 'short'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('at least 10', str(response.data))
+
+    def test_need_description_optional_but_meaningful(self):
+        self.auth(self.ana)
+        response = self.client.post('/api/needs/', {
+            'skill_id': self.guitar.id, 'description': ''})
+        self.assertEqual(response.status_code, 201)  # blank stays allowed
+        response = self.client.post('/api/needs/', {
+            'skill_id': self.python.id, 'description': 'guitar'})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('at least 10', str(response.data))
+
+    def test_swap_message_max_length(self):
+        self.auth(self.ana)
+        response = self.client.post('/api/swap-requests/', {
+            'requested_offer_id': self.bert_offer.id,
+            'offered_offer_id': self.ana_offer.id,
+            'message': 'm' * 301})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('300 characters', str(response.data))
+
+    def test_session_duration_bounds(self):
+        response = self.create_swap()
+        self.auth(self.bert)
+        self.client.post(f'/api/swap-requests/{response.data["id"]}/accept/')
+        session = SwapSession.objects.filter(
+            swap_request_id=response.data['id']).first()
+        self.auth(self.ana)
+        for mins, expected, fragment in [(5, 400, 'at least 15'),
+                                         (300, 400, '240'),
+                                         (90, 200, '')]:
+            response = self.client.patch(
+                f'/api/sessions/{session.id}/', {'duration_mins': mins},
+                format='json')
+            self.assertEqual(response.status_code, expected, mins)
+            if fragment:
+                self.assertIn(fragment, str(response.data))
+
+    def test_review_comment_max_length(self):
+        self.session = SwapSession.objects.create(
+            swap_request=SwapRequest.objects.create(
+                requester=self.ana, receiver=self.bert,
+                offered_offer=self.ana_offer, requested_offer=self.bert_offer,
+                status=SwapRequest.Status.ACCEPTED),
+            direction=SwapSession.Direction.REQUESTER_TEACHES,
+            scheduled_at=timezone.now())
+        self.session.status = SwapSession.Status.DONE
+        self.session.save()
+        self.auth(self.bert)
+        response = self.client.post('/api/reviews/', {
+            'session': self.session.id, 'rating': 4, 'comment': 'c' * 501})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('500 characters', str(response.data))
+
+    def test_no_em_dash_in_validation_errors(self):
+        response = self.register(student_id='1234567')
+        body = str(response.data)
+        self.assertNotIn('\u2014', body)
 
 
 class OfferTests(BaseTestCase):
@@ -89,6 +266,24 @@ class OfferTests(BaseTestCase):
         response = self.client.patch(f'/api/offers/{self.ana_offer.id}/',
                                      {'description': 'hacked'})
         self.assertIn(response.status_code, (403, 404))
+
+    def test_patch_without_content_change_skips_embedding(self):
+        # Regression: embedding is only recomputed when the text actually
+        # changes; a PATCH of availability/is_active must not re-embed.
+        self.ana_offer.embedding = [0.5] * 64
+        self.ana_offer.save()
+        self.auth(self.ana)
+        with mock.patch('core.views.embed_text', return_value=[0.9] * 64) as embed:
+            response = self.client.patch(f'/api/offers/{self.ana_offer.id}/',
+                                         {'availability': 'Fridays'},
+                                         format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(embed.called)
+            response = self.client.patch(f'/api/offers/{self.ana_offer.id}/',
+                                         {'description': 'Advanced Python scripting'},
+                                         format='json')
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(embed.called)
 
 
 class SwapFlowTests(BaseTestCase):
@@ -133,6 +328,111 @@ class SwapFlowTests(BaseTestCase):
         detail = self.client.get(f'/api/swap-requests/{response.data["id"]}/')
         self.assertEqual(detail.status_code, 404)
 
+    def test_accepting_non_pending_request_rejected(self):
+        # Regression: the conditional-update accept must refuse a request
+        # whose status is no longer pending (declined here). The receiver
+        # tries to accept, so the receiver check passes and the status
+        # guard is what must reject it.
+        response = self.create_swap()
+        swap_id = response.data['id']
+        self.auth(self.bert)
+        self.client.post(f'/api/swap-requests/{swap_id}/decline/')
+        self.assertEqual(
+            self.client.post(f'/api/swap-requests/{swap_id}/accept/').status_code,
+            400)
+
+
+class SessionThrottleTests(BaseTestCase):
+    def setUp(self):
+        super().setUp()
+        # Throttle counters live in the cache and would leak across tests.
+        cache.clear()
+
+    def tearDown(self):
+        cache.clear()
+
+    def test_reschedule_into_past_rejected(self):
+        self.auth(self.ana)
+        session = SwapSession.objects.create(
+            swap_request=SwapRequest.objects.create(
+                requester=self.ana, receiver=self.bert,
+                offered_offer=self.ana_offer, requested_offer=self.bert_offer,
+                status=SwapRequest.Status.ACCEPTED),
+            direction=SwapSession.Direction.REQUESTER_TEACHES,
+            scheduled_at=timezone.now() + timedelta(days=2))
+        past = self.client.patch(f'/api/sessions/{session.id}/',
+                                 {'scheduled_at': '2020-01-01T00:00:00Z'},
+                                 format='json')
+        self.assertEqual(past.status_code, 400)
+        future = self.client.patch(f'/api/sessions/{session.id}/',
+                                   {'scheduled_at': (timezone.now()
+                                                     + timedelta(days=3)).isoformat()},
+                                   format='json')
+        self.assertEqual(future.status_code, 200)
+
+
+class RecommendationCacheTests(BaseTestCase):
+    def test_cached_recommendations_served_without_recompute(self):
+        SkillNeed.objects.create(user=self.bert, skill=self.python,
+                                 description='Learn Python basics for data work')
+        refresh_recommendations(self.bert)
+        self.auth(self.bert)
+        # A fresh cache is served as-is: no refresh call on the read path.
+        with override_settings(RECOMMENDATION_REFRESH_TTL=9999), \
+                mock.patch('core.views.refresh_recommendations') as refresh:
+            self.client.get('/api/recommendations/')
+            self.assertFalse(refresh.called)
+        # TTL=0 marks the cache instantly stale, so the read recomputes.
+        with override_settings(RECOMMENDATION_REFRESH_TTL=0), \
+                mock.patch('core.views.refresh_recommendations') as refresh:
+            self.client.get('/api/recommendations/')
+            self.assertTrue(refresh.called)
+
+    def test_user_without_needs_gets_empty_and_no_backfill(self):
+        # No needs: nothing to score, and other users' offers are not
+        # backfilled with embeddings for nothing. Ana's own offer already
+        # carries a vector, so no embed_text call happens anywhere.
+        self.ana_offer.embedding = [0.1] * 64
+        self.ana_offer.save()
+        with mock.patch('core.services.matching.embed_text') as embed:
+            refresh_recommendations(self.ana)
+        self.assertFalse(self.ana.recommendations.exists())
+        self.assertFalse(embed.called)
+
+    def test_refresh_bumps_generated_at_so_ttl_cache_works(self):
+        # Regression: generated_at is auto_now_add, so an update_or_create
+        # refresh used to leave it in the past and the staleness check kept
+        # recomputing on every read forever. A refresh must reset the TTL.
+        SkillNeed.objects.create(user=self.bert, skill=self.python,
+                                 description='Learn Python basics for data work')
+        refresh_recommendations(self.bert)
+        Recommendation.objects.filter(user=self.bert).update(
+            generated_at=timezone.now() - timedelta(seconds=120))
+        self.auth(self.bert)
+        self.client.get('/api/recommendations/')  # stale -> refresh
+        ages = [(timezone.now() - r.generated_at).total_seconds()
+                for r in self.bert.recommendations.all()]
+        self.assertTrue(ages and max(ages) <= 60, f'generated_at not bumped: {ages}')
+        # Now the cache counts as fresh: the next read must not recompute.
+        with mock.patch('core.views.refresh_recommendations') as refresh:
+            self.client.get('/api/recommendations/')
+            self.assertFalse(refresh.called)
+
+    def test_deactivated_offers_pruned_from_cache(self):
+        # Regression: rows for offers that became inactive were served
+        # forever because refresh only upserts new winners.
+        SkillNeed.objects.create(user=self.bert, skill=self.python,
+                                 description='Learn Python basics for data work')
+        refresh_recommendations(self.bert)
+        self.ana_offer.is_active = False
+        self.ana_offer.save()
+        self.auth(self.bert)
+        response = self.client.get('/api/recommendations/')
+        offer_ids = [r['offer']['id'] for r in response.data]
+        self.assertNotIn(self.ana_offer.id, offer_ids)
+        self.assertFalse(self.bert.recommendations.filter(
+            skill_offer=self.ana_offer).exists())
+
 
 class SessionReviewTests(BaseTestCase):
     def setUp(self):
@@ -175,6 +475,20 @@ class SessionReviewTests(BaseTestCase):
         duplicate = self.client.post('/api/reviews/',
                                      {'session': self.session.id, 'rating': 4})
         self.assertEqual(duplicate.status_code, 400)
+
+    def test_reviewing_user_without_streak_row_does_not_crash(self):
+        # Regression: a user created outside the API (e.g. by seed_demo or
+        # the admin) has no Streak row. Reviewing them must not 500.
+        Achievement.objects.get_or_create(code='streak-1', defaults={
+            'name': 'Consistent', 'description': 'One week streak',
+            'criteria': Achievement.Criteria.STREAK_WEEKS, 'threshold': 1})
+        self.assertFalse(Streak.objects.filter(user=self.ana).exists())
+        self.session.status = SwapSession.Status.DONE
+        self.session.save()
+        self.auth(self.bert)
+        response = self.client.post('/api/reviews/',
+                                    {'session': self.session.id, 'rating': 4})
+        self.assertEqual(response.status_code, 201)
 
 
 class StreakAchievementTests(BaseTestCase):

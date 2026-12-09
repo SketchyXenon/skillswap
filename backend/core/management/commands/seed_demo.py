@@ -5,7 +5,8 @@ Idempotent: safe to run more than once.
 """
 from django.core.management.base import BaseCommand
 
-from core.models import Achievement, Program, Skill, SkillNeed, SkillOffer, User
+from core.models import (Achievement, Program, Skill, SkillNeed, SkillOffer,
+                         Streak, User)
 
 PROGRAMS = [
     ('BSIT', 'BS Information Technology'),
@@ -32,9 +33,9 @@ BADGES = [
 ]
 
 DEMO_USERS = [
-    ('ana', 'ana@cot.edu', '2024-0001', 'I can teach Python and want to learn guitar.'),
-    ('bert', 'bert@cot.edu', '2024-0002', 'I can teach guitar and want to learn Python.'),
-    ('cely', 'cely@cot.edu', '2024-0003', 'I can teach Excel and want to learn web design.'),
+    ('ana', 'ana@cot.edu', '3240001', 'I can teach Python and want to learn guitar.'),
+    ('bert', 'bert@cot.edu', '3240002', 'I can teach guitar and want to learn Python.'),
+    ('cely', 'cely@cot.edu', '3240003', 'I can teach Excel and want to learn web design.'),
 ]
 
 
@@ -65,6 +66,8 @@ class Command(BaseCommand):
             if created:
                 user.set_password(password)
                 user.save()
+                # Same invariant as the register API: every user has a streak.
+                Streak.objects.get_or_create(user=user)
                 python = skills[teaches]
                 SkillOffer.objects.get_or_create(user=user, skill=python, defaults={
                     'description': f'I can teach {teaches} to beginners.',

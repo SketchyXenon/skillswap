@@ -293,6 +293,7 @@ a { color: var(--accent); }
     padding: 32px 28px;
   }
 }
+
 /* Warning note for Caps Lock detection */
 .caution-note {
   margin-top: 0.35rem;
@@ -303,4 +304,159 @@ a { color: var(--accent); }
   background-color: #fdea9c;
   border-left: 3px solid #f59e0b;
   border-radius: 4px;
+}
+
+
+/* Offer changes and optimization. Changed Nav Bar colors(feel free to change and adjust sa inyo likings guys) */
+:root {
+  --accent: #2563eb;          
+  --accent-dark: #1d4ed8;     
+  --accent-soft: #e7edff;
+  --ink: #0f172a;             
+  --line: #e2e8f0;          
+  --brand-grad: linear-gradient(145deg, #005A9C 0%, #0277BD 60%, #60C1E5 100%);
+  --brand-grad-dark: linear-gradient(135deg, #061826 0%, #103f5e 50%, #061826 100%);
+  --shadow-card: 0 10px 25px rgba(15, 23, 42, 0.06);
+  --shadow-card-lg: 0 20px 45px rgba(15, 23, 42, 0.08);
+}
+.nav { background: var(--brand-grad-dark); border-bottom: none; }
+.brand { color: #fff; }
+.nav a { color: rgba(255,255,255,.78); }
+.nav a.active { color: #fff; }
+.nav-user { color: rgba(255,255,255,.78); }
+
+h1 {
+  background: var(--brand-grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.card { box-shadow: var(--shadow-card); transition: transform .10s ease, box-shadow .10s ease; }
+.card:hover { transform: translateY(-5px); box-shadow: var(--shadow-card-lg); }
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(120, 140, 211, 0.15);
+}
+button { border-radius: 8px; font-weight: 500; }
+button:hover { background: var(--accent-dark); border-color: var(--accent-dark); filter: none; }
+
+.grid-lg {
+  grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+  gap: clamp(1.25rem, 3vw, 2rem);
+  margin: 1.25rem 0 2.5rem;
+}
+.grid-lg .card {
+  padding: clamp(1.5rem, 4vw, 2.25rem);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card-lg);
+}
+.grid-lg .card h3 {
+  font-size: clamp(1.2rem, 2.5vw, 1.5rem);
+  margin: 0.6rem 0 1rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--line);
+}
+.grid-lg .card .inline-form { gap: 0.75rem; }
+.grid-lg .card input,
+.grid-lg .card select,
+.grid-lg .card textarea {
+  padding: 0.65rem 0.8rem;
+  border-color: #cbd5e1;
+}
+.grid-lg .list-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.75rem;
+  padding: 0.75rem 0;
+}
+.grid-lg .list-item .row {
+  justify-content: space-between;
+  width: 100%;
+}
+/* Confirmation modal in offers */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 24, 38, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  z-index: 1000;
+  animation: modal-fade 0.18s ease-out;
+}
+
+.modal {
+  width: 100%;
+  max-width: 420px;
+  background: var(--card);
+  border-radius: 16px;
+  padding: 1.75rem 1.5rem 1.25rem;
+  text-align: center;
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.25);
+  border: 1px solid var(--line);
+  animation: modal-pop 0.22s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+
+.modal-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  margin: 0 auto 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.modal-icon.ok {
+  background: linear-gradient(145deg, #083154, #063074);
+}
+.modal-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.35rem;
+  color: var(--ink);
+}
+
+.modal-body {
+  margin: 0 0 1.25rem;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.6rem;
+  justify-content: center;
+}
+
+.modal-actions .btn-primary-full {
+  width: auto;
+  padding: 0.55rem 1.5rem;
+  margin-top: 0;
+}
+@keyframes modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modal-pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (max-width: 480px) {
+  .modal {
+    padding: 1.5rem 1.1rem 1rem;
+  }
+  .modal-actions {
+    flex-direction: column-reverse;
+  }
+  .modal-actions button {
+    width: 100%;
+  }
 }

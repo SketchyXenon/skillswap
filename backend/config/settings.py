@@ -5,11 +5,15 @@ development and production. See docs/setup-guide.md for every variable.
 """
 import os
 from pathlib import Path
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / '.env')
 
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-secret-change-me')
 DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOWED_ORIGINS=["http://localhost:5173","http://localhost:8000"]
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 INSTALLED_APPS = [
@@ -22,12 +26,15 @@ INSTALLED_APPS = [
     'rest_framework',
     'rest_framework.authtoken',
     'core',
+    'ai',
+    'corsheaders',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
+    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
@@ -69,9 +76,12 @@ else:
             'ENGINE': 'django.db.backends.mysql',
             'NAME': os.environ.get('DB_NAME', 'skillswap'),
             'USER': os.environ.get('DB_USER', 'root'),
-            'PASSWORD': os.environ.get('DB_PASSWORD', ''),
+            'PASSWORD': os.environ.get('DB_PASSWORD', 'admin123'),
             'HOST': os.environ.get('DB_HOST', '127.0.0.1'),
             'PORT': os.environ.get('DB_PORT', '3306'),
+            # Reuse connections between requests: a fresh TCP handshake per
+            # request is pure latency overhead against local MySQL.
+            'CONN_MAX_AGE': int(os.environ.get('DB_CONN_MAX_AGE', '60')),
             'OPTIONS': {
                 'charset': 'utf8mb4',
                 'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
@@ -106,7 +116,8 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
-    # Abuse protection: tighter limits belong on auth endpoints in production.
+    # Abuse protection: registration and token login use the tighter 'auth'
+    # scope (credential stuffing defense), everything else the general rates.
     'DEFAULT_THROTTLE_CLASSES': [
         'rest_framework.throttling.AnonRateThrottle',
         'rest_framework.throttling.UserRateThrottle',
@@ -114,6 +125,10 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'anon': '30/min',
         'user': '120/min',
+        'auth': '10/min',
+        # Each AI call costs money and holds a worker for up to
+        # AI_TIMEOUT seconds, so it gets the tightest scope.
+        'ai': os.environ.get('AI_RATE', '10/min'),
     },
 }
 
@@ -122,6 +137,29 @@ REST_FRAMEWORK = {
 EMBEDDING_API_URL = os.environ.get('EMBEDDING_API_URL', '')
 EMBEDDING_DIM = int(os.environ.get('EMBEDDING_DIM', '64'))
 RECOMMENDATION_LIMIT = int(os.environ.get('RECOMMENDATION_LIMIT', '20'))
+# How long cached recommendations stay fresh before a read recomputes them.
+RECOMMENDATION_REFRESH_TTL = int(os.environ.get('RECOMMENDATION_REFRESH_TTL', '60'))
+
+# AI module (app `ai`): an OpenAI-compatible chat and embeddings API. Empty
+# AI_API_KEY = AI features off (status endpoint reports it, calls get 503).
+# AI_BASE_URL works with OpenAI, Groq, OpenRouter, Gemini's compatible
+# endpoint, or a local Ollama (http://127.0.0.1:11434/v1).
+AI_API_KEY = os.environ.get('AI_API_KEY', '')
+AI_BASE_URL = os.environ.get('AI_BASE_URL', 'https://api.openai.com/v1')
+AI_MODEL = os.environ.get('AI_MODEL', 'gpt-4o-mini')
+# Empty = embeddings keep using EMBEDDING_API_URL or the offline vectorizer.
+AI_EMBEDDING_MODEL = os.environ.get('AI_EMBEDDING_MODEL', '')
+AI_TIMEOUT = int(os.environ.get('AI_TIMEOUT', '20'))
+# When true (default), an unavailable provider or a reply that keeps
+# failing the guardrails is answered by the deterministic mock assistant
+# instead of an error (docs/architecture.md, AI failure modes).
+AI_MOCK_FALLBACK = os.environ.get('AI_MOCK_FALLBACK', 'true').lower() == 'true'
+AI_MAX_TOKENS = int(os.environ.get('AI_MAX_TOKENS', '400'))
+AI_MAX_OUTPUT_CHARS = int(os.environ.get('AI_MAX_OUTPUT_CHARS', '1500'))
+# Circuit breaker: after this many consecutive failures the AI module fails
+# fast (502, no outbound call) for the cooldown period.
+AI_BREAKER_FAILURES = int(os.environ.get('AI_BREAKER_FAILURES', '3'))
+AI_BREAKER_COOLDOWN = int(os.environ.get('AI_BREAKER_COOLDOWN', '60'))
 
 LOGGING = {
     'version': 1,
@@ -137,6 +175,7 @@ LOGGING = {
 
 # Security headers (defense in depth; TLS terminates at the proxy in prod).
 SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
 SESSION_COOKIE_SAMESITE = 'Lax'
 CSRF_COOKIE_SAMESITE = 'Lax'

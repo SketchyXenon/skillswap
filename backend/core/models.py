@@ -1,10 +1,29 @@
 """
 SkillSwap data model. Mirrors the ERD: 12 tables, explicit db_table names.
 Arrows run parent to child; the child holds the foreign key.
+
+Strict validation lives here at the model level so every write path
+(registration API, admin, seed command, shell) is held to the same rules.
 """
 from django.contrib.auth.models import AbstractUser
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import (MaxValueValidator, MinValueValidator,
+                                    RegexValidator)
 from django.db import models
+
+# School scheme: seven digits, school code 32 first, e.g. 3240000.
+STUDENT_ID_VALIDATOR = RegexValidator(
+    regex=r'^32\d{5}$',
+    message='Student ID must be exactly 7 digits starting with 32, '
+            'for example 3240000.')
+
+# All adjustable limits live here; change a value and the API messages,
+# tests and docs follow the same constant.
+DESCRIPTION_MAX = 500
+MESSAGE_MAX = 300
+BIO_MAX = 500
+SESSION_MIN_MINS = 15
+SESSION_MAX_MINS = 240
+YEAR_LEVEL_MAX = 4
 
 
 class Program(models.Model):
@@ -24,12 +43,25 @@ class User(AbstractUser):
         INSTRUCTOR = 'INSTRUCTOR'
         ADMIN = 'ADMIN'
 
-    email = models.EmailField(unique=True)
-    student_id = models.CharField(max_length=30, unique=True)
+    # Unique messages live on the model fields: DRF copies them into the
+    # auto UniqueValidators, so API and admin show the same precise wording.
+    username = models.CharField(
+        max_length=150, unique=True,
+        error_messages={'unique': 'That username is already taken.'})
+    email = models.EmailField(
+        unique=True,
+        error_messages={'unique': 'An account with that email is already registered.'})
+    student_id = models.CharField(
+        max_length=7, unique=True, validators=[STUDENT_ID_VALIDATOR],
+        error_messages={'unique': 'That student ID is already registered.'})
     role = models.CharField(max_length=12, choices=Role.choices, default=Role.STUDENT)
     program = models.ForeignKey(Program, on_delete=models.PROTECT, related_name='users')
-    year_level = models.PositiveSmallIntegerField(null=True, blank=True)
-    bio = models.TextField(blank=True)
+    year_level = models.PositiveSmallIntegerField(
+        null=True, blank=True,
+        validators=[MinValueValidator(1, 'Year level must be at least 1.'),
+                    MaxValueValidator(YEAR_LEVEL_MAX,
+                                      f'Year level cannot exceed {YEAR_LEVEL_MAX}.')])
+    bio = models.TextField(blank=True, max_length=BIO_MAX)
 
     class Meta:
         db_table = 'users'
@@ -58,7 +90,7 @@ class SkillOffer(models.Model):  # what a student can teach
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='offers')
     skill = models.ForeignKey(Skill, on_delete=models.PROTECT, related_name='offers')
-    description = models.TextField()
+    description = models.TextField(max_length=DESCRIPTION_MAX)
     level = models.CharField(max_length=12, choices=Level.choices, default=Level.BEGINNER)
     availability = models.CharField(max_length=120, blank=True)
     embedding = models.JSONField(null=True, blank=True)  # AI text embedding
@@ -75,7 +107,7 @@ class SkillOffer(models.Model):  # what a student can teach
 class SkillNeed(models.Model):  # what a student wants to learn
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='needs')
     skill = models.ForeignKey(Skill, on_delete=models.PROTECT, related_name='needs')
-    description = models.TextField(blank=True)
+    description = models.TextField(blank=True, max_length=DESCRIPTION_MAX)
     embedding = models.JSONField(null=True, blank=True)
 
     class Meta:
@@ -98,7 +130,7 @@ class SwapRequest(models.Model):
     receiver = models.ForeignKey(User, on_delete=models.PROTECT, related_name='received_requests')
     offered_offer = models.ForeignKey(SkillOffer, on_delete=models.PROTECT, related_name='offered_in')
     requested_offer = models.ForeignKey(SkillOffer, on_delete=models.PROTECT, related_name='requested_in')
-    message = models.TextField(blank=True)
+    message = models.TextField(blank=True, max_length=MESSAGE_MAX)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -122,7 +154,12 @@ class SwapSession(models.Model):  # one swap = two sessions, one per direction
     swap_request = models.ForeignKey(SwapRequest, on_delete=models.CASCADE, related_name='sessions')
     direction = models.CharField(max_length=20, choices=Direction.choices)
     scheduled_at = models.DateTimeField()
-    duration_mins = models.PositiveSmallIntegerField(default=60)
+    duration_mins = models.PositiveSmallIntegerField(
+        default=60,
+        validators=[MinValueValidator(SESSION_MIN_MINS,
+                                      f'Duration must be at least {SESSION_MIN_MINS} minutes.'),
+                    MaxValueValidator(SESSION_MAX_MINS,
+                                      f'Duration cannot exceed {SESSION_MAX_MINS} minutes.')])
     location = models.CharField(max_length=120, blank=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.SCHEDULED)
 
@@ -148,7 +185,7 @@ class Review(models.Model):
     reviewer = models.ForeignKey(User, on_delete=models.PROTECT, related_name='reviews_written')
     reviewee = models.ForeignKey(User, on_delete=models.PROTECT, related_name='reviews_received')
     rating = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(5)])
-    comment = models.TextField(blank=True)
+    comment = models.TextField(blank=True, max_length=DESCRIPTION_MAX)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -183,7 +220,8 @@ class Achievement(models.Model):  # badge catalog
     name = models.CharField(max_length=100)
     description = models.TextField()
     criteria = models.CharField(max_length=20, choices=Criteria.choices)
-    threshold = models.PositiveIntegerField()  # e.g. 10 sessions, 4 weeks
+    # A zero threshold would award the badge to everyone immediately.
+    threshold = models.PositiveIntegerField(validators=[MinValueValidator(1)])
 
     class Meta:
         db_table = 'achievements'

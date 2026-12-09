@@ -1,8 +1,10 @@
 """Cosine similarity matching between skill needs and skill offers."""
+from datetime import timedelta
 from math import sqrt
 
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
 from ..models import Recommendation, SkillOffer
 from .embeddings import embed_text
@@ -20,6 +22,24 @@ def cosine_similarity(vec_a, vec_b):
     return dot / (norm_a * norm_b)
 
 
+def recommendations_stale(user):
+    """True when the cached recommendations may be recomputed.
+
+    Freshness is a TTL on the newest generated_at: recomputation is a
+    write-heavy operation, so reads serve the cache until it expires. The
+    cache is also stale when it references deactivated offers (pruning
+    happens during refresh). A user with no cache row is always stale.
+    """
+    cached = Recommendation.objects.filter(user=user)
+    newest = cached.order_by('-generated_at').first()
+    if newest is None:
+        return True
+    if cached.exclude(skill_offer__is_active=True).exists():
+        return True
+    age = timezone.now() - newest.generated_at
+    return age > timedelta(seconds=settings.RECOMMENDATION_REFRESH_TTL)
+
+
 def refresh_user_embeddings(user):
     """Generate embeddings for the user's offers and needs that lack one."""
     for offer in user.offers.filter(embedding__isnull=True):
@@ -35,12 +55,19 @@ def refresh_recommendations(user):
     """Score every active offer from other users against the user's needs.
 
     Keeps the top RECOMMENDATION_LIMIT pairs in the recommendations cache
-    table (update_or_create, so the per user/offer unique constraint holds).
-    Embeddings are generated on write; anything still missing one is
-    backfilled here (cheap with the local vectorizer, slower with a live API).
+    table (update_or_create, so the per user/offer unique constraint holds)
+    and prunes rows that fell out (inactive offers, stale matches), so the
+    cache never serves dead offers. Embeddings are generated on write;
+    anything still missing one is backfilled here (cheap with the local
+    vectorizer, slower with a live API).
     """
     refresh_user_embeddings(user)
     needs = list(user.needs.exclude(embedding__isnull=True))
+    if not needs:
+        # Nothing to score: backfilling every other user's offers would be
+        # wasted work, and an empty feed is the honest result.
+        Recommendation.objects.filter(user=user).delete()
+        return []
     offers = list(SkillOffer.objects.filter(is_active=True).exclude(user=user)
                   .select_related('user', 'skill'))
     for offer in offers:
@@ -57,5 +84,12 @@ def refresh_recommendations(user):
     scored = scored[:settings.RECOMMENDATION_LIMIT]
     for score, offer in scored:
         Recommendation.objects.update_or_create(
-            user=user, skill_offer=offer, defaults={'similarity_score': score})
+            user=user, skill_offer=offer,
+            # generated_at is auto_now_add: it must be set explicitly here or
+            # the staleness check would treat a refreshed cache as stale
+            # forever and recompute on every read.
+            defaults={'similarity_score': score, 'generated_at': timezone.now()})
+    kept = {offer.id for _, offer in scored}
+    Recommendation.objects.filter(user=user).exclude(
+        skill_offer_id__in=kept).delete()
     return scored

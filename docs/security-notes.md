@@ -70,6 +70,32 @@ the known gaps. Read this before adding an endpoint.
 - Gap: there is no alerting pipeline. A production deployment should ship
   logs to a sink and alert on 401 or 403 spikes and failed login rates.
 
+## AI module
+
+- The provider key lives in AI_API_KEY (env only) and travels only in the
+  Authorization header. It is never logged or returned; a test asserts
+  that it does not reach the logs.
+- Users cannot choose the destination, model or prompt structure: base URL
+  and model are server settings, and user text is only ever data.
+- Prompt injection: user text is stripped of the fence tags, wrapped in
+  <user_input> tags and declared untrusted in the system prompt. Replies
+  are treated as untrusted output too: control characters removed, length
+  capped, plain text, and never rendered as HTML by the API. Residual
+  risk: a model can still be talked into odd text, which is why drafts are
+  returned for the user to edit and are not saved automatically.
+- Content restriction: replies are scope-checked (sentinel -> fixed 400)
+  and profanity-filtered before leaving the server; unexpected provider
+  bugs are caught and degrade to the mock or a generic 502, never a 500
+  with a stack trace. The filter is deterministic code, not model judgment.
+- Data sent to the provider: skill names, the caller's own notes, offer
+  and need descriptions, usernames of swap participants. Nothing else
+  leaves the server.
+- Cost and abuse: the `ai` throttle scope (10 per minute per user by
+  default), max_tokens and output caps, duplicate drafts refused before
+  the call, and an audit row per call for cost review.
+- Outbound target: AI_BASE_URL is operator config, validated only by use.
+  Do not derive it from request data (SSRF).
+
 ## Checklist for new endpoints
 
 1. Authentication on, object level authorization re-checked against the
