@@ -6,14 +6,12 @@ import { Error, Field } from '../components/ui.jsx'
 
 
 const FALLBACK_PROGRAMS = [
-  { id: 1, code: 'BSIT', name: 'Information Technology' },
-  { id: 2, code: 'BSCS', name: 'Computer Science' },
-  { id: 3, code: 'BSCpE', name: 'Computer Engineering' },
-  { id: 4, code: 'BSMX', name: 'Micatronics' },
-  { id: 5, code: 'BIT-COMPUTER', name: 'Computer' },
-  { id: 6, code: 'BIT-ELECTRONICS', name: 'Electronics' },
-  { id: 7, code: 'BIT-ELECTRICAL', name: 'Electrical' },
-  { id: 8, code: 'BIT-DRAFTING', name: 'Drafting' },
+  { id: 1, code: 'BSIT', name: 'Information Technology' },    
+  { id: 2, code: 'BSMX', name: 'Mecatronics' },
+  { id: 3, code: 'BIT-COMPUTER', name: 'Computer' },
+  { id: 4, code: 'BIT-ELECTRONICS', name: 'Electronics' },
+  { id: 5, code: 'BIT-ELECTRICAL', name: 'Electrical' },
+  { id: 6, code: 'BIT-DRAFTING', name: 'Drafting' },
 ]
 
 export default function Register() {
