@@ -293,3 +293,14 @@ a { color: var(--accent); }
     padding: 32px 28px;
   }
 }
+/* Warning note for Caps Lock detection */
+.caution-note {
+  margin-top: 0.35rem;
+  padding: 0.4rem 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #78350f;
+  background-color: #fdea9c;
+  border-left: 3px solid #f59e0b;
+  border-radius: 4px;
+}

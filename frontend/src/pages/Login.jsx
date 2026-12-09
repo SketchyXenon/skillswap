@@ -9,6 +9,12 @@ export default function Login() {
   const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [capsLockOn, setCapsLockOn] = useState(false) //caps lock state
+
+  const checkCapsLock = (event) => {
+    const isCapsLockOn = event.getModifierState && event.getModifierState('CapsLock')
+    setCapsLockOn(isCapsLockOn)
+  }
 
   const submit = async (event) => {
     event.preventDefault()
@@ -69,7 +75,15 @@ export default function Login() {
                 placeholder="••••••••"
                 required
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
+              onKeyUp={checkCapsLock}
+              onFocus={checkCapsLock}
+              onBlur={() => setCapsLockOn(false)}
+            />
+           {capsLockOn && (
+            <p className="caution-note" role="status">
+              Caution: Caps Lock is on.
+            </p>
+      )}
             </Field>
 
             <button type="submit" className="btn-primary-full" disabled={busy}>
