@@ -7,88 +7,253 @@ AI text embeddings, ratings, swap scheduling, and streaks and achievements.
 
 ## Stack
 
-| Layer | Technology | Role |
-|---|---|---|
-| Frontend | React.js with Vite | Student, instructor and admin screens |
-| Backend | Django with Django REST Framework | API, matching service, streak and achievement logic |
-| Database | MySQL | Relational storage |
-| ORM | Django ORM | Models and migrations |
-| Emerging tech | AI text embeddings | Semantic matching of skill descriptions |
+| Layer         | Technology                        | Role                                                |
+| ------------- | --------------------------------- | --------------------------------------------------- |
+| Frontend      | React.js with Vite                | Student, instructor and admin screens               |
+| Backend       | Django with Django REST Framework | API, matching service, streak and achievement logic |
+| Database      | MySQL                             | Relational storage, or SQLite as fallback           |
+| ORM           | Django ORM                        | Models and migrations                               |
+| Emerging tech | AI text embeddings                | Semantic matching of skill descriptions             |
 
-The data model has 12 tables: programs, users, skills, skill_offers,
-skill_needs, swap_requests, sessions, reviews, recommendations, achievements,
-user_achievements, streaks. See docs/database-design.md.
+## Prerequisites
 
-## What works out of the box
+Ensure these are installed on your system before proceeding:
 
-- Token authentication: register, log in, see your profile.
-- Skill offers and needs with unique per user and skill constraints.
-- AI matching: offers and needs are embedded and scored with cosine
-  similarity; results are cached in the recommendations table.
-- Swap requests with accept, decline and cancel, and object level
-  authorization for every action.
-- Accepted swaps create two sessions (one per direction). Sessions can be
-  rescheduled, cancelled and marked done.
-- Completing a session updates the weekly streak and evaluates the badge
-  catalog. Users can review a completed session once.
-- Django admin for every model, and a seed_demo command with demo data.
+- **Python 3.10+** (3.15 recommended)
+- **MySQL 8.4+** (or SQLite as fallback)
+- **Node.js 18+** and **npm**
+- **Git**
 
-## Quick start
+## Quick Start
 
-```bash
-# 1. Backend
+### 1. Set Up the Database
+
+Install MySQL (or use SQLite, see the note below). Create a database and user:
+
+```sql
+CREATE DATABASE skillswap;
+CREATE USER 'skillswap_user'@'localhost' IDENTIFIED BY 'your_password';
+GRANT ALL PRIVILEGES ON skillswap.* TO 'skillswap_user'@'localhost';
+FLUSH PRIVILEGES;
+No MySQL? Set DB_BACKEND=sqlite in backend/.env and skip this step. The project runs on SQLite instead.
+
+2. Set Up the Backend
+Open a terminal and navigate to the backend folder:
+
+bash
+
+Copy
 cd backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-cp .env.example .env                                # then edit values
-python manage.py migrate
-python manage.py seed_demo
-python manage.py runserver
+Create and activate a virtual environment:
 
-# 2. Frontend (second terminal)
+bash
+
+Copy
+# Windows (PowerShell):
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+
+# Windows (CMD):
+python -m venv .venv
+.venv\Scripts\activate
+
+# macOS/Linux:
+python -m venv .venv
+source .venv/bin/activate
+Install all required packages:
+
+bash
+
+Copy
+pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
+Note: This project uses PyMySQL instead of mysqlclient (MySQLdb) for easier Windows setup. If you prefer mysqlclient, install it with pip install mysqlclient and skip the PyMySQL step below.
+
+Ensure backend/__init__.py has these two lines:
+
+python
+
+Copy
+import pymysql
+pymysql.install_as_MySQLdb()
+Configure environment variables:
+
+bash
+
+Copy
+# Copy the example file
+cp .env.example .env
+Open .env and set your database credentials:
+
+DB_NAME=skillswap
+DB_USER=skillswap_user
+DB_PASSWORD=your_password
+DB_HOST=localhost
+DB_PORT=3306
+DB_BACKEND=mysql
+Run database migrations:
+
+bash
+
+Copy
+python manage.py migrate
+Create an admin user:
+
+bash
+
+Copy
+# PowerShell:
+python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
+
+# CMD:
+python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
+Seed demo data (creates the demo account ana / skillswap123):
+
+bash
+
+Copy
+python manage.py seed_demo
+Start the development server:
+
+bash
+
+Copy
+python manage.py runserver
+The backend is now running at http://localhost:8000.
+
+3. Set Up the Frontend
+Open a new terminal and navigate to the frontend folder:
+
+bash
+
+Copy
 cd frontend
 npm install
 npm run dev
+The frontend is now running at http://localhost:5173.
+
+4. Verify Everything Works
+Open your browser and go to http://localhost:5173
+Log in with ana / skillswap123
+You can also access the Django admin panel at http://localhost:8000/admin using your superuser credentials
+Troubleshooting
+MySQL connection failed
+Check that MySQL is running: Open services.msc (Windows) or sudo systemctl status mysql (Linux/macOS)
+Verify your .env credentials match what you set when creating the MySQL user
+If using root as the database user, update .env:
+DB_USER=root
+DB_PASSWORD=your_root_password
+Port already in use
+Backend: Change the port with python manage.py runserver 8001
+Frontend: Vite will prompt you to use an alternative port
+Module not found errors
+Install the missing package and retry:
+
+bash
+
+Copy
+pip install <package_name>
+Common missing packages:
+
+Package	Install Command
+django	pip install django==4.2.16
+djangorestframework	pip install djangorestframework
+pymysql	pip install pymysql
+python-dotenv	pip install python-dotenv
+Django requires MySQL 8.4+ but you have 8.0
+If you see NotSupportedError: MySQL 8.4 or later is required, downgrade Django:
+
+bash
+
+Copy
+pip install django==4.2.16
+Then run python manage.py migrate again.
+
+PowerShell activation issues
+If .\.venv\Scripts\Activate.ps1 fails with an execution policy error:
+
+powershell
+
+Copy
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+Then activate again:
+
+powershell
+
+Copy
+.\.venv\Scripts\Activate.ps1
+Virtual environment is empty (packages installed in system Python)
+If packages show as "already satisfied" at system paths like AppData\Local\Python\..., your venv is not active. Delete and recreate it:
+
+powershell
+
+Copy
+Remove-Item -Recurse -Force .venv
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
+pip list
+Verify all packages appear in pip list output before continuing.
+
+ImproperlyConfigured: Error loading MySQLdb module
+Django is trying to use mysqlclient but PyMySQL is installed. Make sure backend/__init__.py contains:
+
+python
+
+Copy
+import pymysql
+pymysql.install_as_MySQLdb()
+Commands Summary
+Here is the complete sequence of commands from start to finish:
+
+bash
+
+Copy
+# 1. Create MySQL database (run once)
+mysql -u root -p -e "CREATE DATABASE skillswap;"
+mysql -u root -p -e "CREATE USER 'skillswap_user'@'localhost' IDENTIFIED BY 'your_password';"
+mysql -u root -p -e "GRANT ALL PRIVILEGES ON skillswap.* TO 'skillswap_user'@'localhost'; FLUSH PRIVILEGES;"
+
+# 2. Navigate to backend
+cd backend
+
+# 3. Create and activate virtual environment
+python -m venv .venv
+# PowerShell:
+.\.venv\Scripts\Activate.ps1
+# CMD:
+.venv\Scripts\activate
+
+# 4. Install dependencies
+pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
+
+# 5. Configure environment (edit .env file manually)
+cp .env.example .env
+
+# 6. Run migrations
+python manage.py migrate
+
+# 7. Create superuser
+python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
+
+# 8. Seed demo data
+python manage.py seed_demo
+
+# 9. Start backend server
+python manage.py runserver
+
+# 10. In a NEW terminal, start frontend
+cd ../frontend
+npm install
+npm run dev
+What You Get
+After completing all steps:
+
+Token authentication for register, login, and profile access
+Skill offers and needs with unique per-user constraints
+AI matching using embeddings and cosine similarity
+Swap requests with accept, decline, and cancel actions
+Session management with reschedule, cancel, and mark-done options
+Weekly streaks and badge achievements
+Django admin panel at /admin for managing all models
+Demo data loaded with sample users and skills
 ```
-
-Open http://localhost:5173 and log in as ana / skillswap123.
-
-No MySQL installed yet? Set `DB_BACKEND=sqlite` in backend/.env and migrate;
-the same code runs on either engine. See docs/setup-guide.md.
-
-## Documentation
-
-| File | Contents |
-|---|---|
-| docs/setup-guide.md | Step by step setup for backend, MySQL and frontend |
-| docs/database-design.md | Tables, relationships, constraints from the ERD |
-| docs/api-reference.md | Every endpoint with methods, payloads and rules |
-| docs/architecture.md | Components, matching pipeline, trade offs, roadmap |
-| docs/testing-guide.md | How to run the suite and what it covers |
-| docs/security-notes.md | Auth model, authorization, OWASP mapping, limits |
-| docs/activity-log.md | What was built and verified, in order |
-
-## Repository layout
-
-```
-skillswap/
-├── backend/
-│   ├── config/          Django project: settings, urls, wsgi
-│   ├── core/            All SkillSwap models, serializers, views, services
-│   │   ├── services/    embeddings, matching, streaks, achievements
-│   │   └── management/commands/seed_demo.py
-│   └── requirements.txt
-├── frontend/
-│   └── src/             React app: pages, components, api client
-└── docs/                Guides and references
-```
-
-## Known trade offs
-
-- Authentication uses DRF tokens, not JWT or sessions; simple and dependency
-  free, but tokens do not expire. See docs/security-notes.md.
-- The default embedding pipeline is an offline deterministic vectorizer so the
-  project runs with no external service. Point EMBEDDING_API_URL at a real
-  embedding endpoint for production quality matching.
-- Sessions created on accept use a placeholder schedule one week ahead;
-  reschedule them from the Sessions page.
