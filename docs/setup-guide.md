@@ -65,6 +65,13 @@ Every variable:
 | DJANGO_TIME_ZONE | Asia/Manila | Your time zone |
 | DB_BACKEND | mysql | `mysql` or `sqlite` |
 | DB_NAME / DB_USER / DB_PASSWORD / DB_HOST / DB_PORT | skillswap / root / empty / 127.0.0.1 / 3306 | MySQL connection |
+| AI_API_KEY | empty | Enables the AI module (docs/architecture.md). Empty = AI off |
+| AI_BASE_URL | https://api.openai.com/v1 | Any OpenAI-compatible API root |
+| AI_MODEL | gpt-4o-mini | Chat model for drafts, explanations and plans |
+| AI_EMBEDDING_MODEL | empty | Embedding model; empty keeps the offline vectorizer |
+| AI_TIMEOUT | 20 | Seconds per provider call |
+| AI_RATE | 10/min | Per-user throttle for AI endpoints |
+| AI_MOCK_FALLBACK | true | Mock assistant answers when the provider is down or filtered |
 | EMBEDDING_API_URL | empty | Optional real embedding endpoint |
 | EMBEDDING_DIM | 64 | Vector size for the offline vectorizer |
 | RECOMMENDATION_LIMIT | 20 | Cached matches kept per user |
@@ -83,6 +90,20 @@ mysqlclient package needs build tools; on Debian or Ubuntu:
 
 Option B, SQLite (fastest way to try the project): set `DB_BACKEND=sqlite` in
 .env. No other change is needed.
+
+### Optional: turn on the AI features
+
+Set `AI_API_KEY` (and `AI_MODEL` if you are not on OpenAI) in `backend/.env`,
+then migrate and restart:
+
+```bash
+python manage.py migrate
+```
+
+`GET /api/ai/status/` should now return `"enabled": true`. To also switch
+matching from the placeholder to real semantic vectors, set
+`AI_EMBEDDING_MODEL` (for example `text-embedding-3-small`) and post new
+offers and needs; rows embedded earlier keep their old vectors.
 
 ### Migrate, seed and run
 

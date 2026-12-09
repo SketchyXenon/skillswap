@@ -131,6 +131,56 @@ Second pass per the playbook (failing-first regression tests, then fixes):
   database; live probes confirm each new message verbatim; zero em dashes
   in any user-facing string (grep sweep); zero 500s in the server log.
 
+## 2026-12-09 AI module (app `ai`)
+
+- New Django app `ai` at /api/ai/: an OpenAI-compatible chat and embeddings
+  client (stdlib only, no new dependency), prompt templates, three
+  features (draft a listing, explain a match, session study plan), a
+  status endpoint, and the ai_request_logs audit table (migration ai 0001,
+  no prompt or reply content stored).
+- core.services.embeddings now uses the AI provider for embeddings when
+  AI_API_KEY and AI_EMBEDDING_MODEL are set, with the offline vectorizer as
+  fallback so posting still works during an outage. Existing behavior is
+  unchanged when those variables are empty.
+- Resilience: timeout per call, one retry on transient failures, circuit
+  breaker, output validation, generic 502/503 errors. Security: prompt
+  fencing of user text, key only in the Authorization header, dedicated
+  `ai` throttle scope.
+- Frontend not wired yet: no page calls the new endpoints.
+- Not verified against a real provider (no key available). Verified with a
+  local stand-in provider over HTTP plus mocked tests.
+- Out of scope finding: Django's 5xx admin email handler crashes on this
+  Python 3.15 / Django 4.2.16 pair (template context copy), so any 500
+  breaks a test here. Tests for AI error paths drop that handler.
+- Docs updated: api-reference.md, architecture.md, security-notes.md,
+  setup-guide.md, testing-guide.md, README.md, backend/.env.example.
+- Verification: suite 40 -> 66 tests, green on SQLite and on MySQL.
+
+## 2026-12-09 AI round two: guardrails and mock fallback
+
+- Context restriction: every system prompt now carries a scope rule and the
+  model leads its reply with an OFF_TOPIC sentinel outside SkillSwap's
+  domain. ai.guardrails.is_off_topic turns that into AIOutOfScope; the API
+  answers 400 with one fixed message (source refused) and the model's
+  refusal text never reaches the client. Audited as outcome refused.
+- Content filter: profanity, slurs and insults are rejected on every reply
+  (word boundaries, leetspeak, letter repeats, plurals, high-risk prefix
+  roots for compounds; class and assess stay clean). Filtered replies are
+  regenerated once, then the mock serves. Profane draft notes get 400
+  before anything is sent out.
+- Mock fallback (AI_MOCK_FALLBACK, default true): ai/mock.py serves
+  deterministic drafts, explanations and session plans when the provider is
+  unconfigured, unreachable, breaker-open, or keeps failing the guardrails.
+  Responses carry source provider or mock; audit outcomes mock and refused
+  added (migration ai 0002, choices only).
+- Hidden bug found by the new tests: any non-AIError exception inside the
+  provider call path escaped as a 500. The provider step now catches
+  everything, logs it, audits the exception class, and degrades to mock or
+  a generic 502. FailSafeTests cover both branches.
+- Docs updated: api-reference.md, architecture.md, security-notes.md,
+  setup-guide.md, testing-guide.md, backend/.env.example.
+- Verification: suite 66 -> 89 tests, green on SQLite and on MySQL.
+
 ## 2026-12-07 follow-up: year level capped at 4
 
 - YEAR_LEVEL_MAX reduced from 6 to 4. The limit lives in one constant in

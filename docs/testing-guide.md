@@ -7,8 +7,9 @@ cd backend
 python manage.py test
 ```
 
-17 tests, all green at delivery. With DB_BACKEND=mysql the suite needs a test
-database; use DB_BACKEND=sqlite if no MySQL is available for quick runs.
+89 tests green at the last update (40 in `core`, 49 in `ai`). With
+DB_BACKEND=mysql the suite needs a test database; use DB_BACKEND=sqlite if
+no MySQL is available for quick runs.
 
 ## What is covered, by risk
 
@@ -21,6 +22,12 @@ database; use DB_BACKEND=sqlite if no MySQL is available for quick runs.
 | Streaks | test_streak_increments_across_weeks_and_resets_after_gap, test_same_week_counts_once | Weekly increments, reset after a 3 week gap, one increment per ISO week. |
 | Achievements | test_session_done_awards_badge | Marking a session done awards the first-swap badge and moves the streak. |
 | Matching | test_cosine_similarity_basics, test_recommendations_rank_relevant_offers, test_own_offers_never_recommended | Cosine edge cases (empty, orthogonal, parallel); a relevant offer appears first with a positive score; own offers never appear. |
+| AI client | ai/tests.py ClientTests | No key means no outbound call; the key goes only in the Authorization header; one retry on transient failures, none on a 4xx; the circuit breaker stops calls after repeated failures; malformed replies are rejected; the key never reaches the logs. |
+| AI prompts and services | PromptTests, ServiceTests | User text cannot close its own fence; drafts are truncated; failed and stub replies are audited; the closest need is chosen for an explanation. |
+| AI endpoints | EndpointTests | 401 without a token; status toggles without leaking the key; 503 when disabled; drafts validated before the provider is called; explanation and plan follow the same visibility rules as offers and sessions; provider failures give a generic 502; the `ai` throttle returns 429. |
+| AI embeddings | EmbeddingTests | Provider vectors are used when configured; an outage falls back to the offline vector and posting an offer still succeeds. |
+| AI guardrails | GuardrailTests, ScopeTests, ProfanityTests | Profanity caught plain, leetspeak (sh1t), repeats (fuuuck), plurals (idiots) and compounds (shithead) while class and assess stay clean; off-topic replies raise a refusal audited as refused and return the fixed 400 message without leaking the model's text; profane notes are refused before the provider is called; a filtered reply is regenerated once, then the mock serves. |
+| AI mock fallback | MockFallbackTests, MockContentTests, FailSafeTests | Unconfigured, provider-down and breaker-open all serve source=mock; with AI_MOCK_FALLBACK=false the old 503/502 paths hold; mock drafts, plans and explanations are complete usable content; an unexpected exception in the provider path degrades to mock or 502 instead of a 500. |
 
 ## Method notes
 
@@ -32,8 +39,13 @@ database; use DB_BACKEND=sqlite if no MySQL is available for quick runs.
   week boundaries in the streak tests, empty vectors in cosine.
 - State transitions are enumerated: pending accepted declined cancelled
   completed paths all have at least one assertion.
+- No test reaches a real AI provider: the provider is mocked at urlopen or
+  at ai.services.complete, and an override keeps Django's 5xx email handler
+  from rendering (that template crashes on the Python 3.15 / Django 4.2.16
+  pair used here, for any 5xx response in any test).
 - Known gaps (next tests to add): pagination shape, throttling behavior,
-  embedding API failure path, and a concurrency check on double accept.
+  embedding API failure path, a concurrency check on double accept, and
+  the AI session plan against a live provider.
 
 ## Manual test script (five minute pass)
 

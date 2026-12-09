@@ -50,6 +50,48 @@ Writing an offer or need generates its embedding automatically.
 | Method and path | Auth | Purpose |
 |---|---|---|
 | GET /api/swap-requests/ | token | Yours (sent and received). Filters: ?box=sent or received, ?status=PENDING and friends. |
+## AI (app `ai`)
+
+Provider backed features. Disabled unless AI_API_KEY is set on the server;
+GET /api/ai/status/ tells the frontend which. All routes need a token and
+share the `ai` throttle scope (10 per minute by default). Provider problems
+never leak: 503 when not configured, 502 when the provider fails.
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| GET /api/ai/status/ | token | `{enabled, model, mock_fallback}`. model is null when disabled. |
+| POST /api/ai/descriptions/draft/ | token | Body: kind (`offer` or `need`), skill_id, notes (optional, max 300 chars). Returns a first-person description (max 500 chars) to review and edit. 400 if you already have that offer or need. |
+| GET /api/ai/recommendations/{offer_id}/explanation/ | token | Two or three sentences on why an active offer from another user fits your closest learning need. 400 for your own offer, 404 for inactive or unknown offers. |
+| GET /api/ai/sessions/{id}/plan/ | token | Participants only. A timed study plan for one direction of the swap, built from the teacher's offer and the learner's request. 404 for non-participants, 400 for a cancelled session. |
+
+Every success response carries `source`: `provider` for real model output,
+`mock` for the deterministic backup (with `AI_MOCK_FALLBACK=true`, the
+default, an unavailable provider or a reply that fails the guardrails is
+answered by the mock instead of an error; the frontend should show an
+offline notice for `mock`).
+
+Context restriction: the model is instructed to flag anything outside
+SkillSwap (its offers, needs, matching and session planning) by leading its
+reply with a sentinel. The API turns that into 400 with a fixed message;
+the model's refusal text never reaches the client. Profanity, slurs and
+insults are filtered from every reply (leetspeak and plural aware); a
+filtered reply is regenerated once, then the mock serves. Profane notes on
+the draft endpoint are refused with 400 before anything is sent out.
+
+Every call writes a row to `ai_request_logs` (feature, outcome: success,
+error, mock, refused or unconfigured; model, token counts, latency). Prompt
+and reply text are not stored.
+
+| Code | Meaning |
+|---|---|
+| 400 | Request outside SkillSwap's scope, or profane draft notes |
+| 503 | AI not configured and AI_MOCK_FALLBACK=false |
+| 502 | Provider failed and AI_MOCK_FALLBACK=false |
+
+## Swap requests
+
+| Method and path | Auth | Purpose |
+|---|---|---|
 | POST /api/swap-requests/ | token | Body: requested_offer_id (their offer), offered_offer_id (your offer), message. Rules: cannot request your own offer, offered offer must be yours and active, one pending request per target offer. |
 | GET /api/swap-requests/{id}/ | token | Detail, visible only to the requester or receiver. |
 | POST /api/swap-requests/{id}/accept/ | token | Receiver only, PENDING only. Creates two sessions. |
@@ -89,7 +131,7 @@ Writing an offer or need generates its embedding automatically.
 | 401 | Missing or invalid token |
 | 403 | Not allowed: wrong party or invalid status transition |
 | 404 | Not found or not visible (filtered querysets hide foreign objects) |
-| 429 | Rate limited (anon 30 per minute, user 120 per minute) |
+| 429 | Rate limited (anon 30 per minute, user 120 per minute, auth and AI 10 per minute) |
 
 ## Curl examples
 
