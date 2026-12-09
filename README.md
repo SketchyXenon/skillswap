@@ -1,259 +1,271 @@
 # SkillSwap
 
 SkillSwap lets COT students teach one skill and learn another across programs.
-This repository is a complete full stack skeleton built from the SkillSwap
-Database Design (ERD): profiles and skill offers, cross-program matching with
-AI text embeddings, ratings, swap scheduling, and streaks and achievements.
 
-## Stack
+This repository is a complete full-stack skeleton built from the SkillSwap Database Design (ERD). It covers profiles and skill offers, cross-program matching with AI text embeddings, ratings, swap scheduling, and streaks and achievements.
+
+## Table of Contents
+
+- [Features](#features)
+- [Tech Stack](#tech-stack)
+- [Prerequisites](#prerequisites)
+- [Quick Start](#quick-start)
+- [Verify the Setup](#verify-the-setup)
+- [Command Cheat Sheet](#command-cheat-sheet)
+- [Troubleshooting](#troubleshooting)
+
+## Features
+
+- Token authentication for register, login, and profile access
+- Skill offers and needs, with unique per-user constraints
+- AI matching using text embeddings and cosine similarity
+- Swap requests with accept, decline, and cancel actions
+- Session management with reschedule, cancel, and mark-done options
+- Weekly streaks and badge achievements
+- Django admin panel at `/admin` for managing all models
+- Demo data with sample users and skills
+
+## Tech Stack
 
 | Layer         | Technology                        | Role                                                |
 | ------------- | --------------------------------- | --------------------------------------------------- |
-| Frontend      | React.js with Vite                | Student, instructor and admin screens               |
+| Frontend      | React.js with Vite                | Student, instructor, and admin screens              |
 | Backend       | Django with Django REST Framework | API, matching service, streak and achievement logic |
-| Database      | MySQL                             | Relational storage, or SQLite as fallback           |
+| Database      | MySQL (SQLite as fallback)        | Relational storage                                  |
 | ORM           | Django ORM                        | Models and migrations                               |
 | Emerging tech | AI text embeddings                | Semantic matching of skill descriptions             |
 
 ## Prerequisites
 
-Ensure these are installed on your system before proceeding:
+Make sure the following are installed before you begin:
 
-- **Python 3.10+** (3.15 recommended)
-- **MySQL 8.4+** (or SQLite as fallback)
+- **Python 3.10+** (3.12 or newer recommended)
+- **MySQL 8.0+** (optional; SQLite works as a fallback)
 - **Node.js 18+** and **npm**
 - **Git**
 
 ## Quick Start
 
-### 1. Set Up the Database
+### 1. Set up the database
 
-Install MySQL (or use SQLite, see the note below). Create a database and user:
+Install MySQL, then create a database and user:
 
 ```sql
 CREATE DATABASE skillswap;
 CREATE USER 'skillswap_user'@'localhost' IDENTIFIED BY 'your_password';
 GRANT ALL PRIVILEGES ON skillswap.* TO 'skillswap_user'@'localhost';
 FLUSH PRIVILEGES;
-No MySQL? Set DB_BACKEND=sqlite in backend/.env and skip this step. The project runs on SQLite instead.
+```
 
-2. Set Up the Backend
-Open a terminal and navigate to the backend folder:
+> **No MySQL?** Set `DB_BACKEND=sqlite` in `backend/.env` and skip this step. The project will run on SQLite instead.
 
-bash
+### 2. Set up the backend
 
-Copy
+From the project root, move into the backend folder:
+
+```bash
 cd backend
+```
+
 Create and activate a virtual environment:
 
-bash
-
-Copy
-# Windows (PowerShell):
+```bash
+# Windows (PowerShell)
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# Windows (CMD):
+# Windows (CMD)
 python -m venv .venv
 .venv\Scripts\activate
 
-# macOS/Linux:
+# macOS / Linux
 python -m venv .venv
 source .venv/bin/activate
-Install all required packages:
+```
 
-bash
+Install the dependencies:
 
-Copy
+```bash
 pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
-Note: This project uses PyMySQL instead of mysqlclient (MySQLdb) for easier Windows setup. If you prefer mysqlclient, install it with pip install mysqlclient and skip the PyMySQL step below.
+```
 
-Ensure backend/__init__.py has these two lines:
+> **Why PyMySQL?** This project uses PyMySQL instead of `mysqlclient` (MySQLdb) for an easier Windows setup. If you prefer `mysqlclient`, run `pip install mysqlclient` and skip the `__init__.py` change below.
 
-python
+Make sure `backend/__init__.py` contains these two lines:
 
-Copy
+```python
 import pymysql
 pymysql.install_as_MySQLdb()
-Configure environment variables:
+```
 
-bash
+Configure your environment variables:
 
-Copy
-# Copy the example file
-cp .env.example .env
-Open .env and set your database credentials:
+```bash
+cp .env.example .env    # on Windows CMD: copy .env.example .env
+```
 
+Then open `.env` and set your database credentials:
+
+```env
 DB_NAME=skillswap
 DB_USER=skillswap_user
 DB_PASSWORD=your_password
 DB_HOST=localhost
 DB_PORT=3306
 DB_BACKEND=mysql
-Run database migrations:
+```
 
-bash
+Run the migrations:
 
-Copy
+```bash
 python manage.py migrate
-Create an admin user:
+```
 
-bash
+Create an admin user (the same command works in PowerShell and CMD):
 
-Copy
-# PowerShell:
+```bash
 python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
+```
 
-# CMD:
-python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
-Seed demo data (creates the demo account ana / skillswap123):
+Seed the demo data. This creates the demo account `ana` / `skillswap123`:
 
-bash
-
-Copy
+```bash
 python manage.py seed_demo
+```
+
 Start the development server:
 
-bash
-
-Copy
+```bash
 python manage.py runserver
-The backend is now running at http://localhost:8000.
+```
 
-3. Set Up the Frontend
-Open a new terminal and navigate to the frontend folder:
+The backend is now running at <http://localhost:8000>.
 
-bash
+### 3. Set up the frontend
 
-Copy
+Open a **new terminal**, then:
+
+```bash
 cd frontend
 npm install
 npm run dev
-The frontend is now running at http://localhost:5173.
+```
 
-4. Verify Everything Works
-Open your browser and go to http://localhost:5173
-Log in with ana / skillswap123
-You can also access the Django admin panel at http://localhost:8000/admin using your superuser credentials
-Troubleshooting
-MySQL connection failed
-Check that MySQL is running: Open services.msc (Windows) or sudo systemctl status mysql (Linux/macOS)
-Verify your .env credentials match what you set when creating the MySQL user
-If using root as the database user, update .env:
-DB_USER=root
-DB_PASSWORD=your_root_password
-Port already in use
-Backend: Change the port with python manage.py runserver 8001
-Frontend: Vite will prompt you to use an alternative port
-Module not found errors
+The frontend is now running at <http://localhost:5173>.
+
+## Verify the Setup
+
+1. Open <http://localhost:5173> in your browser.
+2. Log in with `ana` / `skillswap123`.
+3. (Optional) Open the Django admin panel at <http://localhost:8000/admin> and sign in with your superuser credentials.
+
+## Command Cheat Sheet
+
+The full sequence, start to finish:
+
+```bash
+# 1. Create the MySQL database (run once)
+mysql -u root -p -e "CREATE DATABASE skillswap;"
+mysql -u root -p -e "CREATE USER 'skillswap_user'@'localhost' IDENTIFIED BY 'your_password';"
+mysql -u root -p -e "GRANT ALL PRIVILEGES ON skillswap.* TO 'skillswap_user'@'localhost'; FLUSH PRIVILEGES;"
+
+# 2. Create and activate a virtual environment
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1      # PowerShell (CMD: .venv\Scripts\activate)
+
+# 3. Install dependencies
+pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
+
+# 4. Configure the environment (then edit .env)
+cp .env.example .env
+
+# 5. Migrate, create an admin, and seed demo data
+python manage.py migrate
+python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
+python manage.py seed_demo
+
+# 6. Start the backend
+python manage.py runserver
+
+# 7. In a NEW terminal, start the frontend
+cd ../frontend
+npm install
+npm run dev
+```
+
+## Troubleshooting
+
+### MySQL connection failed
+
+- Check that MySQL is running: open `services.msc` (Windows) or run `sudo systemctl status mysql` (Linux).
+- Verify that the credentials in `.env` match the MySQL user you created.
+- If you are connecting as `root`, update `.env`:
+
+  ```env
+  DB_USER=root
+  DB_PASSWORD=your_root_password
+  ```
+
+### Port already in use
+
+- **Backend:** run on another port, e.g. `python manage.py runserver 8001`.
+- **Frontend:** Vite will prompt you to use an alternative port.
+
+### Module not found errors
+
 Install the missing package and retry:
 
-bash
-
-Copy
+```bash
 pip install <package_name>
-Common missing packages:
+```
 
-Package	Install Command
-django	pip install django==4.2.16
-djangorestframework	pip install djangorestframework
-pymysql	pip install pymysql
-python-dotenv	pip install python-dotenv
-Django requires MySQL 8.4+ but you have 8.0
-If you see NotSupportedError: MySQL 8.4 or later is required, downgrade Django:
+Commonly missing packages:
 
-bash
+| Package               | Install command                    |
+| --------------------- | ---------------------------------- |
+| `django`              | `pip install django==4.2.16`       |
+| `djangorestframework` | `pip install djangorestframework`  |
+| `pymysql`             | `pip install pymysql`              |
+| `python-dotenv`       | `pip install python-dotenv`        |
 
-Copy
+### `NotSupportedError: MySQL 8.4 or later is required`
+
+Your Django version is newer than the one this project pins. Install the pinned version and migrate again:
+
+```bash
 pip install django==4.2.16
-Then run python manage.py migrate again.
+python manage.py migrate
+```
 
-PowerShell activation issues
-If .\.venv\Scripts\Activate.ps1 fails with an execution policy error:
+### PowerShell activation fails
 
-powershell
+If `.\.venv\Scripts\Activate.ps1` fails with an execution policy error, allow scripts for the current session and try again:
 
-Copy
+```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-Then activate again:
-
-powershell
-
-Copy
 .\.venv\Scripts\Activate.ps1
-Virtual environment is empty (packages installed in system Python)
-If packages show as "already satisfied" at system paths like AppData\Local\Python\..., your venv is not active. Delete and recreate it:
+```
 
-powershell
+### Packages installed in system Python instead of the venv
 
-Copy
+If `pip` reports packages as "already satisfied" at system paths such as `AppData\Local\Python\...`, your virtual environment is not active. Recreate it:
+
+```powershell
 Remove-Item -Recurse -Force .venv
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
 pip list
-Verify all packages appear in pip list output before continuing.
+```
 
-ImproperlyConfigured: Error loading MySQLdb module
-Django is trying to use mysqlclient but PyMySQL is installed. Make sure backend/__init__.py contains:
+Confirm all packages appear in the `pip list` output before continuing.
 
-python
+### `ImproperlyConfigured: Error loading MySQLdb module`
 
-Copy
+Django is trying to use `mysqlclient`, but PyMySQL is installed. Make sure `backend/__init__.py` contains:
+
+```python
 import pymysql
 pymysql.install_as_MySQLdb()
-Commands Summary
-Here is the complete sequence of commands from start to finish:
-
-bash
-
-Copy
-# 1. Create MySQL database (run once)
-mysql -u root -p -e "CREATE DATABASE skillswap;"
-mysql -u root -p -e "CREATE USER 'skillswap_user'@'localhost' IDENTIFIED BY 'your_password';"
-mysql -u root -p -e "GRANT ALL PRIVILEGES ON skillswap.* TO 'skillswap_user'@'localhost'; FLUSH PRIVILEGES;"
-
-# 2. Navigate to backend
-cd backend
-
-# 3. Create and activate virtual environment
-python -m venv .venv
-# PowerShell:
-.\.venv\Scripts\Activate.ps1
-# CMD:
-.venv\Scripts\activate
-
-# 4. Install dependencies
-pip install django==4.2.16 djangorestframework python-dotenv pymysql numpy scikit-learn Pillow
-
-# 5. Configure environment (edit .env file manually)
-cp .env.example .env
-
-# 6. Run migrations
-python manage.py migrate
-
-# 7. Create superuser
-python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
-
-# 8. Seed demo data
-python manage.py seed_demo
-
-# 9. Start backend server
-python manage.py runserver
-
-# 10. In a NEW terminal, start frontend
-cd ../frontend
-npm install
-npm run dev
-What You Get
-After completing all steps:
-
-Token authentication for register, login, and profile access
-Skill offers and needs with unique per-user constraints
-AI matching using embeddings and cosine similarity
-Swap requests with accept, decline, and cancel actions
-Session management with reschedule, cancel, and mark-done options
-Weekly streaks and badge achievements
-Django admin panel at /admin for managing all models
-Demo data loaded with sample users and skills
 ```

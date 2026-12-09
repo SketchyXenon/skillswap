@@ -6,5 +6,6 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$projectDir\b
 Write-Host "Starting frontend..."
 Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$projectDir\frontend'; npm run dev"
 
-Write-Host "Both servers are starting up..."
+Write-Host "Both servers are starting up...".
+
 Read-Host "Press Enter to close this window"
