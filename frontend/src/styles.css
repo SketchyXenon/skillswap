@@ -933,6 +933,37 @@ body.dark-mode {
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
     }
 
+/* Fix Register page heading contrast + Dark Mode on Register card */
+.auth-layout h1,
+.page h1 {
+    color: #ffffff !important;
+    background: none !important;
+    -webkit-text-fill-color: #ffffff !important;
+}
+
+/* Keep Dashboard h1 dark in Light Mode, white in Dark Mode */
+main.page h1 {
+    color: var(--ink) !important;
+    -webkit-text-fill-color: var(--ink) !important;
+}
+
+/* Turn the Register white card & inputs dark when Dark Mode is active */
+body.dark-mode .auth-layout > div,
+body.dark-mode .auth-layout form,
+body.dark-mode .page.narrow > div,
+body.dark-mode .page.narrow form {
+    background-color: var(--card) !important;
+    color: var(--ink) !important;
+    border-color: var(--line) !important;
+}
+
+body.dark-mode .auth-layout label,
+body.dark-mode .page.narrow label {
+    color: var(--ink) !important;
+}
+
+
+
 /* --- 404 Error Page & Confirmation Modal --- */
 .error-page {
     min-height: 70vh;
