@@ -69,19 +69,49 @@ export default function Register() {
         <Error error={error} />
 
         <Field label="Username">
-          <input value={form.username} required onChange={set('username')} />
+        <input value={form.username} required onChange={set('username')} />
         </Field>
 
         <Field label="Email">
-          <input type="email" value={form.email} required onChange={set('email')} />
+        <input type="email" value={form.email} required onChange={set('email')} />
         </Field>
 
         <Field label="Password (8+ characters)">
-          <input type="password" value={form.password} required onChange={set('password')} />
+        <input
+        type="password"
+        value={form.password}
+        required
+        minLength={8}
+        onChange={set('password')}
+        />
+        </Field>
+
+        <Field label="Confirm Password">
+        <input
+        type="password"
+        value={form.confirmPassword}
+        required
+        minLength={8}
+        onChange={set('confirmPassword')}
+        />
+
+        {form.confirmPassword &&
+        form.password !== form.confirmPassword && (
+        <small style={{ color: '#dc2626' }}>
+        Passwords do not match.
+        </small>
+        )}
+
+       {form.confirmPassword &&
+        form.password === form.confirmPassword && (
+        <small style={{ color: '#16a34a' }}>
+         Passwords match!
+         </small>
+        )}
         </Field>
 
         <Field label="Student ID">
-          <input value={form.student_id} required onChange={set('student_id')} />
+        <input value={form.student_id} required onChange={set('student_id')} />
         </Field>
 
         <Field label="Program">

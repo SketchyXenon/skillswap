@@ -644,6 +644,7 @@ button {
             width: 100%;
         }
 }
+
 /* Register Page */
 .page.narrow {
   width: 100%;
@@ -744,13 +745,46 @@ button {
   cursor: not-allowed;
 }
 
-/* Error Message */
+/* Status Color Variables */
+:root {
+  --status-success-bg: #dcfce7;
+  --status-success-ink: #166534;
+
+  --status-warning-bg: #fef9c3;
+  --status-warning-ink: #854d0e;
+
+  --status-error-bg: #fee2e2;
+  --status-error-ink: #991b1b;
+}
+
+/* Success Message */
+.page.narrow .success {
+  padding: 10px 12px;
+  background: var(--status-success-bg);
+  border: 1px solid #86efac;
+  border-radius: 8px;
+  color: var(--status-success-ink);
+  font-size: 0.9rem;
+}
+
+/* Warning / Pending Message */
+.page.narrow .warning,
+.page.narrow .pending {
+  padding: 10px 12px;
+  background: var(--status-warning-bg);
+  border: 1px solid #fde047;
+  border-radius: 8px;
+  color: var(--status-warning-ink);
+  font-size: 0.9rem;
+}
+
+/* Error / Failed Message */
 .page.narrow .error {
   padding: 10px 12px;
-  background: #fef2f2;
+  background: var(--status-error-bg);
   border: 1px solid #fecaca;
   border-radius: 8px;
-  color: #EF4444;
+  color: var(--status-error-ink);
   font-size: 0.9rem;
 }
 
@@ -771,6 +805,7 @@ button {
 .page.narrow .muted a:hover {
   text-decoration: underline;
 }
+
 
 /* Mobile Responsive */
 @media (max-width: 640px) {

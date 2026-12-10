@@ -76,7 +76,7 @@ else:
             'ENGINE': 'django.db.backends.mysql',
             'NAME': os.environ.get('DB_NAME', 'skillswap'),
             'USER': os.environ.get('DB_USER', 'root'),
-            'PASSWORD': os.environ.get('DB_PASSWORD', 'admin123'),
+            'PASSWORD': os.environ.get('DB_PASSWORD', 'Charis123'),
             'HOST': os.environ.get('DB_HOST', '127.0.0.1'),
             'PORT': os.environ.get('DB_PORT', '3306'),
             # Reuse connections between requests: a fresh TCP handshake per
