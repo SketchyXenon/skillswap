@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Card, Error, Field } from '../components/ui.jsx'
-import { btnDanger, btnPrimaryFull, controlLg, grid, gridLg, listItem, muted, row, tagDefault, tagInactive } from '../components/ui.jsx'
+import { btnDanger, btnPrimary, btnPrimaryFull, controlLg, grid, gridLg, listItem, muted, row, tagDefault, tagInactive } from '../components/ui.jsx'
 
 const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Card, Error, Field } from '../components/ui.jsx'
-import { btnDanger, grid, listItem, muted } from '../components/ui.jsx'
+import { btnDanger, btnPrimary, grid, listItem, muted } from '../components/ui.jsx'
 
 export default function Needs() {
   const [needs, setNeeds] = useState([])
