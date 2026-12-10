@@ -50,7 +50,7 @@ export default function Login() {
           </div>
 
           <form onSubmit={submit} className="grid gap-4">
-            <Error error={error} className="mb-2 rounded-lg border border-error-ink bg-error p-[0.6rem_0.85rem] text-[0.9rem] text-error-ink" />
+            <Error error={error} />
 
             <Field label="Username">
               <input

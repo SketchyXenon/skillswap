@@ -73,7 +73,7 @@ export default function Register() {
     <main className="flex min-h-screen w-full flex-col items-center justify-center bg-brand-deep px-5 py-10 max-sm:px-4 max-sm:py-6">
       <h1 className="mb-6 text-center text-[clamp(1.7rem,4vw,2.2rem)] text-white max-sm:text-[1.6rem]">Create your account</h1>
       <form onSubmit={submit} className={`${card} flex w-full max-w-[560px] flex-col gap-4 rounded-2xl p-[clamp(1.5rem,4vw,2.5rem)] shadow-register max-sm:p-5`}>
-        <Error error={error} className="rounded-lg border border-error-ink bg-error p-[10px_12px] text-[0.9rem] text-error-ink" />
+        <Error error={error} />
 
         <Field className={registerField} label="Username">
           <input className={registerControl} value={form.username} required onChange={set('username')} />

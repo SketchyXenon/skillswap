@@ -4,6 +4,7 @@
 /* Dark mode: ThemeProvider (App.jsx) toggles `dark-mode` on <body>. */
 @custom-variant dark (&:where(.dark-mode, .dark-mode *));
 
+/* --- Frontend Requirements: Unified Font, Status Colors, Contrast & Global Loader --- */
 @theme inline {
   --font-sans:
     "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;

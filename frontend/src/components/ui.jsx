@@ -41,6 +41,9 @@ export const btnTabActive = `${btnStandard} border-accent bg-accent text-accent-
 export const btnPrimaryFull =
   'mt-1 w-full cursor-pointer rounded-[10px] bg-accent px-3 py-3 text-[0.98rem] font-semibold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-65'
 
+const errorAlert =
+  'mb-4 rounded-lg border border-solid border-error-ink bg-error px-4 py-3 font-medium text-error-ink'
+
 export function Card({ title, titleClass = '', className = '', children, footer }) {
   return (
     <section className={`${cardBox} ${className}`}>
@@ -52,7 +55,7 @@ export function Card({ title, titleClass = '', className = '', children, footer 
 }
 
 export function Error({ error, className = '' }) {
-  return error ? <p className={`font-medium text-danger ${className}`}>{error.message}</p> : null
+  return error ? <p className={`${errorAlert} ${className}`}>{error.message}</p> : null
 }
 
 const field = 'flex flex-col gap-[0.2rem] text-[0.9rem] text-muted dark:text-ink'
