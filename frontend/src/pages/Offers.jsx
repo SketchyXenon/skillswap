@@ -84,7 +84,7 @@ export default function Offers() {
               <input className={controlLg} value={form.availability} placeholder="Weeknights, weekends..."
                 onChange={(e) => setForm({ ...form, availability: e.target.value })} />
             </Field>
-            <button type="submit" className="btn-primary-full">Post offer</button>
+            <button type="submit" className={btnPrimaryFull}>Post offer</button>
           </form>
         </Card>
         <Card title={`My offers (${mine.length})`}>

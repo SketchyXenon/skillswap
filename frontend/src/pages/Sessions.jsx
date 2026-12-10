@@ -84,7 +84,7 @@ export default function Sessions() {
                   <div className={row}>
                     <button className={btnPrimary} type="submit">Save time</button>
                     <button type="button" className={btnDanger} onClick={() => act(s, 'cancel')}>Cancel session</button>
-                    <button className={btnPrimary} onClick={() => act(s, 'done')}>Mark done</button>
+                    <button type="button" className={btnPrimary} onClick={() => act(s, 'done')}>Mark done</button>
                   </div>
                 </form>
               )}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App.jsx'
 import { Error, Field } from '../components/ui.jsx'
-import { authControl, brandBadge, muted } from '../components/ui.jsx'
+import { authControl, brandBadge, btnPrimaryFull, muted } from '../components/ui.jsx'
 
 export default function Login() {
   const { login } = useAuth()
@@ -75,7 +75,7 @@ export default function Login() {
               />
             </Field>
 
-            <button type="submit" className="btn-primary-full" disabled={busy}>
+            <button type="submit" className={btnPrimaryFull} disabled={busy}>
               {busy ? 'Logging in...' : 'Log in'}
             </button>
 
