@@ -1,105 +1,139 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { useAuth } from '../App.jsx'
-import { api } from '../api.js'
-import { Error, Field } from '../components/ui.jsx'
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../App.jsx";
+import { api } from "../api.js";
+import { Error, Field } from "../components/ui.jsx";
 
-const registerField = 'flex flex-col gap-[7px] text-[0.9rem] font-semibold text-ink'
-const registerControl = 'w-full rounded-[9px] border-auth-input px-3.5 py-[11px] text-[0.95rem] focus:border-auth-focus focus:shadow-[0_0_0_3px_rgba(37,99,235,0.13)]'
+const registerField =
+  "flex flex-col gap-[7px] text-[0.9rem] font-semibold text-ink";
+const registerControl =
+  "w-full rounded-[9px] border-auth-input px-3.5 py-[11px] text-[0.95rem] focus:border-auth-focus focus:shadow-[0_0_0_3px_rgba(37,99,235,0.13)]";
 const registerBtn =
-  'mt-[5px] w-full cursor-pointer rounded-[9px] bg-brand px-3 py-3 text-base font-semibold text-white transition-[opacity,transform] duration-200 hover:-translate-y-px hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed'
-const registerMuted = `${muted} mt-[5px] mb-0 text-center text-[0.9rem] text-[#647089]`
-import { card, muted } from '../components/ui.jsx'
-
+  "mt-[5px] w-full cursor-pointer rounded-[9px] bg-brand px-3 py-3 text-base font-semibold text-white transition-[opacity,transform] duration-200 hover:-translate-y-px hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed";
+const registerMuted = `${muted} mt-[5px] mb-0 text-center text-[0.9rem] text-[#647089]`;
+import { card, muted } from "../components/ui.jsx";
 
 const FALLBACK_PROGRAMS = [
-  { id: 1, code: 'BSIT', name: 'Information Technology' },    
-  { id: 2, code: 'BSMX', name: 'Mecatronics' },
-  { id: 3, code: 'BIT-COMPUTER', name: 'Computer' },
-  { id: 4, code: 'BIT-ELECTRONICS', name: 'Electronics' },
-  { id: 5, code: 'BIT-ELECTRICAL', name: 'Electrical' },
-  { id: 6, code: 'BIT-DRAFTING', name: 'Drafting' },
-]
+  { id: 1, code: "BSIT", name: "Information Technology" },
+  { id: 2, code: "BSMX", name: "Mecatronics" },
+  { id: 3, code: "BIT-COMPUTER", name: "Computer" },
+  { id: 4, code: "BIT-ELECTRONICS", name: "Electronics" },
+  { id: 5, code: "BIT-ELECTRICAL", name: "Electrical" },
+  { id: 6, code: "BIT-DRAFTING", name: "Drafting" },
+];
 
 export default function Register() {
-  const { register } = useAuth()
-  const navigate = useNavigate()
+  const { register } = useAuth();
+  const navigate = useNavigate();
 
-  const [programs, setPrograms] = useState([])
-  const [programsLoading, setProgramsLoading] = useState(true)
+  const [programs, setPrograms] = useState([]);
+  const [programsLoading, setProgramsLoading] = useState(true);
 
   const [form, setForm] = useState({
-    username: '', email: '', password: '', student_id: '',
-    program: '', year_level: '', bio: '',
-  })
-  const [error, setError] = useState(null)
-  const [busy, setBusy] = useState(false)
+    username: "",
+    email: "",
+    password: "",
+    student_id: "",
+    program: "",
+    year_level: "",
+    bio: "",
+  });
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api('/programs/')
+    api("/programs/")
       .then((data) => {
-        
-        const list = Array.isArray(data) ? data : (data.results ?? [])
-        setPrograms(list.length > 0 ? list : FALLBACK_PROGRAMS)
+        const list = Array.isArray(data) ? data : (data.results ?? []);
+        setPrograms(list.length > 0 ? list : FALLBACK_PROGRAMS);
       })
       .catch((err) => {
-        console.error('Failed to load programs:', err)
-        setPrograms(FALLBACK_PROGRAMS)
+        console.error("Failed to load programs:", err);
+        setPrograms(FALLBACK_PROGRAMS);
       })
-      .finally(() => setProgramsLoading(false))
-  }, [])
+      .finally(() => setProgramsLoading(false));
+  }, []);
 
-  const set = (key) => (event) => setForm({ ...form, [key]: event.target.value })
+  const set = (key) => (event) =>
+    setForm({ ...form, [key]: event.target.value });
 
   const submit = async (event) => {
-    event.preventDefault()
-    setBusy(true)
-    setError(null)
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
     try {
       await register({
         ...form,
         program: Number(form.program),
         year_level: form.year_level ? Number(form.year_level) : null,
-      })
-      navigate('/')
+      });
+      navigate("/");
     } catch (err) {
-      setError(err)
+      setError(err);
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
-  }
+  };
 
   return (
     <main className="flex min-h-screen w-full flex-col items-center justify-center bg-brand-deep px-5 py-10 max-sm:px-4 max-sm:py-6">
-      <h1 className="mb-6 text-center text-[clamp(1.7rem,4vw,2.2rem)] text-white max-sm:text-[1.6rem]">Create your account</h1>
-      <form onSubmit={submit} className={`${card} flex w-full max-w-[560px] flex-col gap-4 rounded-2xl p-[clamp(1.5rem,4vw,2.5rem)] shadow-register max-sm:p-5`}>
+      <h1 className="mb-6 text-center text-[clamp(1.7rem,4vw,2.2rem)] text-white max-sm:text-[1.6rem]">
+        Create your account
+      </h1>
+      <form
+        onSubmit={submit}
+        className={`${card} flex w-full max-w-[560px] flex-col gap-4 rounded-2xl p-[clamp(1.5rem,4vw,2.5rem)] shadow-register max-sm:p-5`}
+      >
         <Error error={error} />
 
         <Field className={registerField} label="Username">
-          <input className={registerControl} value={form.username} required onChange={set('username')} />
+          <input
+            className={registerControl}
+            value={form.username}
+            required
+            onChange={set("username")}
+          />
         </Field>
 
         <Field className={registerField} label="Email">
-          <input className={registerControl} type="email" value={form.email} required onChange={set('email')} />
+          <input
+            className={registerControl}
+            type="email"
+            value={form.email}
+            required
+            onChange={set("email")}
+          />
         </Field>
 
         <Field className={registerField} label="Password (8+ characters)">
-          <input className={registerControl} type="password" value={form.password} required onChange={set('password')} />
+          <input
+            className={registerControl}
+            type="password"
+            value={form.password}
+            required
+            onChange={set("password")}
+          />
         </Field>
 
         <Field className={registerField} label="Student ID">
-          <input className={registerControl} value={form.student_id} required onChange={set('student_id')} />
+          <input
+            className={registerControl}
+            value={form.student_id}
+            required
+            onChange={set("student_id")}
+          />
         </Field>
 
         <Field className={registerField} label="Program">
-          <select className={registerControl}
+          <select
+            className={registerControl}
             value={form.program}
             required
             disabled={programsLoading}
-            onChange={set('program')}
+            onChange={set("program")}
           >
             <option value="">
-              {programsLoading ? 'Loading programs...' : 'Choose a program'}
+              {programsLoading ? "Loading programs..." : "Choose a program"}
             </option>
             {programs.map((p) => (
               <option key={p.id} value={p.id}>
@@ -110,16 +144,32 @@ export default function Register() {
         </Field>
 
         <Field className={registerField} label="Year level (optional)">
-          <input className={registerControl} type="number" min="1" max="6" value={form.year_level} onChange={set('year_level')} />
+          <input
+            className={registerControl}
+            type="number"
+            min="1"
+            max="6"
+            value={form.year_level}
+            onChange={set("year_level")}
+          />
         </Field>
 
         <Field className={registerField} label="Short bio (optional)">
-          <textarea className={registerControl} value={form.bio} rows={2} onChange={set('bio')} />
+          <textarea
+            className={registerControl}
+            value={form.bio}
+            rows={2}
+            onChange={set("bio")}
+          />
         </Field>
 
-        <button type="submit" className={registerBtn} disabled={busy}>{busy ? 'Creating...' : 'Register'}</button>
-        <p className={registerMuted}>Already registered? <Link to="/login">Log in</Link></p>
+        <button type="submit" className={registerBtn} disabled={busy}>
+          {busy ? "Creating..." : "Register"}
+        </button>
+        <p className={registerMuted}>
+          Already registered? <Link to="/login">Log in</Link>
+        </p>
       </form>
     </main>
-  )
+  );
 }
