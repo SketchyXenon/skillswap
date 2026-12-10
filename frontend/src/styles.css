@@ -1,4 +1,5 @@
 /* SkillSwap UI: Tailwind utilities live in the JSX; this file holds the theme and element defaults. */
+// Migrated by yours truly John Carl Leoniso to Tailwind with Lucide Component for Icons 
 @import "tailwindcss";
 
 /* Dark mode: ThemeProvider (App.jsx) toggles `dark-mode` on <body>. */
