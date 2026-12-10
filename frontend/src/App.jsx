@@ -38,7 +38,7 @@ function ThemeToggleButton({ floating = false }) {
             className={floating ? 'theme-toggle floating' : 'theme-toggle'}
             onClick={toggleTheme}
         >
-            {darkMode ? '☀️ Light' : '🌙 Dark'}
+            {darkMode ? ' Light' : ' Dark'}
         </button>
     )
 }
@@ -93,7 +93,7 @@ function Landing() {
                     <span className="brand-badge">CEBU TECHNOLOGICAL UNIVERSITY - DANAO CAMPUS</span>
                     <h1>Teach your trade. Master another.</h1>
                     <p>
-                        Connecting BIT Computer Technology, Electrical, Electronics, Drafting, Mechatronics, and IT students for thesis work, projects, and peer tutoring—no paid tutors needed.
+                        Connecting BIT Computer Technology, Electrical, Electronics, Drafting, Mechatronics, and IT students for thesis work, projects, and peer tutoring without paid tutors.
                     </p>
                     <div className="landing-cta">
                         <NavLink to="/register">
@@ -105,10 +105,10 @@ function Landing() {
                     </div>
 
                     <div className="landing-skills-bar">
-                        <span className="skill-pill">📐 Drafting &amp; CAD</span>
-                        <span className="skill-pill">🔌 Electronics &amp; Sensor Wiring</span>
-                        <span className="skill-pill">🤖 Mechatronics &amp; Electrical</span>
-                        <span className="skill-pill">💻 BIT CompTech &amp; IT</span>
+                        <span className="skill-pill"> Drafting &amp; CAD</span>
+                        <span className="skill-pill"> Electronics &amp; Sensor Wiring</span>
+                        <span className="skill-pill"> Mechatronics &amp; Electrical</span>
+                        <span className="skill-pill"> BIT CompTech &amp; IT</span>
                     </div>
                 </div>
 
@@ -128,15 +128,15 @@ function Landing() {
                 <p className="muted">Exchange hands-on skills across all six College of Technology programs.</p>
                 <div className="grid" style={{ textAlign: 'left', marginTop: '2rem' }}>
                     <div className="card">
-                        <h3>💻 BIT Computer Technology &amp; IT</h3>
+                        <h3> BIT Computer Technology &amp; IT</h3>
                         <p className="muted">Software development, web systems, troubleshooting, and database design.</p>
                     </div>
                     <div className="card">
-                        <h3>🤖 Mechatronics &amp; Electrical</h3>
+                        <h3> Mechatronics &amp; Electrical</h3>
                         <p className="muted">Automation, microcontrollers, circuit layout, and industrial electrical systems.</p>
                     </div>
                     <div className="card">
-                        <h3>📐 Drafting &amp; Electronics</h3>
+                        <h3> Drafting &amp; Electronics</h3>
                         <p className="muted">2D/3D CAD technical drawings, PCB soldering, and sensor wiring for prototypes.</p>
                     </div>
                 </div>
@@ -169,7 +169,7 @@ function Landing() {
             <section id="about" className="landing-section">
                 <h2>About SkillSwap</h2>
                 <p className="muted" style={{ maxWidth: '680px', margin: '0.5rem auto 0' }}>
-                    Developed for CTU Danao College of Technology students and instructors to bridge cross-program skill gaps during thesis work, capstone projects, and laboratory training—powered by AI semantic skill matching.
+                    Developed for CTU Danao College of Technology students and instructors to bridge cross-program skill gaps during thesis work, capstone projects, and laboratory training using AI semantic skill matching.
                 </p>
             </section>
 
@@ -179,6 +179,7 @@ function Landing() {
         </div>
     )
 }
+
 
 
 function NotFound() {
