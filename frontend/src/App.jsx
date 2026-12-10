@@ -1,5 +1,6 @@
 ﻿import { createContext, useContext, useEffect, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { Bot, Cpu, DraftingCompass, Laptop, Moon, Sun } from 'lucide-react'
 import { api, getToken, setToken } from './api.js'
 import Login from './pages/Login.jsx'
 import Register from './pages/Register.jsx'
@@ -11,6 +12,8 @@ import Requests from './pages/Requests.jsx'
 import Sessions from './pages/Sessions.jsx'
 import Achievements from './pages/Achievements.jsx'
 import Profile from './pages/Profile.jsx'
+
+const iconText = { display: 'inline-flex', alignItems: 'center', gap: '0.45rem' }
 
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
@@ -38,7 +41,10 @@ function ThemeToggleButton({ floating = false }) {
             className={floating ? 'theme-toggle floating' : 'theme-toggle'}
             onClick={toggleTheme}
         >
-            {darkMode ? ' Light' : ' Dark'}
+            <span style={iconText}>
+                {darkMode ? <Sun size={16} /> : <Moon size={16} />}
+                {darkMode ? 'Light' : 'Dark'}
+            </span>
         </button>
     )
 }
@@ -105,10 +111,10 @@ function Landing() {
                     </div>
 
                     <div className="landing-skills-bar">
-                        <span className="skill-pill"> Drafting &amp; CAD</span>
-                        <span className="skill-pill"> Electronics &amp; Sensor Wiring</span>
-                        <span className="skill-pill"> Mechatronics &amp; Electrical</span>
-                        <span className="skill-pill"> BIT CompTech &amp; IT</span>
+                        <span className="skill-pill" style={iconText}><DraftingCompass size={16} /> Drafting &amp; CAD</span>
+                        <span className="skill-pill" style={iconText}><Cpu size={16} /> Electronics &amp; Sensor Wiring</span>
+                        <span className="skill-pill" style={iconText}><Bot size={16} /> Mechatronics &amp; Electrical</span>
+                        <span className="skill-pill" style={iconText}><Laptop size={16} /> BIT CompTech &amp; IT</span>
                     </div>
                 </div>
 
@@ -128,15 +134,15 @@ function Landing() {
                 <p className="muted">Exchange hands-on skills across all six College of Technology programs.</p>
                 <div className="grid" style={{ textAlign: 'left', marginTop: '2rem' }}>
                     <div className="card">
-                        <h3> BIT Computer Technology &amp; IT</h3>
+                        <h3 style={iconText}><Laptop size={20} /> BIT Computer Technology &amp; IT</h3>
                         <p className="muted">Software development, web systems, troubleshooting, and database design.</p>
                     </div>
                     <div className="card">
-                        <h3> Mechatronics &amp; Electrical</h3>
+                        <h3 style={iconText}><Bot size={20} /> Mechatronics &amp; Electrical</h3>
                         <p className="muted">Automation, microcontrollers, circuit layout, and industrial electrical systems.</p>
                     </div>
                     <div className="card">
-                        <h3> Drafting &amp; Electronics</h3>
+                        <h3 style={iconText}><DraftingCompass size={20} /> Drafting &amp; Electronics</h3>
                         <p className="muted">2D/3D CAD technical drawings, PCB soldering, and sensor wiring for prototypes.</p>
                     </div>
                 </div>

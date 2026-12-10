@@ -1003,7 +1003,7 @@ body.dark-mode .page.narrow label {
 
 }
 
-}
+
 /* Compact red box for login/register errors & smaller password dots */
 .auth-form .error,
 .auth-form-panel .error {
@@ -1221,7 +1221,50 @@ html {
     font-size: 0.78rem;
     padding: 0.28rem 0.72rem;
 }
+/* lightmode paras landing page */
+body:not(.dark-mode) .landing-nav,
+body:not(.dark-mode) .landing-hero {
+    background: linear-gradient(135deg, #f0f7ff 0%, #f3f7fb 50%, #f0f7ff 100%);
+    color: var(--ink);
+}
 
+body:not(.dark-mode) .landing-nav {
+    border-bottom: 1px solid var(--line);
+}
+
+body:not(.dark-mode) .landing-nav .brand,
+body:not(.dark-mode) .landing-nav-links a:hover {
+    color: var(--accent);
+}
+
+body:not(.dark-mode) .landing-nav-links a,
+body:not(.dark-mode) .landing-hero p {
+    color: #334155;
+}
+
+body:not(.dark-mode) .landing-hero h1 {
+    color: var(--ink) !important;
+    -webkit-text-fill-color: var(--ink) !important;
+}
+
+body:not(.dark-mode) .landing-hero .brand-badge,
+body:not(.dark-mode) .landing-hero .skill-pill,
+body:not(.dark-mode) .landing-btn-outline {
+    background: #ffffff;
+    border: 1px solid #bfdbfe;
+    color: #0f3a66;
+}
+
+body:not(.dark-mode) .landing-mockup {
+    border-color: var(--line);
+    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.1);
+}
+
+/* keeps the toggle readable on hover */
+.theme-toggle:hover {
+    background: var(--card);
+    border-color: var(--accent);
+}
 /* Mobile Phone Optimization (prevents cramped buttons, badges, and text) */
 @media (max-width: 640px) {
     .landing-nav {
@@ -1279,6 +1322,50 @@ html {
     .landing-section {
         padding: 2.25rem 1rem;
     }
+}
+/* lightmode paras landing page */
+body:not(.dark-mode) .landing-nav,
+body:not(.dark-mode) .landing-hero {
+    background: linear-gradient(135deg, #f0f7ff 0%, #f3f7fb 50%, #f0f7ff 100%);
+    color: var(--ink);
+}
+
+body:not(.dark-mode) .landing-nav {
+    border-bottom: 1px solid var(--line);
+}
+
+body:not(.dark-mode) .landing-nav .brand,
+body:not(.dark-mode) .landing-nav-links a:hover {
+    color: var(--accent);
+}
+
+body:not(.dark-mode) .landing-nav-links a,
+body:not(.dark-mode) .landing-hero p {
+    color: #334155;
+}
+
+body:not(.dark-mode) .landing-hero h1 {
+    color: var(--ink) !important;
+    -webkit-text-fill-color: var(--ink) !important;
+}
+
+body:not(.dark-mode) .landing-hero .brand-badge,
+body:not(.dark-mode) .landing-hero .skill-pill,
+body:not(.dark-mode) .landing-btn-outline {
+    background: #ffffff;
+    border: 1px solid #bfdbfe;
+    color: #0f3a66;
+}
+
+body:not(.dark-mode) .landing-mockup {
+    border-color: var(--line);
+    box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.1);
+}
+
+/* keeps the toggle readable on hover */
+.theme-toggle:hover {
+    background: var(--card);
+    border-color: var(--accent);
 }
 
 
