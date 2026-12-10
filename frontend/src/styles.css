@@ -969,4 +969,25 @@ body.dark-mode {
     background: var(--card);
     color: var(--ink);
     border: 1px solid var(--line);
+
 }
+
+}
+/* Compact red box for login/register errors & smaller password dots */
+.auth-form .error,
+.auth-form-panel .error {
+    font-size: 0.9rem;
+    margin: 0 0 0.5rem;
+    padding: 0.6rem 0.85rem;
+    border-radius: 8px;
+    background: var(--status-error-bg);
+    color: var(--status-error-ink);
+    border: 1px solid var(--status-error-ink);
+}
+
+.auth-form input[type="password"] {
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+}
+
+
