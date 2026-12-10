@@ -44,6 +44,12 @@ export default function Login() {
 
         {/* Right Login Form */}
         <section className="flex flex-col justify-start px-10 py-12 max-md:px-7 max-md:py-8">
+          <Link
+            to="/"
+            className="mb-6 inline-flex w-fit items-center rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-ink no-underline transition-colors hover:border-accent hover:text-accent"
+          >
+            Back to home
+          </Link>
           <div className="auth-header">
             <h2 className="mt-0 mb-1.5 text-[2.2rem] text-[#0f172a] dark:text-ink">Welcome to SkillSwap</h2>
             <p className={`${muted} mt-0 mb-6`}>Log in to your account to continue.</p>
