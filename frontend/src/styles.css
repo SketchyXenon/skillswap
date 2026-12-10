@@ -1020,4 +1020,63 @@ body {
         transform: rotate(360deg);
     }
 }
+/* --- Light & Dark Mode --- */
+body.dark-mode {
+    --ink: #f1f5f9;
+    --muted: #94a3b8;
+    --line: #334155;
+    --accent: #60a5fa;
+    --accent-ink: #0f172a;
+    --bg: #0b1120;
+    --card: #1e293b;
+    --danger: #f87171;
+}
+
+    body.dark-mode input,
+    body.dark-mode select,
+    body.dark-mode textarea {
+        background-color: #0f172a;
+        color: var(--ink);
+        border-color: var(--line);
+    }
+
+    body.dark-mode .auth-layout {
+        background: linear-gradient(135deg, #020617 0%, #091e32 50%, #020617 100%);
+    }
+
+    body.dark-mode .auth-container,
+    body.dark-mode .auth-form-panel,
+    body.dark-mode .card {
+        background-color: var(--card);
+        color: var(--ink);
+        border-color: var(--line);
+    }
+
+        body.dark-mode .auth-header h2,
+        body.dark-mode .card label {
+            color: var(--ink);
+        }
+
+.theme-toggle {
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+    .theme-toggle.floating {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1000;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+}
 

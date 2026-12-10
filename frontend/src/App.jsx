@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+﻿import { createContext, useContext, useEffect, useState } from 'react'
 import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { api, getToken, setToken } from './api.js'
 import Login from './pages/Login.jsx'
@@ -14,6 +14,34 @@ import Profile from './pages/Profile.jsx'
 
 const AuthContext = createContext(null)
 export const useAuth = () => useContext(AuthContext)
+
+const ThemeContext = createContext(null)
+export const useTheme = () => useContext(ThemeContext)
+
+function ThemeProvider({ children }) {
+    const [darkMode, setDarkMode] = useState(() => localStorage.getItem('theme') === 'dark')
+
+    useEffect(() => {
+        document.body.classList.toggle('dark-mode', darkMode)
+        localStorage.setItem('theme', darkMode ? 'dark' : 'light')
+    }, [darkMode])
+
+    const toggleTheme = () => setDarkMode((prev) => !prev)
+    return <ThemeContext.Provider value={{ darkMode, toggleTheme }}>{children}</ThemeContext.Provider>
+}
+
+function ThemeToggleButton({ floating = false }) {
+    const { darkMode, toggleTheme } = useTheme()
+    return (
+        <button
+            type="button"
+            className={floating ? 'theme-toggle floating' : 'theme-toggle'}
+            onClick={toggleTheme}
+        >
+            {darkMode ? '☀️ Light' : '🌙 Dark'}
+        </button>
+    )
+}
 
 function AuthProvider({ children }) {
     const [user, setUser] = useState(null)
@@ -56,6 +84,7 @@ function Navbar() {
                 ))}
             </nav>
             <span className="nav-user">
+                <ThemeToggleButton />
                 {user?.username}
                 <button onClick={() => { logout(); navigate('/login') }}>Log out</button>
             </span>
@@ -78,28 +107,30 @@ function Protected({ children }) {
 
 export default function App() {
     return (
-        <AuthProvider>
-            <Routes>
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
-                <Route path="*" element={
-                    <>
-                        <Navbar />
-                        <main className="page">
-                            <Routes>
-                                <Route path="/" element={<Protected><Dashboard /></Protected>} />
-                                <Route path="/offers" element={<Protected><Offers /></Protected>} />
-                                <Route path="/needs" element={<Protected><Needs /></Protected>} />
-                                <Route path="/matches" element={<Protected><Matches /></Protected>} />
-                                <Route path="/requests" element={<Protected><Requests /></Protected>} />
-                                <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
-                                <Route path="/achievements" element={<Protected><Achievements /></Protected>} />
-                                <Route path="/profile" element={<Protected><Profile /></Protected>} />
-                            </Routes>
-                        </main>
-                    </>
-                } />
-            </Routes>
-        </AuthProvider>
+        <ThemeProvider>
+            <AuthProvider>
+                <Routes>
+                    <Route path="/login" element={<><ThemeToggleButton floating /><Login /></>} />
+                    <Route path="/register" element={<><ThemeToggleButton floating /><Register /></>} />
+                    <Route path="*" element={
+                        <>
+                            <Navbar />
+                            <main className="page">
+                                <Routes>
+                                    <Route path="/" element={<Protected><Dashboard /></Protected>} />
+                                    <Route path="/offers" element={<Protected><Offers /></Protected>} />
+                                    <Route path="/needs" element={<Protected><Needs /></Protected>} />
+                                    <Route path="/matches" element={<Protected><Matches /></Protected>} />
+                                    <Route path="/requests" element={<Protected><Requests /></Protected>} />
+                                    <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
+                                    <Route path="/achievements" element={<Protected><Achievements /></Protected>} />
+                                    <Route path="/profile" element={<Protected><Profile /></Protected>} />
+                                </Routes>
+                            </main>
+                        </>
+                    } />
+                </Routes>
+            </AuthProvider>
+        </ThemeProvider>
     )
 }
