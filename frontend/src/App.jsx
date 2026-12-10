@@ -43,6 +43,39 @@ function ThemeToggleButton({ floating = false }) {
     )
 }
 
+export function ConfirmModal({ open, title, description, confirmText = 'Confirm Action', onConfirm, onCancel }) {
+    if (!open) return null
+    return (
+        <div className="modal-backdrop">
+            <div className="modal-box">
+                <h3>{title}</h3>
+                <p className="muted">{description}</p>
+                <div className="modal-actions">
+                    <button type="button" className="btn-secondary" onClick={onCancel}>
+                        Keep Item
+                    </button>
+                    <button type="button" className="danger" onClick={onConfirm}>
+                        {confirmText}
+                    </button>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+function NotFound() {
+    return (
+        <div className="error-page">
+            <p className="error-code">404</p>
+            <h2>Page Not Found</h2>
+            <p className="muted">The page you are looking for does not exist or has been moved.</p>
+            <NavLink to="/" style={{ marginTop: '1rem' }}>
+                <button type="button">Back to Dashboard</button>
+            </NavLink>
+        </div>
+    )
+}
+
 function AuthProvider({ children }) {
     const [user, setUser] = useState(null)
     const [ready, setReady] = useState(!getToken())
@@ -125,6 +158,7 @@ export default function App() {
                                     <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
                                     <Route path="/achievements" element={<Protected><Achievements /></Protected>} />
                                     <Route path="/profile" element={<Protected><Profile /></Protected>} />
+                                    <Route path="*" element={<NotFound />} />
                                 </Routes>
                             </main>
                         </>
