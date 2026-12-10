@@ -1020,7 +1020,7 @@ body.dark-mode .page.narrow label {
     font-size: 1rem;
     letter-spacing: 0.05em;
 }
-/* --- Public for Landing Page ni siya --- */
+/*  Public for Landing Page ni siya  */
 .landing-wrap {
     min-height: 100vh;
     display: flex;
