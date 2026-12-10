@@ -646,12 +646,6 @@ button {
 }
 /* Register Page */
 .page.narrow {
-    width: 100%;
-<<<<<<< HEAD
-  }
-}
-/* Register Page */
-.page.narrow {
   width: 100%;
   max-width: 100%;
   min-height: 100vh;
@@ -791,146 +785,6 @@ button {
   .page.narrow > h1 {
     font-size: 1.6rem;
   }
-}
-
-    max-width: 100%;
-    min-height: 100vh;
-    margin: 0;
-    padding: 40px 20px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: linear-gradient(135deg, #061826 0%, #103f5e 50%, #061826 100%);
-}
-
-    /* Register Heading */
-    .page.narrow > h1 {
-        font-size: clamp(1.7rem, 4vw, 2.2rem);
-        text-align: center;
-        margin-bottom: 1.5rem;
-        color: #ffffff;
-        background: none;
-        -webkit-text-fill-color: #ffffff;
-    }
-
-    /* Register Card */
-    .page.narrow .card {
-        width: 100%;
-        max-width: 560px;
-        display: flex;
-        flex-direction: column;
-        gap: 16px;
-        padding: clamp(1.5rem, 4vw, 2.5rem);
-        background: #ffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 16px;
-        box-shadow: 0 20px 45px rgba(15, 23, 42, 0.15);
-    }
-
-    /* Form Fields */
-    .page.narrow .field {
-        display: flex;
-        flex-direction: column;
-        gap: 7px;
-        color: #0f172a;
-        font-size: 0.9rem;
-        font-weight: 600;
-    }
-
-    .page.narrow input,
-    .page.narrow select,
-    .page.narrow textarea {
-        width: 100%;
-        max-width: 100%;
-        padding: 11px 14px;
-        font-size: 0.95rem;
-        font-family: inherit;
-        color: #0f172a;
-        background: #ffffff;
-        border: 1px solid #cbd5e1;
-        border-radius: 9px;
-        transition: border-color 0.2s, box-shadow 0.2s;
-    }
-
-        .page.narrow input:focus,
-        .page.narrow select:focus,
-        .page.narrow textarea:focus {
-            outline: none;
-            border-color: #2563eb;
-            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.13);
-        }
-
-    .page.narrow textarea {
-        min-height: 85px;
-        resize: vertical;
-    }
-
-    /* Register Button */
-    .page.narrow button[type="submit"] {
-        width: 100%;
-        padding: 12px;
-        margin-top: 5px;
-        background: linear-gradient(145deg, #005A9C 0%, #0277BD 60%, #60C1E5 100%);
-        color: #ffffff;
-        border: none;
-        border-radius: 9px;
-        font-size: 1rem;
-        font-weight: 600;
-        transition: opacity 0.2s, transform 0.2s;
-    }
-
-        .page.narrow button[type="submit"]:hover:not(:disabled) {
-            opacity: 0.9;
-            transform: translateY(-1px);
-        }
-
-        .page.narrow button[type="submit"]:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-        }
-
-    /* Error Message */
-    .page.narrow .error {
-        padding: 10px 12px;
-        background: #fef2f2;
-        border: 1px solid #fecaca;
-        border-radius: 8px;
-        color: #EF4444;
-        font-size: 0.9rem;
-    }
-
-    /* Login Link */
-    .page.narrow .muted {
-        text-align: center;
-        font-size: 0.9rem;
-        margin: 5px 0 0;
-        color: #647089;
-    }
-
-        .page.narrow .muted a {
-            color: #2563eb;
-            font-weight: 600;
-            text-decoration: none;
-        }
-
-            .page.narrow .muted a:hover {
-                text-decoration: underline;
-            }
-
-/* Mobile Responsive */
-@media (max-width: 640px) {
-    .page.narrow {
-        padding: 24px 16px;
-    }
-
-        .page.narrow .card {
-            padding: 1.25rem;
-        }
-
-        .page.narrow > h1 {
-            font-size: 1.6rem;
-        }
 }
 /* --- Frontend Requirements: Unified Font, Status Colors, Contrast & Global Loader --- */
 :root {
@@ -1078,7 +932,7 @@ body.dark-mode {
         z-index: 1000;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
     }
-}
+
 /* --- 404 Error Page & Confirmation Modal --- */
 .error-page {
     min-height: 70vh;
@@ -1096,7 +950,6 @@ body.dark-mode {
     margin: 0;
     color: var(--accent);
 }
-
 .modal-backdrop {
     position: fixed;
     inset: 0;
@@ -1107,7 +960,6 @@ body.dark-mode {
     padding: 1rem;
     z-index: 2000;
 }
-
 .modal-box {
     background: var(--card);
     color: var(--ink);
@@ -1123,16 +975,8 @@ body.dark-mode {
         margin: 0 0 0.5rem;
     }
 
-.modal-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 0.6rem;
-    margin-top: 1.25rem;
-}
-
 .btn-secondary {
     background: var(--card);
     color: var(--ink);
     border: 1px solid var(--line);
 }
-
