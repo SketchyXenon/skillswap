@@ -20,6 +20,7 @@ export const listItem = 'flex gap-3 border-b border-line py-2 last:border-b-0'
 const tag = 'mb-[0.4rem] inline-block rounded-full px-2 py-[0.1rem] text-xs'
 export const tagDefault = `${tag} bg-accent-soft text-accent`
 export const tagOk = `${tag} bg-success font-semibold text-success-ink`
+export const tagWarning = `${tag} bg-warning font-semibold text-warning-ink`
 export const tagInactive = `${tag} bg-[#eceff4] text-muted`
 
 export const brandBadge =

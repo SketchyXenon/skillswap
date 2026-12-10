@@ -5,7 +5,8 @@
 @custom-variant dark (&:where(.dark-mode, .dark-mode *));
 
 @theme inline {
-  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-sans:
+    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   --breakpoint-xs: 30rem;
 
   /* Colors point at the runtime palette below, so they follow light/dark mode. */
@@ -40,22 +41,39 @@
   --animate-loader: loader 0.75s linear infinite;
 
   @keyframes modal-fade {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 
   @keyframes modal-pop {
-    from { opacity: 0; transform: translateY(12px) scale(0.96); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+    from {
+      opacity: 0;
+      transform: translateY(12px) scale(0.96);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
 
   @keyframes loader {
-    to { transform: rotate(360deg); }
+    to {
+      transform: rotate(360deg);
+    }
   }
 }
 
 @utility bg-brand {
-  background-image: linear-gradient(145deg, #005A9C 0%, #0277BD 60%, #60C1E5 100%);
+  background-image: linear-gradient(
+    145deg,
+    #005a9c 0%,
+    #0277bd 60%,
+    #60c1e5 100%
+  );
 }
 
 @utility bg-brand-deep {
@@ -74,7 +92,12 @@
     --bg: #f4f6fb;
     --card: #ffffff;
     --danger: #c0392b;
-    --brand-deep: linear-gradient(135deg, #061826 0%, #103f5e 50%, #061826 100%);
+    --brand-deep: linear-gradient(
+      135deg,
+      #061826 0%,
+      #103f5e 50%,
+      #061826 100%
+    );
     --status-success-bg: #dcfce7;
     --status-success-ink: #166534;
     --status-warning-bg: #fef9c3;
@@ -92,7 +115,12 @@
     --bg: #0b1120;
     --card: #1e293b;
     --danger: #f87171;
-    --brand-deep: linear-gradient(135deg, #020617 0%, #091e32 50%, #020617 100%);
+    --brand-deep: linear-gradient(
+      135deg,
+      #020617 0%,
+      #091e32 50%,
+      #020617 100%
+    );
   }
 
   body.dark-mode input,
@@ -111,10 +139,13 @@
     margin: 0;
     background: var(--bg);
     color: var(--ink);
+    font-family: var(--font-sans);
     line-height: 1.5;
   }
 
-  h1, h2, h3 {
+  h1,
+  h2,
+  h3 {
     font-weight: 700;
   }
 
@@ -149,7 +180,9 @@
     text-decoration: underline;
   }
 
-  input, select, textarea {
+  input,
+  select,
+  textarea {
     color: var(--ink);
     padding: 0.45rem 0.6rem;
     border: 1px solid var(--line);
@@ -162,7 +195,9 @@
     resize: vertical;
   }
 
-  input:focus, select:focus, textarea:focus {
+  input:focus,
+  select:focus,
+  textarea:focus {
     outline: none;
     border-color: var(--accent);
     box-shadow: 0 0 0 2px rgba(120, 140, 211, 0.15);

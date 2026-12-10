@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Card, Error, Field } from '../components/ui.jsx'
-import { btnDanger, btnPrimary, grid, muted, row, tagDefault, tagInactive, tagOk } from '../components/ui.jsx'
+import { btnDanger, btnPrimary, grid, muted, row, tagDefault, tagInactive, tagOk, tagWarning } from '../components/ui.jsx'
 
 export default function Sessions() {
   const [sessions, setSessions] = useState([])
@@ -73,7 +73,7 @@ export default function Sessions() {
           const swap = s.swap_request
           return (
             <Card key={s.id} title={`${swap.requester} and ${swap.receiver}`}>
-              <span className={s.status === 'DONE' ? tagOk : s.status === 'CANCELLED' ? tagInactive : tagDefault}>{s.status}</span>
+              <span className={s.status === 'DONE' ? tagOk : s.status === 'CANCELLED' ? tagInactive : s.status === 'SCHEDULED' ? tagWarning : tagDefault}>{s.status}</span>
               <p><strong>{s.direction === 'REQUESTER_TEACHES' ? swap.requester : swap.receiver}</strong> teaches {s.direction === 'REQUESTER_TEACHES' ? swap.offered_offer.skill.name : swap.requested_offer.skill.name}</p>
               <p className={muted}>{new Date(s.scheduled_at).toLocaleString()} - {s.duration_mins} mins {s.location ? `at ${s.location}` : ''}</p>
               {s.status === 'SCHEDULED' && (

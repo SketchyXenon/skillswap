@@ -19,6 +19,8 @@ This repository is a complete full-stack skeleton built from the SkillSwap Datab
 - Token authentication for register, login, and profile access
 - Skill offers and needs, with unique per-user constraints
 - AI matching using text embeddings and cosine similarity
+- Optional AI assistant: draft a listing, explain a match, plan a session
+  (bring your own OpenAI-compatible API key)
 - Swap requests with accept, decline, and cancel actions
 - Session management with reschedule, cancel, and mark-done options
 - Weekly streaks and badge achievements

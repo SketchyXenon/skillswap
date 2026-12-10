@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Card, Error } from '../components/ui.jsx'
-import { btnDanger, btnPrimary, btnTab, btnTabActive, grid, muted, row, tagDefault, tagInactive, tagOk } from '../components/ui.jsx'
+import { btnDanger, btnPrimary, btnTab, btnTabActive, grid, muted, row, tagDefault, tagInactive, tagOk, tagWarning } from '../components/ui.jsx'
 
-const STATUS_TAG = { PENDING: tagDefault, ACCEPTED: tagOk, DECLINED: tagInactive, CANCELLED: tagInactive, COMPLETED: tagOk }
+const STATUS_TAG = { PENDING: tagWarning, ACCEPTED: tagOk, DECLINED: tagInactive, CANCELLED: tagInactive, COMPLETED: tagOk }
 
 export default function Requests() {
   const [box, setBox] = useState('received')
