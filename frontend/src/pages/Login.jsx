@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App.jsx'
 import { Error, Field } from '../components/ui.jsx'
+import { authControl, brandBadge, muted } from '../components/ui.jsx'
 
 export default function Login() {
   const { login } = useAuth()
@@ -25,16 +26,16 @@ export default function Login() {
   }
 
   return (
-    <main className="auth-layout">
-      <div className="auth-container">
+    <main className="flex min-h-screen items-center justify-center bg-brand-deep p-6">
+      <div className="grid min-h-[600px] w-full max-w-[1060px] overflow-hidden rounded-[20px] border border-line bg-card shadow-card-lg md:grid-cols-2">
         {/* Left Brand Panel */}
-        <section className="auth-brand">
-          <div className="brand-badge">SkillSwap</div>
-          <h1>Teach one skill, learn another.</h1>
-          <p className="brand-subtitle">
+        <section className="flex flex-col justify-start bg-brand px-10 py-12 text-white max-md:px-7 max-md:py-8">
+          <div className={brandBadge}>SkillSwap</div>
+          <h1 className="mb-3.5 text-[2rem] leading-[1.2] text-white">Teach one skill, learn another.</h1>
+          <p className="mb-7 text-[0.96rem] leading-[1.6] text-white/[0.88]">
             Connect with peers, trade knowledge, and track your learning sessions in one place.
           </p>
-          <ul className="brand-perks">
+          <ul className="grid list-none gap-3 p-0 text-[1.2rem] text-white/[0.92] [&>li::before]:mr-1.5 [&>li::before]:font-bold [&>li::before]:content-['✓_']">
             <li>Offer what you know and request what you want to learn</li>
             <li>Match with verified skill partners</li>
             <li>Schedule sessions and earn achievements</li>
@@ -42,17 +43,18 @@ export default function Login() {
         </section>
 
         {/* Right Login Form */}
-        <section className="auth-form-panel">
+        <section className="flex flex-col justify-start px-10 py-12 max-md:px-7 max-md:py-8">
           <div className="auth-header">
-            <h2>Welcome to SkillSwap</h2>
-            <p className="muted">Log in to your account to continue.</p>
+            <h2 className="mt-0 mb-1.5 text-[2.2rem] text-[#0f172a] dark:text-ink">Welcome to SkillSwap</h2>
+            <p className={`${muted} mt-0 mb-6`}>Log in to your account to continue.</p>
           </div>
 
-          <form onSubmit={submit} className="auth-form">
-            <Error error={error} />
+          <form onSubmit={submit} className="grid gap-4">
+            <Error error={error} className="mb-2 rounded-lg border border-error-ink bg-error p-[0.6rem_0.85rem] text-[0.9rem] text-error-ink" />
 
             <Field label="Username">
               <input
+                className={authControl}
                 value={form.username}
                 autoComplete="username"
                 placeholder="Enter your username"
@@ -66,6 +68,7 @@ export default function Login() {
                 type="password"
                 value={form.password}
                 autoComplete="current-password"
+                className={`${authControl} text-base tracking-[0.05em]`}
                 placeholder="••••••••"
                 required
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
@@ -76,8 +79,8 @@ export default function Login() {
               {busy ? 'Logging in...' : 'Log in'}
             </button>
 
-            <p className="muted auth-footer">
-              No account yet? <Link to="/register">Create an account</Link>
+            <p className={`${muted} mt-2 mb-0 text-center text-[1.1rem]`}>
+              No account yet? <Link to="/register" className="font-semibold text-auth-focus no-underline hover:underline">Create an account</Link>
             </p>
           </form>
         </section>

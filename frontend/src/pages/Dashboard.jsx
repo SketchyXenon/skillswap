@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../App.jsx'
 import { api } from '../api.js'
 import { Card, Error } from '../components/ui.jsx'
+import { grid } from '../components/ui.jsx'
 
 export default function Dashboard() {
   const { user } = useAuth()
@@ -25,19 +26,19 @@ export default function Dashboard() {
     <>
       <h1>Welcome, {user.username}</h1>
       <Error error={error} />
-      <div className="grid">
+      <div className={`${grid} mt-4 mb-8`}>
         <Card title="Your streak">
-          <p className="big-number">{streak?.current_count ?? '-'}<span className="muted"> weeks</span></p>
-          <p className="muted">Longest: {streak?.longest_count ?? '-'} weeks. Complete a session each week to keep it alive.</p>
+          <p className="m-0 text-[clamp(1.8rem,6vw,2.6rem)] font-bold">{streak?.current_count ?? '-'}<span className={muted}> weeks</span></p>
+          <p className={muted}>Longest: {streak?.longest_count ?? '-'} weeks. Complete a session each week to keep it alive.</p>
         </Card>
         <Card title="Achievements">
-          <p className="big-number">{badges.length}<span className="muted"> earned</span></p>
-          <p className="muted">{badges.map((b) => b.name).join(', ') || 'None yet.'}</p>
+          <p className="m-0 text-[clamp(1.8rem,6vw,2.6rem)] font-bold">{badges.length}<span className={muted}> earned</span></p>
+          <p className={muted}>{badges.map((b) => b.name).join(', ') || 'None yet.'}</p>
           <Link to="/achievements">See all badges</Link>
         </Card>
         <Card title="Pending swap requests">
-          <p className="big-number">{requests.length}</p>
-          <p className="muted">Requests waiting for an answer.</p>
+          <p className="m-0 text-[clamp(1.8rem,6vw,2.6rem)] font-bold">{requests.length}</p>
+          <p className={muted}>Requests waiting for an answer.</p>
           <Link to="/requests">Open requests</Link>
         </Card>
         <Card title="Quick actions">

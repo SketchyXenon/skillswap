@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Card, Error, Field } from '../components/ui.jsx'
+import { btnDanger, btnPrimaryFull, controlLg, grid, gridLg, listItem, muted, row, tagDefault, tagInactive } from '../components/ui.jsx'
 
 const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
 
@@ -56,77 +57,77 @@ export default function Offers() {
   return (
     <>
       <h1>Skill Offers</h1>
-      <p className="muted">What students can teach.</p>
+      <p className={muted}>What students can teach.</p>
       <Error error={error} />
-      <div className="grid grid-lg">
-        <Card title="Post a new offer">
-          <form onSubmit={addOffer} className="inline-form">
+      <div className={`${gridLg} mt-5 mb-10`}>
+        <Card title="Post a new offer" titleClass="mt-[0.6rem] mb-4 border-b border-line pb-[0.6rem] text-[clamp(1.2rem,2.5vw,1.5rem)]">
+          <form onSubmit={addOffer} className="flex flex-col gap-3">
             <Field label="Skill">
-              <select value={form.skill_id} required
+              <select className={controlLg} value={form.skill_id} required
                 onChange={(e) => setForm({ ...form, skill_id: e.target.value })}>
                 <option value="">Choose a skill</option>
                 {skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </Field>
             <Field label="Description">
-              <textarea required rows={4} value={form.description}
+              <textarea className={controlLg} required rows={4} value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="What exactly will you teach?" />
             </Field>
             <Field label="Level">
-              <select value={form.level}
+              <select className={controlLg} value={form.level}
                 onChange={(e) => setForm({ ...form, level: e.target.value })}>
                 {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
               </select>
             </Field>
             <Field label="Availability (optional)">
-              <input value={form.availability} placeholder="Weeknights, weekends..."
+              <input className={controlLg} value={form.availability} placeholder="Weeknights, weekends..."
                 onChange={(e) => setForm({ ...form, availability: e.target.value })} />
             </Field>
             <button type="submit" className="btn-primary-full">Post offer</button>
           </form>
         </Card>
         <Card title={`My offers (${mine.length})`}>
-          {mine.length === 0 && <p className="muted">No offers yet.</p>}
+          {mine.length === 0 && <p className={muted}>No offers yet.</p>}
           {mine.map((o) => (
-            <div key={o.id} className="list-item">
+            <div key={o.id} className={`${listItem} flex-col items-stretch gap-3 py-3`}>
               <div>
-                <strong>{o.skill.name}</strong> <span className="tag">{o.level}</span>
+                <strong>{o.skill.name}</strong> <span className={tagDefault}>{o.level}</span>
                 {!o.is_active && <span className="tag inactive">inactive</span>}
-                <p className="muted">{o.description}</p>
+                <p className={muted}>{o.description}</p>
               </div>
-              <div className="row">
-                <button onClick={() => toggleActive(o)}>{o.is_active ? 'Deactivate' : 'Activate'}</button>
-                <button className="danger" onClick={() => removeOffer(o)}>Delete</button>
+              <div className={`${row} w-full justify-between`}>
+                <button className={btnPrimary} onClick={() => toggleActive(o)}>{o.is_active ? 'Deactivate' : 'Activate'}</button>
+                <button className={btnDanger} onClick={() => removeOffer(o)}>Delete</button>
               </div>
             </div>
           ))}
         </Card>
       </div>
       <h2>Browse offers from other students</h2>
-      <div className="grid">
-        {offers.length === 0 && <p className="muted">No active offers yet.</p>}
+      <div className={`${grid} mt-4 mb-8`}>
+        {offers.length === 0 && <p className={muted}>No active offers yet.</p>}
         {offers.map((o) => (
           <Card key={o.id} title={o.skill.name}>
-            <span className="tag">{o.level}</span>
+            <span className={tagDefault}>{o.level}</span>
             <p>{o.description}</p>
-            <p className="muted">by {o.user}{o.availability ? ` - ${o.availability}` : ''}</p>
+            <p className={muted}>by {o.user}{o.availability ? ` - ${o.availability}` : ''}</p>
           </Card>
         ))}
       </div>
         {showSuccess && (
-        <div className="modal-backdrop" onClick={() => setShowSuccess(false)}>
-          <div className="modal" role="dialog" aria-modal="true" aria-labelledby="offer-success-title" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-icon ok" aria-hidden="true">
+        <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade" onClick={() => setShowSuccess(false)}>
+          <div className="w-full max-w-[420px] rounded-2xl border border-line bg-card p-[1.75rem_1.5rem_1.25rem] text-center shadow-modal animate-modal-pop max-xs:p-[1.5rem_1.1rem_1rem]" role="dialog" aria-modal="true" aria-labelledby="offer-success-title" onClick={(e) => e.stopPropagation()}>
+            <div className="mx-auto mb-[0.9rem] flex h-16 w-16 items-center justify-center rounded-full text-white bg-[linear-gradient(145deg,#083154,#063074)]" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor"
                 strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
-            <h3 className="modal-title" id="offer-success-title">Offer Posted!</h3>
-            <p className="modal-body">Your skill offer has been published and is now visible to other students.</p>
-            <div className="modal-actions">
-              <button className="btn-primary-full" onClick={() => setShowSuccess(false)}>Got it</button>
+            <h3 className="mt-0 mb-[0.4rem] text-[1.35rem] text-ink" id="offer-success-title">Offer Posted!</h3>
+            <p className="mt-0 mb-5 text-[0.95rem] leading-normal text-muted">Your skill offer has been published and is now visible to other students.</p>
+            <div className="flex justify-center gap-[0.6rem] max-xs:flex-col-reverse [&>button]:max-xs:w-full">
+              <button className="cursor-pointer rounded-[10px] px-6 py-[0.55rem] font-semibold text-white bg-accent hover:bg-accent-dark" onClick={() => setShowSuccess(false)}>Got it</button>
             </div>
           </div>
         </div>

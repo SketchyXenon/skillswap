@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Card, Error } from '../components/ui.jsx'
+import { btnDanger, btnTab, btnTabActive, grid, muted, row, tagDefault, tagInactive, tagOk } from '../components/ui.jsx'
 
-const STATUS_TAG = { PENDING: 'tag', ACCEPTED: 'tag ok', DECLINED: 'tag inactive', CANCELLED: 'tag inactive', COMPLETED: 'tag ok' }
+const STATUS_TAG = { PENDING: tagDefault, ACCEPTED: tagOk, DECLINED: tagInactive, CANCELLED: tagInactive, COMPLETED: tagOk }
 
 export default function Requests() {
   const [box, setBox] = useState('received')
@@ -35,32 +36,32 @@ export default function Requests() {
   return (
     <>
       <h1>Swap requests</h1>
-      <div className="row tabs">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         {['received', 'sent'].map((tab) => (
-          <button key={tab} className={box === tab ? 'active' : ''} onClick={() => setBox(tab)}>
+          <button key={tab} className={box === tab ? btnTabActive : btnTab} onClick={() => setBox(tab)}>
             {tab === 'received' ? 'Received' : 'Sent'}
           </button>
         ))}
       </div>
       <Error error={error} />
-      {notice && <p className="muted">{notice}</p>}
-      {requests.length === 0 && <p className="muted">Nothing here yet.</p>}
-      <div className="grid">
+      {notice && <p className={muted}>{notice}</p>}
+      {requests.length === 0 && <p className={muted}>Nothing here yet.</p>}
+      <div className={`${grid} mt-4 mb-8`}>
         {requests.map((r) => {
           const incoming = box === 'received'
           const other = incoming ? r.requester : r.receiver
           return (
             <Card key={r.id} title={`${r.offered_offer.skill.name} for ${r.requested_offer.skill.name}`}>
-              <span className={STATUS_TAG[r.status] ?? 'tag'}>{r.status}</span>
+              <span className={STATUS_TAG[r.status] ?? tagDefault}>{r.status}</span>
               <p>{incoming ? 'From' : 'To'}: {other}</p>
-              {r.message && <p className="muted">"{r.message}"</p>}
-              <div className="row">
+              {r.message && <p className={muted}>"{r.message}"</p>}
+              <div className={row}>
                 {incoming && r.status === 'PENDING' && <>
-                  <button onClick={() => act(r, 'accept')}>Accept</button>
-                  <button className="danger" onClick={() => act(r, 'decline')}>Decline</button>
+                  <button className={btnPrimary} onClick={() => act(r, 'accept')}>Accept</button>
+                  <button className={btnDanger} onClick={() => act(r, 'decline')}>Decline</button>
                 </>}
                 {!incoming && ['PENDING', 'ACCEPTED'].includes(r.status) &&
-                  <button className="danger" onClick={() => act(r, 'cancel')}>Cancel</button>}
+                  <button className={btnDanger} onClick={() => act(r, 'cancel')}>Cancel</button>}
               </div>
             </Card>
           )

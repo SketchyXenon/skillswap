@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Card, Error, Field } from '../components/ui.jsx'
+import { btnDanger, grid, listItem, muted } from '../components/ui.jsx'
 
 export default function Needs() {
   const [needs, setNeeds] = useState([])
@@ -43,12 +44,12 @@ export default function Needs() {
   return (
     <>
       <h1>Skills I want to learn</h1>
-      <p className="muted">Needs feed the AI matching engine, so describe what you want to learn.</p>
+      <p className={muted}>Needs feed the AI matching engine, so describe what you want to learn.</p>
       <Error error={error} />
-      {notice && <p className="muted">{notice}</p>}
-      <div className="grid">
+      {notice && <p className={muted}>{notice}</p>}
+      <div className={`${grid} mt-4 mb-8`}>
         <Card title="Post a new need">
-          <form onSubmit={addNeed} className="inline-form">
+          <form onSubmit={addNeed} className="flex flex-col gap-2">
             <Field label="Skill">
               <select value={form.skill_id} required
                 onChange={(e) => setForm({ ...form, skill_id: e.target.value })}>
@@ -61,18 +62,18 @@ export default function Needs() {
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="e.g. Python basics for automating reports" />
             </Field>
-            <button type="submit">Post need</button>
+            <button className={btnPrimary} type="submit">Post need</button>
           </form>
         </Card>
         <Card title={`My needs (${needs.length})`}>
-          {needs.length === 0 && <p className="muted">No needs yet.</p>}
+          {needs.length === 0 && <p className={muted}>No needs yet.</p>}
           {needs.map((n) => (
-            <div key={n.id} className="list-item">
+            <div key={n.id} className={`${listItem} items-start justify-between`}>
               <div>
                 <strong>{n.skill.name}</strong>
-                <p className="muted">{n.description || 'No description.'}</p>
+                <p className={muted}>{n.description || 'No description.'}</p>
               </div>
-              <button className="danger" onClick={() => removeNeed(n)}>Delete</button>
+              <button className={btnDanger} onClick={() => removeNeed(n)}>Delete</button>
             </div>
           ))}
         </Card>

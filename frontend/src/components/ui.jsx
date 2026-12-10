@@ -1,22 +1,64 @@
 // Small shared building blocks used by several pages.
 
-export function Card({ title, children, footer }) {
+// Class strings shared by more than one page.
+export const muted = 'text-muted'
+
+// Surface and hover shared by every card; callers add their own padding and radius.
+export const card =
+  'border border-line bg-card shadow-card transition-[transform,box-shadow] duration-100 ease-[ease] hover:-translate-y-[5px] hover:shadow-card-lg'
+export const cardBox = `${card} rounded-[10px] p-[clamp(0.75rem,2.5vw,1.25rem)]`
+
+// Column layouts only; callers add their own margins.
+export const grid =
+  'grid grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))] gap-[clamp(0.75rem,2vw,1.25rem)]'
+export const gridLg =
+  'grid grid-cols-[repeat(auto-fit,minmax(min(440px,100%),1fr))] gap-[clamp(1.25rem,3vw,2rem)]'
+
+export const row = 'flex flex-wrap items-center gap-2'
+export const listItem = 'flex gap-3 border-b border-line py-2 last:border-b-0'
+
+const tag = 'mb-[0.4rem] inline-block rounded-full px-2 py-[0.1rem] text-xs'
+export const tagDefault = `${tag} bg-accent-soft text-accent`
+export const tagOk = `${tag} bg-success font-semibold text-success-ink`
+export const tagInactive = `${tag} bg-[#eceff4] text-muted`
+
+export const brandBadge =
+  'mb-6 inline-block w-fit rounded-full border border-white/25 bg-white/15 px-3.5 py-1.5 text-[0.85rem] font-bold tracking-[0.03em]'
+
+export const controlLg = 'border-auth-input px-3 py-[0.65rem]'
+export const authControl =
+  'w-full rounded-[10px] border-auth-input px-3.5 py-[11px] text-[1.2rem] focus:border-auth-focus focus:shadow-[0_0_0_3px_rgba(37,99,235,0.15)]'
+
+// `btn` holds only what every button shares; each variant adds its own colors, shape and hover.
+export const btn = 'cursor-pointer disabled:opacity-60 disabled:cursor-wait'
+const btnStandard = `${btn} rounded-lg border px-[0.9rem] py-[0.45rem] font-medium hover:border-accent-dark hover:bg-accent-dark`
+export const btnPrimary = `${btnStandard} border-accent bg-accent text-accent-ink`
+export const btnDanger = `${btnStandard} border-danger bg-danger`
+export const btnSecondary = `${btnStandard} border-line bg-card text-ink`
+export const btnTab = `${btnStandard} border-line bg-card text-muted`
+export const btnTabActive = `${btnStandard} border-accent bg-accent text-accent-ink`
+export const btnPrimaryFull =
+  'mt-1 w-full cursor-pointer rounded-[10px] bg-accent px-3 py-3 text-[0.98rem] font-semibold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-65'
+
+export function Card({ title, titleClass = '', className = '', children, footer }) {
   return (
-    <section className="card">
-      {title && <h3>{title}</h3>}
+    <section className={`${cardBox} ${className}`}>
+      {title && <h3 className={titleClass}>{title}</h3>}
       {children}
       {footer}
     </section>
   )
 }
 
-export function Error({ error }) {
-  return error ? <p className="error">{error.message}</p> : null
+export function Error({ error, className = '' }) {
+  return error ? <p className={`font-medium text-danger ${className}`}>{error.message}</p> : null
 }
 
-export function Field({ label, children }) {
+const field = 'flex flex-col gap-[0.2rem] text-[0.9rem] text-muted dark:text-ink'
+
+export function Field({ label, className = field, children }) {
   return (
-    <label className="field">
+    <label className={className}>
       <span>{label}</span>
       {children}
     </label>

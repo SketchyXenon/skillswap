@@ -4,6 +4,13 @@ import { useAuth } from '../App.jsx'
 import { api } from '../api.js'
 import { Error, Field } from '../components/ui.jsx'
 
+const registerField = 'flex flex-col gap-[7px] text-[0.9rem] font-semibold text-ink'
+const registerControl = 'w-full rounded-[9px] border-auth-input px-3.5 py-[11px] text-[0.95rem] focus:border-auth-focus focus:shadow-[0_0_0_3px_rgba(37,99,235,0.13)]'
+const registerBtn =
+  'mt-[5px] w-full cursor-pointer rounded-[9px] bg-brand px-3 py-3 text-base font-semibold text-white transition-[opacity,transform] duration-200 hover:-translate-y-px hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed'
+const registerMuted = `${muted} mt-[5px] mb-0 text-center text-[0.9rem] text-[#647089]`
+import { card, muted } from '../components/ui.jsx'
+
 
 const FALLBACK_PROGRAMS = [
   { id: 1, code: 'BSIT', name: 'Information Technology' },    
@@ -63,29 +70,29 @@ export default function Register() {
   }
 
   return (
-    <main className="page narrow">
-      <h1>Create your account</h1>
-      <form onSubmit={submit} className="card">
-        <Error error={error} />
+    <main className="flex min-h-screen w-full flex-col items-center justify-center bg-brand-deep px-5 py-10 max-sm:px-4 max-sm:py-6">
+      <h1 className="mb-6 text-center text-[clamp(1.7rem,4vw,2.2rem)] text-white max-sm:text-[1.6rem]">Create your account</h1>
+      <form onSubmit={submit} className={`${card} flex w-full max-w-[560px] flex-col gap-4 rounded-2xl p-[clamp(1.5rem,4vw,2.5rem)] shadow-register max-sm:p-5`}>
+        <Error error={error} className="rounded-lg border border-error-ink bg-error p-[10px_12px] text-[0.9rem] text-error-ink" />
 
-        <Field label="Username">
-          <input value={form.username} required onChange={set('username')} />
+        <Field className={registerField} label="Username">
+          <input className={registerControl} value={form.username} required onChange={set('username')} />
         </Field>
 
-        <Field label="Email">
-          <input type="email" value={form.email} required onChange={set('email')} />
+        <Field className={registerField} label="Email">
+          <input className={registerControl} type="email" value={form.email} required onChange={set('email')} />
         </Field>
 
-        <Field label="Password (8+ characters)">
-          <input type="password" value={form.password} required onChange={set('password')} />
+        <Field className={registerField} label="Password (8+ characters)">
+          <input className={registerControl} type="password" value={form.password} required onChange={set('password')} />
         </Field>
 
-        <Field label="Student ID">
-          <input value={form.student_id} required onChange={set('student_id')} />
+        <Field className={registerField} label="Student ID">
+          <input className={registerControl} value={form.student_id} required onChange={set('student_id')} />
         </Field>
 
-        <Field label="Program">
-          <select
+        <Field className={registerField} label="Program">
+          <select className={registerControl}
             value={form.program}
             required
             disabled={programsLoading}
@@ -102,16 +109,16 @@ export default function Register() {
           </select>
         </Field>
 
-        <Field label="Year level (optional)">
-          <input type="number" min="1" max="6" value={form.year_level} onChange={set('year_level')} />
+        <Field className={registerField} label="Year level (optional)">
+          <input className={registerControl} type="number" min="1" max="6" value={form.year_level} onChange={set('year_level')} />
         </Field>
 
-        <Field label="Short bio (optional)">
-          <textarea value={form.bio} rows={2} onChange={set('bio')} />
+        <Field className={registerField} label="Short bio (optional)">
+          <textarea className={registerControl} value={form.bio} rows={2} onChange={set('bio')} />
         </Field>
 
-        <button type="submit" disabled={busy}>{busy ? 'Creating...' : 'Register'}</button>
-        <p className="muted">Already registered? <Link to="/login">Log in</Link></p>
+        <button type="submit" className={registerBtn} disabled={busy}>{busy ? 'Creating...' : 'Register'}</button>
+        <p className={registerMuted}>Already registered? <Link to="/login">Log in</Link></p>
       </form>
     </main>
   )
