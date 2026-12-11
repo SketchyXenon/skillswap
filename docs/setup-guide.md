@@ -59,9 +59,10 @@ Every variable:
 
 | Variable | Default | Meaning |
 |---|---|---|
-| DJANGO_SECRET_KEY | dev-only value | Set a long random value outside development |
-| DJANGO_DEBUG | true | Set false in production |
+| DJANGO_SECRET_KEY | required | Generate a unique random value; the server will not start without it |
+| DJANGO_DEBUG | false | Set true only for local development |
 | DJANGO_ALLOWED_HOSTS | localhost,127.0.0.1 | Comma separated host list |
+| DJANGO_CORS_ALLOWED_ORIGINS | http://localhost:5173 | Comma-separated browser origins allowed to call the API |
 | DJANGO_TIME_ZONE | Asia/Manila | Your time zone |
 | DB_BACKEND | mysql | `mysql` or `sqlite` |
 | DB_NAME / DB_USER / DB_PASSWORD / DB_HOST / DB_PORT | skillswap / root / empty / 127.0.0.1 / 3306 | MySQL connection |
@@ -75,6 +76,16 @@ Every variable:
 | EMBEDDING_API_URL | empty | Optional real embedding endpoint |
 | EMBEDDING_DIM | 64 | Vector size for the offline vectorizer |
 | RECOMMENDATION_LIMIT | 20 | Cached matches kept per user |
+| SKILLSWAP_DEMO_PASSWORD | empty | Required to seed demo users; set a strong unique password |
+
+Generate a secret key from `backend/` with:
+
+```powershell
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Set the generated value as `DJANGO_SECRET_KEY` in `.env`. The example file
+intentionally leaves it blank so an example secret cannot be used accidentally.
 
 ### Database options
 
@@ -110,7 +121,7 @@ offers and needs; rows embedded earlier keep their old vectors.
 ```bash
 python manage.py makemigrations core   # only needed if you change models
 python manage.py migrate
-python manage.py seed_demo             # programs, skills, badges, demo users
+python manage.py seed_demo             # requires SKILLSWAP_DEMO_PASSWORD in .env
 python manage.py createsuperuser       # optional, for /admin/
 python manage.py runserver
 ```
@@ -118,7 +129,9 @@ python manage.py runserver
 The API is now at http://127.0.0.1:8000/api/ and the admin at
 http://127.0.0.1:8000/admin/.
 
-Demo accounts created by seed_demo (password skillswap123): ana, bert, cely.
+Demo accounts created by seed_demo (password set from
+SKILLSWAP_DEMO_PASSWORD): ana, bert, cely. Re-running the command updates the
+password on those seeded accounts.
 
 ## 2. Frontend
 

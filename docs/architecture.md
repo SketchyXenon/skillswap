@@ -118,6 +118,8 @@ Moving generation to a background task is the first change if that hurts.
 - Creating a review evaluates badges for the reviewee (five star counts).
 - When both directions of a swap are DONE, the swap request becomes
   COMPLETED.
+- SESSIONS_COMPLETED achievement thresholds count completed swaps once, only
+  after both directions are DONE.
 
 Badge criteria are data driven: achievements rows define a metric
 (SESSIONS_COMPLETED, STREAK_WEEKS, FIVE_STAR_REVIEWS) and a threshold, so new
@@ -128,7 +130,7 @@ badges need no code.
 | Failure | Behavior |
 |---|---|
 | Embedding endpoint down or slow | embed_text raises; writes with live embeddings fail loudly with a 500 and are logged. The offline vectorizer avoids this in development. Timeout is 10 seconds. |
-| Duplicate writes racing | Database unique constraints are the last line of defense; the API maps IntegrityError to 400. |
+| Duplicate pending swap requests racing | Creation locks the requester row and repeats the duplicate check inside the transaction. |
 | Stale recommendations | Accepted: refreshed on every read of /recommendations/. |
 | Clock or time zone drift | All timestamps are timezone aware (USE_TZ); streak weeks use local dates. |
 

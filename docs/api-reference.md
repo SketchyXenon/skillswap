@@ -96,7 +96,7 @@ and reply text are not stored.
 | GET /api/swap-requests/{id}/ | token | Detail, visible only to the requester or receiver. |
 | POST /api/swap-requests/{id}/accept/ | token | Receiver only, PENDING only. Creates two sessions. |
 | POST /api/swap-requests/{id}/decline/ | token | Receiver only, PENDING only. |
-| POST /api/swap-requests/{id}/cancel/ | token | Requester only, PENDING or ACCEPTED. Cancels scheduled sessions too. |
+| POST /api/swap-requests/{id}/cancel/ | token | Requester only, PENDING or ACCEPTED with no completed sessions. Cancels scheduled sessions too. |
 
 ## Sessions
 
@@ -138,7 +138,7 @@ and reply text are not stored.
 ```bash
 # login
 curl -s -X POST http://127.0.0.1:8000/api/auth/token/ \
-  -d username=ana -d password=skillswap123
+  -d username=ana -d password="<SKILLSWAP_DEMO_PASSWORD>"
 
 # browse offers
 curl -s http://127.0.0.1:8000/api/offers/ \
