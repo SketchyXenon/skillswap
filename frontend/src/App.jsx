@@ -17,7 +17,6 @@ import {
   cardBox,
   grid,
   muted,
-  PageSkeleton,
   tagOk,
 } from "./components/ui.jsx";
 
@@ -429,9 +428,10 @@ function HomeRoute() {
   const { ready, user } = useAuth();
   if (!ready) {
     return (
-      <main className="flex min-h-screen items-center bg-canvas px-4 py-10">
-        <PageSkeleton label="Loading your account" />
-      </main>
+      <div className="flex flex-col items-center justify-center gap-3 px-4 py-12">
+        <div className="size-[38px] rounded-full border-4 border-line border-t-accent animate-loader" />
+        <p className={muted}>Loading...</p>
+      </div>
     );
   }
   if (!user) return <Landing />;
@@ -446,9 +446,10 @@ function Protected({ children }) {
   const { ready, user } = useAuth();
   if (!ready) {
     return (
-      <main className="flex min-h-screen items-center bg-canvas px-4 py-10">
-        <PageSkeleton label="Loading your account" />
-      </main>
+      <div className="flex flex-col items-center justify-center gap-3 px-4 py-12">
+        <div className="size-[38px] rounded-full border-4 border-line border-t-accent animate-loader" />
+        <p className={muted}>Loading...</p> 
+      </div>
     );
   }
   return user ? children : <Navigate to="/login" replace />;

@@ -68,32 +68,3 @@ export function Field({ label, className = field, children }) {
     </label>
   )
 }
-
-export function SkeletonBlock({ className = '' }) {
-  return <span aria-hidden="true" className={`skeleton-block ${className}`} />
-}
-
-export function PageSkeleton({ label = 'Loading page' }) {
-  return (
-    <section className="mx-auto w-full max-w-6xl" aria-label={label} aria-busy="true">
-      <div className="mb-7 space-y-3">
-        <SkeletonBlock className="h-3 w-28" />
-        <SkeletonBlock className="h-9 w-56 max-w-full" />
-        <SkeletonBlock className="h-4 w-full max-w-xl" />
-      </div>
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {[0, 1, 2].map((item) => <SkeletonBlock key={item} className="h-20 rounded-2xl" />)}
-      </div>
-      <div className="grid gap-4 lg:grid-cols-2">
-        {[0, 1].map((item) => (
-          <div key={item} className="space-y-4 rounded-2xl border border-line bg-card p-5">
-            <SkeletonBlock className="h-5 w-2/3" />
-            <SkeletonBlock className="h-4 w-1/2" />
-            <SkeletonBlock className="h-24 w-full rounded-xl" />
-            <SkeletonBlock className="h-10 w-40 rounded-lg" />
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
