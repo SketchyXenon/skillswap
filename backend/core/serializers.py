@@ -9,6 +9,19 @@ from .models import (Achievement, Program, Recommendation, Review, Skill,
                      User, YEAR_LEVEL_MAX)
 
 
+class ActiveProgramField(serializers.PrimaryKeyRelatedField):
+    """Accept stable program codes and legacy numeric IDs at registration."""
+
+    def to_internal_value(self, data):
+        queryset = self.get_queryset()
+        if isinstance(data, str) and not data.isdecimal():
+            try:
+                return queryset.get(code=data)
+            except Program.DoesNotExist:
+                self.fail('does_not_exist', pk_value=data)
+        return super().to_internal_value(data)
+
+
 class ProgramSerializer(serializers.ModelSerializer):
     class Meta:
         model = Program
@@ -23,6 +36,8 @@ class SkillSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    program = ActiveProgramField(
+        queryset=Program.objects.filter(is_active=True))
 
     class Meta:
         model = User

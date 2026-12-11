@@ -78,7 +78,8 @@ class ProgramList(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response(ProgramSerializer(Program.objects.all(), many=True).data)
+        return Response(ProgramSerializer(
+            Program.objects.filter(is_active=True).order_by('id'), many=True).data)
 
 
 class SkillList(APIView):

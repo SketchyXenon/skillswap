@@ -32,7 +32,8 @@ def make_user(name, program):
 
 class BaseTestCase(TestCase):
     def setUp(self):
-        self.program = Program.objects.create(code='BSIT', name='BS Information Technology')
+        self.program, _ = Program.objects.get_or_create(
+            code='BSIT', defaults={'name': 'Information Technology'})
         self.ana = make_user('ana', self.program)
         self.bert = make_user('bert', self.program)
         self.cely = make_user('cely', self.program)

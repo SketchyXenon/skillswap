@@ -14,9 +14,12 @@ from core.models import (Achievement, Program, Skill, SkillNeed, SkillOffer,
                          Streak, User)
 
 PROGRAMS = [
-    ('BSIT', 'BS Information Technology'),
-    ('BSCS', 'BS Computer Science'),
-    ('BSIS', 'BS Information Systems'),
+    ('BSIT', 'Information Technology'),
+    ('BSMX', 'Mecatronics'),
+    ('BIT-COMPUTER', 'Computer'),
+    ('BIT-ELECTRONICS', 'Electronics'),
+    ('BIT-ELECTRICAL', 'Electrical'),
+    ('BIT-DRAFTING', 'Drafting'),
 ]
 
 SKILLS = [
@@ -57,11 +60,13 @@ class Command(BaseCommand):
         except ValidationError as exc:
             raise CommandError('; '.join(exc.messages))
 
-        programs = {code: Program.objects.get_or_create(
-            code=code, defaults={'name': name})[0] for code, name in PROGRAMS}
+        programs = {code: Program.objects.update_or_create(
+            code=code, defaults={'name': name, 'is_active': True})[0]
+            for code, name in PROGRAMS}
+        Program.objects.exclude(code__in=programs).update(is_active=False)
         skills = {}
         for name, category in SKILLS:
-            program = programs['BSIT'] if category == 'Programming' else programs['BSCS']
+            program = programs['BSIT'] if category == 'Programming' else programs['BIT-COMPUTER']
             skills[name] = Skill.objects.get_or_create(
                 name=name, defaults={'category': category, 'program': program})[0]
         for code, name, description, criteria, threshold in BADGES:
