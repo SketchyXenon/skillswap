@@ -246,5 +246,12 @@
     html {
       scroll-behavior: auto;
     }
+
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-loader {
+    animation: none;
   }
 }
