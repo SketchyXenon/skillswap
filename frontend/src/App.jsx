@@ -39,6 +39,7 @@ import Requests from "./pages/Requests.jsx";
 import Sessions from "./pages/Sessions.jsx";
 import Achievements from "./pages/Achievements.jsx";
 import Profile from "./pages/Profile.jsx";
+import Sidebar from "./components/Sidebar.jsx";
 
 const iconText = {
   display: "inline-flex",
@@ -382,51 +383,44 @@ function AuthProvider({ children }) {
     </AuthContext.Provider>
   );
 }
-
-function Navbar() {
+function Layout({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const links = [
-    ["/", "Dashboard"],
-    ["/offers", "Offers"],
-    ["/needs", "Needs"],
-    ["/matches", "Matches"],
-    ["/requests", "Swap Requests"],
-    ["/sessions", "Sessions"],
-    ["/achievements", "Achievements"],
-    ["/profile", "Profile"],
-  ];
+
   return (
-    <header className="flex flex-wrap items-center gap-[clamp(0.5rem,2vw,1.5rem)] bg-brand-deep px-[clamp(1rem,4vw,2rem)] py-3">
-      <span className="text-[clamp(1.1rem,3vw,1.4rem)] font-bold text-white">
-        SkillSwap
-      </span>
-      <nav className="flex flex-wrap gap-[clamp(0.25rem,1.5vw,1rem)]">
-        {links.map(([to, label]) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === "/"}
-            className="px-[0.4rem] py-1 text-white/80 no-underline [&.active]:font-semibold [&.active]:text-white"
-          >
-            {label}
-          </NavLink>
-        ))}
-      </nav>
-      <span className="ml-auto flex items-center gap-2 text-white/80 max-sm:ml-0 max-sm:w-full max-sm:justify-end">
-        <ThemeToggleButton />
-        {user?.username}
-        <button
-          className={btnPrimary}
-          onClick={() => {
-            logout();
-            navigate("/login");
-          }}
-        >
-          Log out
-        </button>
-      </span>
-    </header>
+    <div className="flex min-h-screen bg-canvas text-ink">
+      <Sidebar
+        footer={
+          <div className="flex flex-col items-start gap-2 border-t border-white/15 pt-4">
+            <button
+              type="button"
+              className={btnPrimary}
+              onClick={() => {
+                logout();
+                navigate("/login");
+              }}
+            >
+              Log out
+            </button>
+          </div>
+        }
+      />
+      <main className={`${page} min-w-0 flex-1`}>
+        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+          <ThemeToggleButton />
+          <div className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-1 pr-3.5 text-sm font-semibold text-ink">
+            <span
+              aria-hidden="true"
+              className="flex size-8 items-center justify-center rounded-full bg-accent font-bold text-accent-ink"
+            >
+              {user?.username?.[0]?.toUpperCase()}
+            </span>
+            {user?.username}
+          </div>
+        </div>
+        {children}
+      </main>
+    </div>
   );
 }
 
@@ -441,14 +435,11 @@ function HomeRoute() {
     );
   }
   if (!user) return <Landing />;
-  return (
-    <>
-      <Navbar />
-      <main className={page}>
-        <Dashboard />
-      </main>
-    </>
-  );
+ return (
+  <Layout>
+    <Dashboard />
+  </Layout>
+);
 }
 
 function Protected({ children }) {
@@ -457,7 +448,7 @@ function Protected({ children }) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 px-4 py-12">
         <div className="size-[38px] rounded-full border-4 border-line border-t-accent animate-loader" />
-        <p className={muted}>Loading...</p>
+        <p className={muted}>Loading...</p> 
       </div>
     );
   }
@@ -489,77 +480,25 @@ export default function App() {
               </>
             }
           />
-          <Route
+         <Route
             path="*"
             element={
-              <>
-                <Navbar />
-                <main className={page}>
-                  <Routes>
-                    <Route
-                      path="/offers"
-                      element={
-                        <Protected>
-                          <Offers />
-                        </Protected>
-                      }
-                    />
-                    <Route
-                      path="/needs"
-                      element={
-                        <Protected>
-                          <Needs />
-                        </Protected>
-                      }
-                    />
-                    <Route
-                      path="/matches"
-                      element={
-                        <Protected>
-                          <Matches />
-                        </Protected>
-                      }
-                    />
-                    <Route
-                      path="/requests"
-                      element={
-                        <Protected>
-                          <Requests />
-                        </Protected>
-                      }
-                    />
-                    <Route
-                      path="/sessions"
-                      element={
-                        <Protected>
-                          <Sessions />
-                        </Protected>
-                      }
-                    />
-                    <Route
-                      path="/achievements"
-                      element={
-                        <Protected>
-                          <Achievements />
-                        </Protected>
-                      }
-                    />
-                    <Route
-                      path="/profile"
-                      element={
-                        <Protected>
-                          <Profile />
-                        </Protected>
-                      }
-                    />
-                    <Route path="*" element={<NotFound />} />
-                  </Routes>
-                </main>
-              </>
+              <Layout>
+                <Routes>
+                  <Route path="/offers" element={<Protected><Offers /></Protected>} />
+                  <Route path="/needs" element={<Protected><Needs /></Protected>} />
+                  <Route path="/matches" element={<Protected><Matches /></Protected>} />
+                  <Route path="/requests" element={<Protected><Requests /></Protected>} />
+                  <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
+                  <Route path="/achievements" element={<Protected><Achievements /></Protected>} />
+                  <Route path="/profile" element={<Protected><Profile /></Protected>} />
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </Layout>
             }
           />
         </Routes>
       </AuthProvider>
-    </ThemeProvider>
+    </ThemeProvider>  
   );
 }

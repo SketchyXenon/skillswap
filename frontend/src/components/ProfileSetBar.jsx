@@ -1,42 +1,41 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
+import { UserPen, Settings, Target, Bell, Lock } from 'lucide-react';
 
 const settingsItems = [
-  { to: '/settings/profile',       label: 'Edit Profile',    icon: '👤' },
-  { to: '/settings/account',       label: 'Account',         icon: '⚙️' },
-  { to: '/settings/skills',        label: 'My Skills',       icon: '🎯' },
-  { to: '/settings/notifications', label: 'Notifications',   icon: '🔔' },
-  { to: '/settings/privacy',       label: 'Privacy',         icon: '🔒' },
+  { to: '/settings/profile',       label: 'Edit Profile',  Icon: UserPen },
+  { to: '/settings/account',       label: 'Account',       Icon: Settings },
+  { to: '/settings/skills',        label: 'My Skills',     Icon: Target },
+  { to: '/settings/notifications', label: 'Notifications', Icon: Bell },
+  { to: '/settings/privacy',       label: 'Privacy',       Icon: Lock },
 ];
 
-const linkBase = 'flex items-center gap-3 px-4 py-2.5 text-sm transition-colors';
+const linkBase =
+  'flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[15px] font-semibold no-underline transition-colors';
 
 export default function ProfileSettingsBar() {
   return (
-    <section
-      className="mt-6 pt-4 border-t border-gray-200"
-      aria-label="Profile settings"
-    >
-      <header className="px-4 pb-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+    <section aria-label="Profile settings">
+      <header className="px-3.5 pb-2">
+        <h2 className="m-0 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-400">
           Profile Settings
         </h2>
       </header>
 
       <nav>
-        <ul className="list-none m-0 p-0">
-          {settingsItems.map((item) => (
-            <li key={item.to}>
+        <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {settingsItems.map(({ to, label, Icon }) => (
+            <li key={to}>
               <NavLink
-                to={item.to}
+                to={to}
                 className={({ isActive }) =>
                   isActive
-                    ? `${linkBase} bg-indigo-50 text-indigo-600 font-semibold border-l-4 border-indigo-600`
-                    : `${linkBase} text-gray-700 hover:bg-indigo-50 hover:text-indigo-600`
+                    ? `${linkBase} bg-white text-[#061826] dark:bg-white/15 dark:text-white`
+                    : `${linkBase} text-slate-300 hover:bg-white/10 hover:text-white`
                 }
               >
-                <span aria-hidden="true">{item.icon}</span>
-                <span>{item.label}</span>
+                <Icon size={20} aria-hidden="true" />
+                <span>{label}</span>
               </NavLink>
             </li>
           ))}

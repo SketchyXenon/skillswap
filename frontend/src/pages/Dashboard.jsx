@@ -1,8 +1,34 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import {
+  ArrowLeftRight,
+  ArrowRight,
+  ArrowUpRight,
+  Calendar,
+  CircleArrowDown,
+  CircleArrowUp,
+  Flame,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 import { useAuth } from "../App.jsx";
 import { api } from "../api.js";
-import { Card, Error, grid, muted } from "../components/ui.jsx";
+import { Error, muted } from "../components/ui.jsx";
+
+const navy = "bg-brand-deep";
+const panel = "flex flex-col gap-3 rounded-3xl border border-line bg-card p-6";
+const cardTitle = `m-0 text-[15px] font-bold ${muted}`;
+const bigNumber =
+  "m-0 text-[clamp(2rem,5vw,2.75rem)] font-extrabold leading-tight tracking-tight text-ink";
+const pillButton =
+  "inline-flex items-center gap-2 self-start rounded-full bg-accent px-6 py-3 text-[15px] font-bold text-accent-ink no-underline hover:bg-accent-dark";
+
+const actions = [
+  { to: "/offers", title: "Post a skill you can teach", text: "Share what you’re great at.", Icon: CircleArrowUp },
+  { to: "/needs", title: "Post a skill you want to learn", text: "Tell others what you’re after.", Icon: CircleArrowDown },
+  { to: "/matches", title: "See AI matches", text: "Suggested swap partners for you.", Icon: Sparkles, featured: true },
+  { to: "/sessions", title: "Check your sessions", text: "Keep your weekly streak alive.", Icon: Calendar },
+];
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -25,55 +51,156 @@ export default function Dashboard() {
       .catch(setError);
   }, []);
 
+  // Last 8 weeks: the most recent N circles are filled, N = current streak (max 8)
+  const filled = Math.min(streak?.current_count ?? 0, 8);
+  const weeks = Array.from({ length: 8 }, (_, i) => i >= 8 - filled);
+
   return (
     <>
-      <h1>Welcome, {user.username}</h1>
+      <header className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="m-0 text-4xl font-extrabold tracking-tight">
+          Welcome, {user.username}
+        </h1>
+      </header>
+
       <Error error={error} />
-      <div className={`${grid} mt-4 mb-8`}>
-        <Card title="Your streak">
-          <p className="m-0 text-[clamp(1.8rem,6vw,2.6rem)] font-bold">
-            {streak?.current_count ?? "-"}
-            <span className={muted}> weeks</span>
+
+      <div className="mt-7 grid gap-5 lg:grid-cols-[2fr_1fr]">
+        {/* Streak hero */}
+        <section className={`${navy} flex flex-col gap-5 rounded-[28px] p-8 text-white`}>
+          <div className="flex items-center gap-2 text-[15px] font-bold text-[#60c1e5]">
+            <Flame size={20} aria-hidden="true" />
+            Your streak
+          </div>
+          <p className="m-0 flex flex-wrap items-baseline gap-3">
+            <span className="text-[clamp(3rem,8vw,5.5rem)] font-extrabold leading-none tracking-tighter">
+              {streak?.current_count ?? "-"}
+            </span>
+            <span className="text-3xl font-bold text-slate-300">weeks</span>
           </p>
-          <p className={muted}>
+          <p className="m-0 max-w-md text-base leading-relaxed text-slate-300">
             Longest: {streak?.longest_count ?? "-"} weeks. Complete a session
             each week to keep it alive.
           </p>
-        </Card>
-        <Card title="Achievements">
-          <p className="m-0 text-[clamp(1.8rem,6vw,2.6rem)] font-bold">
-            {badges.length}
-            <span className={muted}> earned</span>
-          </p>
-          <p className={muted}>
-            {badges.map((b) => b.name).join(", ") || "None yet."}
-          </p>
-          <Link to="/achievements">See all badges</Link>
-        </Card>
-        <Card title="Pending swap requests">
-          <p className="m-0 text-[clamp(1.8rem,6vw,2.6rem)] font-bold">
-            {requests.length}
-          </p>
-          <p className={muted}>Requests waiting for an answer.</p>
-          <Link to="/requests">Open requests</Link>
-        </Card>
-        <Card title="Quick actions">
-          <ul>
-            <li>
-              <Link to="/offers">Post a skill you can teach</Link>
-            </li>
-            <li>
-              <Link to="/needs">Post a skill you want to learn</Link>
-            </li>
-            <li>
-              <Link to="/matches">See AI matches</Link>
-            </li>
-            <li>
-              <Link to="/sessions">Check your sessions</Link>
-            </li>
-          </ul>
-        </Card>
+          <div
+            className="flex flex-wrap items-center gap-2.5"
+            role="img"
+            aria-label={`Last 8 weeks: ${filled} completed`}
+          >
+            {weeks.map((done, i) => (
+              <span
+                key={i}
+                className={`h-[30px] w-[30px] rounded-full border-2 ${
+                  done ? "border-[#60c1e5] bg-[#60c1e5]" : "border-dashed border-slate-500"
+                }`}
+              />
+            ))}
+            <span className="ml-1.5 text-[13px] text-slate-300">Last 8 weeks</span>
+          </div>
+          <Link to="/sessions" className={pillButton}>
+              Check your sessions
+             <ArrowRight size={18} aria-hidden="true" />
+          </Link>
+        </section>
+
+        <div className="grid gap-5">
+          {/* Achievements */}
+          <article className={panel}>
+            <div className="flex items-center justify-between">
+              <h2 className={cardTitle}>Achievements</h2>
+              <Trophy size={20} className="text-accent" aria-hidden="true" />
+            </div>
+            <p className={bigNumber}>
+              {badges.length}
+              <span className={muted}> earned</span>
+            </p>
+            <div className="flex gap-2">
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  title={badges[i]?.name}
+                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                    badges[i]
+                      ? "bg-accent-soft text-accent dark:bg-accent/15"
+                      : "border-2 border-dashed border-line"
+                  }`}
+                >
+                  {badges[i] && <Trophy size={18} aria-hidden="true" />}
+                </span>
+              ))}
+            </div>
+            <p className={`m-0 text-[15px] ${muted}`}>
+              {badges.map((b) => b.name).join(", ") || "None yet."}
+            </p>
+            <Link to="/achievements" className={pillButton}>
+                 See all badges <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+          </article>
+
+          {/* Pending requests */}
+          <article className={panel}>
+            <div className="flex items-center justify-between">
+              <h2 className={cardTitle}>Pending swap requests</h2>
+              <ArrowLeftRight size={20} className="text-accent" aria-hidden="true" />
+            </div>
+            <p className={bigNumber}>{requests.length}</p>
+            <p className={`m-0 text-[15px] ${muted}`}>Requests waiting for an answer.</p>
+            <Link to="/requests" className={pillButton}>
+              Open requests <ArrowRight size={18} aria-hidden="true" />
+            </Link>
+          </article>
+        </div>
       </div>
+
+      {/* Quick actions */}
+      <section className="mb-8 mt-8 flex flex-col gap-4">
+        <h2 className="m-0 text-xl font-extrabold text-ink">Quick actions</h2>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {actions.map(({ to, title, text, Icon, featured }) => (
+            <Link
+              key={to}
+              to={to}
+              className={`group flex min-h-[200px] flex-col justify-between gap-10 rounded-3xl border p-6 no-underline transition hover:-translate-y-1 hover:shadow-card-lg ${
+                featured
+                  ? `${navy} border-transparent text-white`
+                  : "border-line bg-card text-ink hover:border-accent"
+              }`}
+            >
+              <div className="flex items-start justify-between">
+                <span
+                  className={`flex h-12 w-12 items-center justify-center rounded-2xl ${
+                    featured ? "bg-white/15 text-[#60c1e5]" : "bg-accent-soft text-accent dark:bg-accent/15"
+                  }`}
+                >
+                  <Icon size={22} aria-hidden="true" />
+                </span>
+                {featured && (
+                  <span className="rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-ink">
+                    AI
+                  </span>
+                )}
+              </div>
+              <div className="flex items-end justify-between gap-3">
+                <div>
+                  <h3 className="m-0 text-[17px] font-extrabold leading-snug">{title}</h3>
+                  <p className={`mb-0 mt-1.5 text-sm leading-normal ${featured ? "text-slate-300" : muted}`}>
+                    {text}
+                  </p>
+                </div>
+                <span
+                  className={`flex h-10 w-[72px] shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                    featured
+                      ? "border-white bg-accent text-accent-ink"
+                      : "border-ink bg-accent-soft text-accent dark:bg-accent/15 group-hover:bg-accent group-hover:text-accent-ink dark:group-hover:bg-accent"
+                  }`}
+                >
+                  <ArrowUpRight size={18} aria-hidden="true" />
+                </span>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
