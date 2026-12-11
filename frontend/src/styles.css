@@ -1,5 +1,5 @@
 /* SkillSwap UI: Tailwind utilities live in the JSX; this file holds the theme and element defaults. */
-// Migrated by yours truly John Carl Leoniso to Tailwind with Lucide Component for Icons 
+/* Migrated by yours truly John Carl Leoniso to Tailwind with Lucide Component for Icons */
 @import "tailwindcss";
 
 /* Dark mode: ThemeProvider (App.jsx) toggles `dark-mode` on <body>. */
@@ -210,7 +210,7 @@
     border-color: var(--accent);
     box-shadow: 0 0 0 2px rgba(120, 140, 211, 0.15);
   }
-// Applied Snippet from Vjohn Harabay to avoid merge conflicts typically on the Capslock Detection feature.
+  /* Applied Snippet from Vjohn Harabay to avoid merge conflicts typically on the Capslock Detection feature. */
   .caution-note {
     margin: 0.35rem 0 0;
     padding: 0.4rem 0.65rem;
