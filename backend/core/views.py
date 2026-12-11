@@ -122,7 +122,9 @@ class SkillOfferViewSet(viewsets.ModelViewSet):
         if params.get('mine'):
             qs = qs.filter(user=self.request.user)
         else:
-            qs = qs.filter(is_active=True)
+            # Keep inactive offers out of public browsing, but let owners
+            # retrieve them by ID so they can reactivate or delete them.
+            qs = qs.filter(Q(is_active=True) | Q(user=self.request.user))
         if params.get('skill'):
             qs = qs.filter(skill_id=params['skill'])
         return qs.order_by('-id')

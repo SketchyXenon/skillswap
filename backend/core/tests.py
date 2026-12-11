@@ -270,6 +270,40 @@ class OfferTests(BaseTestCase):
                                      {'description': 'hacked'})
         self.assertIn(response.status_code, (403, 404))
 
+    def test_owner_can_reactivate_inactive_offer(self):
+        self.ana_offer.is_active = False
+        self.ana_offer.save(update_fields=['is_active'])
+        self.auth(self.ana)
+
+        response = self.client.patch(
+            f'/api/offers/{self.ana_offer.id}/', {'is_active': True},
+            format='json')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['is_active'])
+
+    def test_inactive_offer_is_hidden_from_other_users(self):
+        self.ana_offer.is_active = False
+        self.ana_offer.save(update_fields=['is_active'])
+        self.auth(self.bert)
+
+        detail = self.client.get(f'/api/offers/{self.ana_offer.id}/')
+        listing = self.client.get('/api/offers/')
+
+        self.assertEqual(detail.status_code, 404)
+        offers = listing.data.get('results', listing.data)
+        self.assertNotIn(self.ana_offer.id, [offer['id'] for offer in offers])
+
+    def test_owner_can_delete_inactive_offer(self):
+        self.ana_offer.is_active = False
+        self.ana_offer.save(update_fields=['is_active'])
+        self.auth(self.ana)
+
+        response = self.client.delete(f'/api/offers/{self.ana_offer.id}/')
+
+        self.assertEqual(response.status_code, 204)
+        self.assertFalse(SkillOffer.objects.filter(id=self.ana_offer.id).exists())
+
     def test_patch_without_content_change_skips_embedding(self):
         # Regression: embedding is only recomputed when the text actually
         # changes; a PATCH of availability/is_active must not re-embed.
