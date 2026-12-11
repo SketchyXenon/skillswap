@@ -19,7 +19,9 @@ export default function Sessions() {
     }
   }, [])
 
-  useEffect(load, [load])
+  useEffect(() => {
+    load()
+  }, [load])
 
   const patch = async (session, body) => {
     setError(null)
