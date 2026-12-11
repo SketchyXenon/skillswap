@@ -64,7 +64,6 @@ export default function Register() {
     try {
       await register({
         ...form,
-        program: Number(form.program),
         year_level: form.year_level ? Number(form.year_level) : null,
       });
       navigate("/");
@@ -136,7 +135,7 @@ export default function Register() {
               {programsLoading ? "Loading programs..." : "Choose a program"}
             </option>
             {programs.map((p) => (
-              <option key={p.id} value={p.id}>
+              <option key={p.code} value={p.code}>
                 {p.code} - {p.name}
               </option>
             ))}

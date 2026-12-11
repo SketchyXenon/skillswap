@@ -6,7 +6,7 @@ import {
   Routes,
   useNavigate,
 } from "react-router-dom";
-import { Bot, Cpu, DraftingCompass, Laptop, Moon, Sun } from "lucide-react";
+import { ArrowUp, Bot, Cpu, DraftingCompass, Laptop, Moon, Sun } from "lucide-react";
 import { api, getToken, setToken } from "./api.js";
 import {
   btn,
@@ -455,10 +455,41 @@ function Protected({ children }) {
   return user ? children : <Navigate to="/login" replace />;
 }
 
+function BackToTop() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const updateVisibility = () => setVisible(window.scrollY > 320);
+    updateVisibility();
+    window.addEventListener("scroll", updateVisibility, { passive: true });
+    return () => window.removeEventListener("scroll", updateVisibility);
+  }, []);
+
+  if (!visible) return null;
+
+  const scrollToTop = () => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  };
+
+  return (
+    <button
+      type="button"
+      aria-label="Back to top"
+      title="Back to top"
+      onClick={scrollToTop}
+      className="fixed right-5 bottom-5 z-[1500] flex size-12 items-center justify-center rounded-full border border-white/20 bg-accent text-accent-ink shadow-float transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:right-4 max-sm:bottom-4"
+    >
+      <ArrowUp size={20} aria-hidden="true" />
+    </button>
+  );
+}
+
 export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
+        <>
         <Routes>
           <Route path="/" element={<HomeRoute />} />
           <Route path="/welcome" element={<Landing />} />
@@ -498,6 +529,8 @@ export default function App() {
             }
           />
         </Routes>
+        <BackToTop />
+        </>
       </AuthProvider>
     </ThemeProvider>  
   );
