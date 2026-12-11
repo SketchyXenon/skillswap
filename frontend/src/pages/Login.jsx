@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App.jsx'
 import { Error, Field } from '../components/ui.jsx'
@@ -10,6 +10,22 @@ export default function Login() {
   const [form, setForm] = useState({ username: '', password: '' })
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [capsLockOn, setCapsLockOn] = useState(false) //caps lock state
+  const [passwordFocused, setPasswordFocused] = useState(false)
+
+  useEffect(() => {
+    const handleKeyEvent = (event) => {
+      if (event.getModifierState) {
+        setCapsLockOn(event.getModifierState('CapsLock'))
+      }
+    }
+    window.addEventListener('keydown', handleKeyEvent)
+    window.addEventListener('keyup', handleKeyEvent)
+    return () => {
+      window.removeEventListener('keydown', handleKeyEvent)
+      window.removeEventListener('keyup', handleKeyEvent)
+    }
+  }, [])
 
   const submit = async (event) => {
     event.preventDefault()
@@ -78,7 +94,15 @@ export default function Login() {
                 placeholder="••••••••"
                 required
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
-              />
+                onFocus={() => setPasswordFocused(true)}
+                onBlur={() => setPasswordFocused(false)}
+              
+            />
+           {passwordFocused && capsLockOn && (
+            <p className="caution-note" role="status">
+              Caution: Caps Lock is on.
+            </p>
+      )}
             </Field>
 
             <button type="submit" className={btnPrimaryFull} disabled={busy}>
