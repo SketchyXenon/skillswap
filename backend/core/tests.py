@@ -1,10 +1,13 @@
 """Test suite: model rules, permissions, swap flow, streaks, achievements, matching."""
 import itertools
+import os
 from datetime import timedelta
 from unittest import mock
 
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
@@ -341,6 +344,40 @@ class SwapFlowTests(BaseTestCase):
             self.client.post(f'/api/swap-requests/{swap_id}/accept/').status_code,
             400)
 
+    def test_duplicate_pending_request_rejected(self):
+        first = self.create_swap()
+        self.assertEqual(first.status_code, 201)
+        duplicate = self.create_swap()
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(SwapRequest.objects.filter(
+            requester=self.ana, requested_offer=self.bert_offer,
+            status=SwapRequest.Status.PENDING).count(), 1)
+
+    def test_cannot_cancel_swap_after_a_session_is_done(self):
+        swap_response = self.create_swap()
+        swap_id = swap_response.data['id']
+        self.auth(self.bert)
+        self.assertEqual(self.client.post(
+            f'/api/swap-requests/{swap_id}/accept/').status_code, 200)
+        session = SwapSession.objects.filter(swap_request_id=swap_id).first()
+        self.auth(self.ana)
+        self.assertEqual(self.client.post(
+            f'/api/sessions/{session.id}/done/').status_code, 200)
+        response = self.client.post(f'/api/swap-requests/{swap_id}/cancel/')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(SwapRequest.objects.get(pk=swap_id).status,
+                         SwapRequest.Status.ACCEPTED)
+        self.assertEqual(SwapSession.objects.get(pk=session.pk).status,
+                         SwapSession.Status.DONE)
+        remaining = SwapSession.objects.filter(
+            swap_request_id=swap_id,
+            status=SwapSession.Status.SCHEDULED).first()
+        self.assertIsNotNone(remaining)
+        self.assertEqual(self.client.post(
+            f'/api/sessions/{remaining.id}/cancel/').status_code, 400)
+        self.assertEqual(SwapSession.objects.get(pk=remaining.pk).status,
+                         SwapSession.Status.SCHEDULED)
+
 
 class SessionThrottleTests(BaseTestCase):
     def setUp(self):
@@ -511,8 +548,11 @@ class StreakAchievementTests(BaseTestCase):
 
     def test_session_done_awards_badge(self):
         Achievement.objects.get_or_create(code='first-swap', defaults={
-            'name': 'First Swap', 'description': 'One session',
+            'name': 'First Swap', 'description': 'One completed swap',
             'criteria': Achievement.Criteria.SESSIONS_COMPLETED, 'threshold': 1})
+        Achievement.objects.get_or_create(code='two-swaps', defaults={
+            'name': 'Two Swaps', 'description': 'Two completed swaps',
+            'criteria': Achievement.Criteria.SESSIONS_COMPLETED, 'threshold': 2})
         swap = SwapRequest.objects.create(
             requester=self.ana, receiver=self.bert,
             offered_offer=self.ana_offer, requested_offer=self.bert_offer,
@@ -520,12 +560,31 @@ class StreakAchievementTests(BaseTestCase):
         session = SwapSession.objects.create(
             swap_request=swap, direction=SwapSession.Direction.REQUESTER_TEACHES,
             scheduled_at=timezone.now())
+        other_session = SwapSession.objects.create(
+            swap_request=swap, direction=SwapSession.Direction.RECEIVER_TEACHES,
+            scheduled_at=timezone.now())
         self.auth(self.ana)
         response = self.client.post(f'/api/sessions/{session.id}/done/')
         self.assertEqual(response.status_code, 200)
+        self.assertFalse(self.ana.user_achievements.filter(
+            achievement__code='first-swap').exists())
+        response = self.client.post(f'/api/sessions/{other_session.id}/done/')
+        self.assertEqual(response.status_code, 200)
         self.assertTrue(self.ana.user_achievements.filter(
             achievement__code='first-swap').exists())
+        self.assertFalse(self.ana.user_achievements.filter(
+            achievement__code='two-swaps').exists())
         self.assertGreater(self.ana.streak.current_count, 0)
+
+    def test_demo_seed_requires_explicit_password(self):
+        program_count = Program.objects.count()
+        with mock.patch.dict(os.environ, {'SKILLSWAP_DEMO_PASSWORD': ''}):
+            with self.assertRaises(CommandError):
+                call_command('seed_demo')
+        with mock.patch.dict(os.environ, {'SKILLSWAP_DEMO_PASSWORD': 'password'}):
+            with self.assertRaises(CommandError):
+                call_command('seed_demo')
+        self.assertEqual(Program.objects.count(), program_count)
 
 
 class MatchingTests(BaseTestCase):

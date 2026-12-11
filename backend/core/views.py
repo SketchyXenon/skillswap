@@ -196,6 +196,7 @@ class SwapRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
     @action(detail=True, methods=['post'])
     def accept(self, request, pk=None):
         swap = self.get_object()
+        swap = SwapRequest.objects.select_for_update().get(pk=swap.pk)
         if swap.receiver_id != request.user.id:
             return Response({'detail': 'Only the receiver can accept.'},
                             status=status.HTTP_403_FORBIDDEN)
@@ -218,8 +219,10 @@ class SwapRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         return Response(SwapRequestSerializer(swap).data)
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def decline(self, request, pk=None):
         swap = self.get_object()
+        swap = SwapRequest.objects.select_for_update().get(pk=swap.pk)
         if swap.receiver_id != request.user.id:
             return Response({'detail': 'Only the receiver can decline.'},
                             status=status.HTTP_403_FORBIDDEN)
@@ -234,14 +237,24 @@ class SwapRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
         swap = self.get_object()
+        swap = SwapRequest.objects.select_for_update().get(pk=swap.pk)
         if swap.requester_id != request.user.id:
             return Response({'detail': 'Only the requester can cancel.'},
                             status=status.HTTP_403_FORBIDDEN)
+        if swap.sessions.filter(status=SwapSession.Status.DONE).exists():
+            return Response({'detail': 'A swap cannot be cancelled after a session is completed.'},
+                            status=status.HTTP_400_BAD_REQUEST)
         if swap.status not in (SwapRequest.Status.PENDING, SwapRequest.Status.ACCEPTED):
             return Response({'detail': 'Only a pending or accepted request can be cancelled.'},
                             status=status.HTTP_400_BAD_REQUEST)
+        updated = SwapRequest.objects.filter(
+            pk=swap.pk,
+            status__in=(SwapRequest.Status.PENDING, SwapRequest.Status.ACCEPTED),
+        ).update(status=SwapRequest.Status.CANCELLED)
+        if not updated:
+            return Response({'detail': 'Only a pending or accepted request can be cancelled.'},
+                            status=status.HTTP_400_BAD_REQUEST)
         swap.status = SwapRequest.Status.CANCELLED
-        swap.save(update_fields=['status'])
         swap.sessions.filter(status=SwapSession.Status.SCHEDULED).update(
             status=SwapSession.Status.CANCELLED)
         return Response(SwapRequestSerializer(swap).data)
@@ -261,45 +274,65 @@ class SwapSessionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         ).select_related('swap_request__requester', 'swap_request__receiver')
 
     def perform_update(self, serializer):
-        session = serializer.instance
-        if session.status != SwapSession.Status.SCHEDULED:
-            raise ValidationError('Only a scheduled session can be rescheduled.')
-        serializer.save()
+        with transaction.atomic():
+            session = serializer.instance
+            SwapRequest.objects.select_for_update().get(pk=session.swap_request_id)
+            session = SwapSession.objects.select_for_update().get(pk=session.pk)
+            if session.status != SwapSession.Status.SCHEDULED:
+                raise ValidationError('Only a scheduled session can be rescheduled.')
+            serializer.instance = session
+            serializer.save()
 
     @action(detail=True, methods=['post'])
     def done(self, request, pk=None):
         session = self.get_object()
-        if session.status != SwapSession.Status.SCHEDULED:
-            return Response({'detail': 'Only a scheduled session can be marked done.'},
-                            status=status.HTTP_400_BAD_REQUEST)
         # Streak, achievements and swap completion update together: a partial
         # write here would leave the badge/streak state inconsistent.
         with transaction.atomic():
+            swap = SwapRequest.objects.select_for_update().get(
+                pk=session.swap_request_id)
+            session = SwapSession.objects.select_for_update().get(pk=session.pk)
+            updated = SwapSession.objects.filter(
+                pk=session.pk, status=SwapSession.Status.SCHEDULED).update(
+                status=SwapSession.Status.DONE)
+            if not updated:
+                return Response(
+                    {'detail': 'Only a scheduled session can be marked done.'},
+                    status=status.HTTP_400_BAD_REQUEST)
             session.status = SwapSession.Status.DONE
-            session.save(update_fields=['status'])
+            both_done = not swap.sessions.exclude(
+                status=SwapSession.Status.DONE).exists()
+            if both_done and swap.status == SwapRequest.Status.ACCEPTED:
+                SwapRequest.objects.filter(
+                    pk=swap.pk, status=SwapRequest.Status.ACCEPTED).update(
+                    status=SwapRequest.Status.COMPLETED)
+                swap.status = SwapRequest.Status.COMPLETED
             awarded = {}
             for participant in session.participants():
                 update_streak_for_completed_session(participant)
                 awarded[participant.username] = [
                     a.name for a in evaluate_achievements(participant)]
-            request_obj = SwapRequest.objects.select_for_update().get(
-                pk=session.swap_request_id)
-            both_done = not request_obj.sessions.exclude(
-                status=SwapSession.Status.DONE).exists()
-            if both_done and request_obj.status == SwapRequest.Status.ACCEPTED:
-                request_obj.status = SwapRequest.Status.COMPLETED
-                request_obj.save(update_fields=['status'])
         return Response({'session': SwapSessionSerializer(session).data,
                          'new_achievements': awarded})
 
     @action(detail=True, methods=['post'])
+    @transaction.atomic
     def cancel(self, request, pk=None):
         session = self.get_object()
-        if session.status != SwapSession.Status.SCHEDULED:
+        swap = SwapRequest.objects.select_for_update().get(
+            pk=session.swap_request_id)
+        session = SwapSession.objects.select_for_update().get(pk=session.pk)
+        if swap.sessions.filter(status=SwapSession.Status.DONE).exists():
+            return Response(
+                {'detail': 'A session cannot be cancelled after swap work is completed.'},
+                status=status.HTTP_400_BAD_REQUEST)
+        updated = SwapSession.objects.filter(
+            pk=session.pk, status=SwapSession.Status.SCHEDULED).update(
+            status=SwapSession.Status.CANCELLED)
+        if not updated:
             return Response({'detail': 'Only a scheduled session can be cancelled.'},
                             status=status.HTTP_400_BAD_REQUEST)
         session.status = SwapSession.Status.CANCELLED
-        session.save(update_fields=['status'])
         return Response(SwapSessionSerializer(session).data)
 
 

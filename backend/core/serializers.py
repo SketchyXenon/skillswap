@@ -1,5 +1,6 @@
 """Explicit serializer allowlists: never bind client input straight to models."""
 from django.contrib.auth.password_validation import validate_password
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -172,12 +173,27 @@ class SwapRequestCreateSerializer(serializers.ModelSerializer):
         return offer
 
     def create(self, validated_data):
-        return SwapRequest.objects.create(
-            requester=self.context['request'].user,
-            receiver=validated_data['requested_offer_id'].user,
-            offered_offer=validated_data['offered_offer_id'],
-            requested_offer=validated_data['requested_offer_id'],
-            message=validated_data.get('message', ''))
+        requester = self.context['request'].user
+        requested_offer = validated_data['requested_offer_id']
+        with transaction.atomic():
+            # Serializing creations per requester closes the race between the
+            # serializer's early duplicate check and the insert.
+            User.objects.select_for_update().get(pk=requester.pk)
+            pending_exists = SwapRequest.objects.filter(
+                requester=requester,
+                requested_offer=requested_offer,
+                status=SwapRequest.Status.PENDING,
+            ).exists()
+            if pending_exists:
+                raise serializers.ValidationError(
+                    {'requested_offer_id':
+                     'A pending request for that offer already exists.'})
+            return SwapRequest.objects.create(
+                requester=requester,
+                receiver=requested_offer.user,
+                offered_offer=validated_data['offered_offer_id'],
+                requested_offer=requested_offer,
+                message=validated_data.get('message', ''))
 
 
 class SwapSessionSerializer(serializers.ModelSerializer):

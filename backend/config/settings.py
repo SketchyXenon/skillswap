@@ -5,15 +5,24 @@ development and production. See docs/setup-guide.md for every variable.
 """
 import os
 from pathlib import Path
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / '.env')
+ENV_FILE = BASE_DIR / '.env'
+load_dotenv(dotenv_path=ENV_FILE)
 
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'dev-only-secret-change-me')
-DEBUG = os.environ.get('DJANGO_DEBUG', 'true').lower() == 'true'
-CORS_ALLOW_ALL_ORIGINS = True
-CORS_ALLOWED_ORIGINS=["http://localhost:5173","http://localhost:8000"]
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
+if not SECRET_KEY or SECRET_KEY == 'dev-only-secret-change-me':
+    raise ImproperlyConfigured(
+        'DJANGO_SECRET_KEY must be set to a unique secret value, not the example placeholder.')
+DEBUG = os.environ.get('DJANGO_DEBUG', 'false').lower() == 'true'
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        'DJANGO_CORS_ALLOWED_ORIGINS', 'http://localhost:5173').split(',')
+    if origin.strip()
+]
 ALLOWED_HOSTS = os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
 
 INSTALLED_APPS = [
@@ -76,7 +85,7 @@ else:
             'ENGINE': 'django.db.backends.mysql',
             'NAME': os.environ.get('DB_NAME', 'skillswap'),
             'USER': os.environ.get('DB_USER', 'root'),
-            'PASSWORD': os.environ.get('DB_PASSWORD', 'admin123'),
+            'PASSWORD': os.environ.get('DB_PASSWORD', ''),
             'HOST': os.environ.get('DB_HOST', '127.0.0.1'),
             'PORT': os.environ.get('DB_PORT', '3306'),
             # Reuse connections between requests: a fresh TCP handshake per

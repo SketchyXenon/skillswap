@@ -1,13 +1,14 @@
 """Achievement awarding. Evaluates badge criteria after key events."""
 from django.db.models import Q
 
-from ..models import Achievement, Review, Streak, SwapSession, UserAchievement
+from ..models import Achievement, Review, Streak, SwapRequest, UserAchievement
 
 
 def _count_sessions(user):
-    # A session counts once both directions of its swap are DONE.
-    return SwapSession.objects.filter(status=SwapSession.Status.DONE).filter(
-        Q(swap_request__requester=user) | Q(swap_request__receiver=user)).count()
+    # Count completed swaps, not both directional session rows separately.
+    return SwapRequest.objects.filter(
+        status=SwapRequest.Status.COMPLETED).filter(
+        Q(requester=user) | Q(receiver=user)).count()
 
 
 def _count_five_star_reviews(user):

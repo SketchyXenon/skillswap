@@ -1,9 +1,14 @@
 """Seed demo data: programs, skills, the badge catalog and three users.
 
-Usage: python manage.py seed_demo
+Usage: set SKILLSWAP_DEMO_PASSWORD to a strong password, then run
+python manage.py seed_demo.
 Idempotent: safe to run more than once.
 """
-from django.core.management.base import BaseCommand
+import os
+
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.management.base import BaseCommand, CommandError
 
 from core.models import (Achievement, Program, Skill, SkillNeed, SkillOffer,
                          Streak, User)
@@ -26,8 +31,8 @@ SKILLS = [
 ]
 
 BADGES = [
-    ('first-swap', 'First Swap', 'Complete one swap session.', 'SESSIONS_COMPLETED', 1),
-    ('swapper-10', 'Committed Swapper', 'Complete ten swap sessions.', 'SESSIONS_COMPLETED', 10),
+    ('first-swap', 'First Swap', 'Complete one two-way swap.', 'SESSIONS_COMPLETED', 1),
+    ('swapper-10', 'Committed Swapper', 'Complete ten two-way swaps.', 'SESSIONS_COMPLETED', 10),
     ('streak-4', 'Consistent', 'Keep a four week streak.', 'STREAK_WEEKS', 4),
     ('five-star', 'Crowd Favorite', 'Receive five five-star reviews.', 'FIVE_STAR_REVIEWS', 5),
 ]
@@ -43,6 +48,15 @@ class Command(BaseCommand):
     help = 'Seed demo programs, skills, badges and users for SkillSwap.'
 
     def handle(self, *args, **options):
+        password = os.environ.get('SKILLSWAP_DEMO_PASSWORD', '')
+        if not password:
+            raise CommandError(
+                'Set SKILLSWAP_DEMO_PASSWORD to a strong, unique password before seeding.')
+        try:
+            validate_password(password)
+        except ValidationError as exc:
+            raise CommandError('; '.join(exc.messages))
+
         programs = {code: Program.objects.get_or_create(
             code=code, defaults={'name': name})[0] for code, name in PROGRAMS}
         skills = {}
@@ -54,7 +68,6 @@ class Command(BaseCommand):
             Achievement.objects.get_or_create(code=code, defaults={
                 'name': name, 'description': description,
                 'criteria': criteria, 'threshold': threshold})
-        password = 'skillswap123'
         pairs = [('Python Programming', 'Guitar Basics'),
                  ('Guitar Basics', 'Python Programming'),
                  ('Advanced Excel', 'Web Design')]
@@ -63,9 +76,9 @@ class Command(BaseCommand):
                 username=username,
                 defaults={'email': email, 'student_id': student_id, 'bio': bio,
                           'program': programs['BSIT'], 'year_level': 2})
+            user.set_password(password)
+            user.save(update_fields=['password'])
             if created:
-                user.set_password(password)
-                user.save()
                 # Same invariant as the register API: every user has a streak.
                 Streak.objects.get_or_create(user=user)
                 python = skills[teaches]
@@ -75,4 +88,5 @@ class Command(BaseCommand):
                 SkillNeed.objects.get_or_create(user=user, skill=skills[learns], defaults={
                     'description': f'I want to learn {learns} from scratch.'})
         self.stdout.write(self.style.SUCCESS(
-            'Seeded programs, skills, badges and demo users (password: skillswap123).'))
+            'Seeded programs, skills, badges and demo users; their password was set '
+            'from SKILLSWAP_DEMO_PASSWORD.'))
