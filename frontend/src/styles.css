@@ -211,6 +211,17 @@
     box-shadow: 0 0 0 2px rgba(120, 140, 211, 0.15);
   }
 
+  .caution-note {
+    margin: 0.35rem 0 0;
+    padding: 0.4rem 0.65rem;
+    border-left: 3px solid #f59e0b;
+    border-radius: 4px;
+    background-color: #fdea9c;
+    color: #78350f;
+    font-size: 0.85rem;
+    font-weight: 500;
+  }
+
   button {
     cursor: pointer;
     padding: 0.45rem 0.9rem;
