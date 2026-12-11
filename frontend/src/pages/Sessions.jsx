@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarDays, Check, Clock3, MapPin, Star, Users } from 'lucide-react'
 import { api } from '../api.js'
-import { Card, Error, Field } from '../components/ui.jsx'
+import { Card, Error, Field, SkeletonBlock } from '../components/ui.jsx'
 import { btnDanger, btnPrimary, btnSecondary, btnTab, btnTabActive, muted, row, tagInactive, tagOk, tagWarning } from '../components/ui.jsx'
 
 const filters = [
@@ -145,7 +145,16 @@ export default function Sessions() {
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-line bg-card p-8 text-center text-muted">Loading your sessions…</div>
+        <section className="grid gap-4 lg:grid-cols-2" aria-label="Loading sessions" aria-busy="true">
+          {[0, 1].map((item) => (
+            <div key={item} className="space-y-4 rounded-2xl border border-line bg-card p-5">
+              <div className="flex items-center justify-between gap-3"><SkeletonBlock className="h-6 w-2/3" /><SkeletonBlock className="h-6 w-20 rounded-full" /></div>
+              <SkeletonBlock className="h-4 w-1/2" />
+              <SkeletonBlock className="h-24 w-full rounded-xl" />
+              <div className="flex gap-2"><SkeletonBlock className="h-10 w-36 rounded-lg" /><SkeletonBlock className="h-10 w-32 rounded-lg" /></div>
+            </div>
+          ))}
+        </section>
       ) : visibleSessions.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-card px-6 py-12 text-center">
           <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent-soft text-accent dark:bg-accent/15"><CalendarDays size={25} aria-hidden="true" /></span>
