@@ -129,7 +129,8 @@ Create an admin user (the same command works in PowerShell and CMD):
 python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
 ```
 
-Seed the demo data. This creates the demo account `ana` / `skillswap123`:
+Set `SKILLSWAP_DEMO_PASSWORD` in `backend/.env` to a strong, unique password,
+then seed the demo data. The command sets that password on the demo accounts:
 
 ```bash
 python manage.py seed_demo
@@ -158,7 +159,7 @@ The frontend is now running at <http://localhost:5173>.
 ## Verify the Setup
 
 1. Open <http://localhost:5173> in your browser.
-2. Log in with `ana` / `skillswap123`.
+2. Log in with `ana` and the password you set as `SKILLSWAP_DEMO_PASSWORD`.
 3. (Optional) Open the Django admin panel at <http://localhost:8000/admin> and sign in with your superuser credentials.
 
 ## Command Cheat Sheet
@@ -185,6 +186,7 @@ cp .env.example .env
 # 5. Migrate, create an admin, and seed demo data
 python manage.py migrate
 python manage.py shell -c "from django.contrib.auth.models import User; User.objects.create_superuser('admin', 'admin@email.com', 'your_password')"
+# Set SKILLSWAP_DEMO_PASSWORD in backend/.env before running:
 python manage.py seed_demo
 
 # 6. Start the backend
