@@ -132,8 +132,10 @@ REST_FRAMEWORK = {
         'rest_framework.throttling.UserRateThrottle',
     ],
     'DEFAULT_THROTTLE_RATES': {
-        'anon': '30/min',
-        'user': '120/min',
+        # StrictMode intentionally replays mount effects in the Vite dev UI;
+        # allow room for those duplicate reads without weakening production.
+        'anon': os.environ.get('API_ANON_RATE', '120/min' if DEBUG else '30/min'),
+        'user': os.environ.get('API_USER_RATE', '600/min' if DEBUG else '120/min'),
         'auth': '10/min',
         # Each AI call costs money and holds a worker for up to
         # AI_TIMEOUT seconds, so it gets the tightest scope.
