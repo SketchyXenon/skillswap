@@ -592,6 +592,7 @@ export default function App() {
               </>
             }
           />
+          {<Route element={<Protected><Layout /></Protected>}></Route>}
          <Route
             path="*"
             element={
