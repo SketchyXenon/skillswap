@@ -67,7 +67,7 @@ function FlameIcon({ level }) {
 export default function Profile() {
   const { user, updateUser } = useAuth();
   const streak = user?.streak;
-  const currentCount = streak?.current_count ?? 0;
+  const currentCount = 15;
   const longestCount = streak?.longest_count ?? 0;
   const tier = getStreakTier(currentCount);
 
