@@ -63,6 +63,15 @@ class User(AbstractUser):
                     MaxValueValidator(YEAR_LEVEL_MAX,
                                       f'Year level cannot exceed {YEAR_LEVEL_MAX}.')])
     bio = models.TextField(blank=True, max_length=BIO_MAX)
+    headline = models.CharField(max_length=120, blank=True)
+    location = models.CharField(max_length=120, blank=True)
+    timezone = models.CharField(max_length=64, blank=True)
+    skills_offered = models.JSONField(default=list, blank=True)
+    skills_wanted = models.JSONField(default=list, blank=True)
+    availability = models.JSONField(
+        default=dict, blank=True,
+    )
+    socials = models.JSONField(default=dict, blank=True)
     recommendations_generated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

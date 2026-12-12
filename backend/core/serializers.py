@@ -1,5 +1,9 @@
 """Explicit serializer allowlists: never bind client input straight to models."""
+from urllib.parse import urlsplit
+
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import URLValidator
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
@@ -86,11 +90,71 @@ class RegisterSerializer(serializers.ModelSerializer):
 
 class UserSerializer(serializers.ModelSerializer):
     program = ProgramSerializer(read_only=True)
+    skills_offered = serializers.ListField(
+        child=serializers.CharField(max_length=60, allow_blank=False), max_length=20)
+    skills_wanted = serializers.ListField(
+        child=serializers.CharField(max_length=60, allow_blank=False), max_length=20)
 
     class Meta:
         model = User
         fields = ['id', 'username', 'email', 'student_id', 'role',
-                  'program', 'year_level', 'bio']
+                  'program', 'year_level', 'bio', 'headline', 'location',
+                  'timezone', 'skills_offered', 'skills_wanted', 'availability',
+                  'socials']
+        read_only_fields = ['id', 'username', 'email', 'student_id', 'role',
+                            'program', 'year_level']
+
+    def validate_skills_offered(self, values):
+        return self._validate_skill_list(values)
+
+    def validate_skills_wanted(self, values):
+        return self._validate_skill_list(values)
+
+    @staticmethod
+    def _validate_skill_list(values):
+        cleaned = [value.strip() for value in values]
+        if any(not value for value in cleaned):
+            raise serializers.ValidationError('Enter a skill name.')
+        if len({value.casefold() for value in cleaned}) != len(cleaned):
+            raise serializers.ValidationError('Remove duplicate skills.')
+        return cleaned
+
+    def validate_availability(self, value):
+        if not isinstance(value, dict) or set(value) - {'days', 'format'}:
+            raise serializers.ValidationError('Choose valid availability options.')
+        days = value.get('days', [])
+        formats = {'video', 'inperson', 'async'}
+        valid_days = {'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'}
+        if (not isinstance(days, list) or len(days) > 7 or
+                any(not isinstance(day, str) or day not in valid_days for day in days) or
+                len(set(days)) != len(days)):
+            raise serializers.ValidationError('Choose valid days for your availability.')
+        session_format = value.get('format', 'video')
+        if not isinstance(session_format, str) or session_format not in formats:
+            raise serializers.ValidationError('Choose a valid session format.')
+        return {'days': days, 'format': session_format}
+
+    def validate_socials(self, value):
+        allowed = {'linkedin', 'github', 'website'}
+        if not isinstance(value, dict) or set(value) - allowed:
+            raise serializers.ValidationError('Use the LinkedIn, GitHub, or website fields only.')
+        cleaned = {}
+        for name in allowed:
+            url = value.get(name, '')
+            if not isinstance(url, str) or len(url) > 300:
+                raise serializers.ValidationError('Each link must be 300 characters or fewer.')
+            url = url.strip()
+            if url:
+                try:
+                    parts = urlsplit(url)
+                    URLValidator(schemes=['https'])(url)
+                except (ValueError, DjangoValidationError):
+                    raise serializers.ValidationError('Enter a valid HTTPS link.')
+                if (parts.scheme.lower() != 'https' or not parts.netloc or
+                        parts.username or parts.password):
+                    raise serializers.ValidationError('Links must start with https://.')
+            cleaned[name] = url
+        return cleaned
 
 
 class SkillOfferSerializer(serializers.ModelSerializer):

@@ -117,10 +117,24 @@ class LogoutView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class MeView(APIView):
+class MeView(RequireExplicitConfirmationMixin, APIView):
+    permission_classes = [IsAuthenticated]
+
     def get(self, request):
         streak, _ = Streak.objects.get_or_create(user=request.user)
         data = UserSerializer(request.user).data
+        data['streak'] = StreakSerializer(streak).data
+        return Response(data)
+
+    def patch(self, request):
+        serializer = UserSerializer(
+            request.user, data=request.data, partial=True,
+            context={'request': request},
+        )
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        data = UserSerializer(user).data
+        streak, _ = Streak.objects.get_or_create(user=user)
         data['streak'] = StreakSerializer(streak).data
         return Response(data)
 
