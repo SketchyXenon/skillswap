@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { CircleHelp } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../App.jsx";
@@ -135,10 +135,12 @@ export default function Register() {
         ...form,
         year_level: form.year_level ? Number(form.year_level) : null,
       });
-      navigate("/");
+      navigate("/login", {
+        replace: true,
+        state: { registrationSuccess: true, username: form.username },
+      });
     } catch (err) {
       setError(err);
-    } finally {
       setBusy(false);
     }
   };

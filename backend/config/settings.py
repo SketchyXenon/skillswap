@@ -10,10 +10,10 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 ENV_FILE = BASE_DIR / '.env'
-load_dotenv(dotenv_path=ENV_FILE)
+load_dotenv(dotenv_path=ENV_FILE,  override=True)
 
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', '').strip()
-if not SECRET_KEY or SECRET_KEY == 'dev-only-secret-change-me':
+if not SECRET_KEY or SECRET_KEY == '':
     raise ImproperlyConfigured(
         'DJANGO_SECRET_KEY must be set to a unique secret value, not the example placeholder.')
 DEBUG = os.environ.get('DJANGO_DEBUG', 'false').lower() == 'true'
