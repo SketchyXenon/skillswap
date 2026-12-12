@@ -1,16 +1,18 @@
 """API views. Every endpoint is authenticated; object access is re-checked."""
+import logging
 from datetime import timedelta
 
+from django.contrib.auth import authenticate
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import mixins, status, viewsets
+from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.decorators import action
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -30,6 +32,14 @@ from .services.achievements import evaluate_achievements
 from .services.embeddings import embed_text
 from .services.matching import recommendations_stale, refresh_recommendations
 from .services.streaks import update_streak_for_completed_session
+
+logger = logging.getLogger(__name__)
+
+
+class EmbeddingUnavailable(APIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_detail = 'The embedding service is unavailable. Your listing was not saved; please try again.'
+    default_code = 'embedding_unavailable'
 
 
 class RequireExplicitConfirmationMixin:
@@ -74,11 +84,29 @@ class RegisterView(APIView):
                         status=status.HTTP_201_CREATED)
 
 
+class LoginSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    password = serializers.CharField(write_only=True, trim_whitespace=False)
+
+    def validate(self, attrs):
+        user = authenticate(
+            request=self.context.get('request'),
+            username=attrs['username'],
+            password=attrs['password'],
+        )
+        if user is None:
+            raise serializers.ValidationError(
+                'That username or password doesn’t look right. Check your details and try again.')
+        attrs['user'] = user
+        return attrs
+
+
 class LoginView(ObtainAuthToken):
     """Same tighter throttle scope as registration."""
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'auth'
+    serializer_class = LoginSerializer
 
 
 class LogoutView(APIView):
@@ -89,10 +117,24 @@ class LogoutView(APIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class MeView(APIView):
+class MeView(RequireExplicitConfirmationMixin, APIView):
+    permission_classes = [IsAuthenticated]
+
     def get(self, request):
         streak, _ = Streak.objects.get_or_create(user=request.user)
         data = UserSerializer(request.user).data
+        data['streak'] = StreakSerializer(streak).data
+        return Response(data)
+
+    def patch(self, request):
+        serializer = UserSerializer(
+            request.user, data=request.data, partial=True,
+            context={'request': request},
+        )
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        data = UserSerializer(user).data
+        streak, _ = Streak.objects.get_or_create(user=user)
         data['streak'] = StreakSerializer(streak).data
         return Response(data)
 
@@ -120,6 +162,15 @@ def _embedding_text(skill, description):
     return f"{skill.name} {description or ''}"
 
 
+def _create_embedding(skill, description):
+    from ai.client import AIError
+    try:
+        return embed_text(_embedding_text(skill, description))
+    except AIError as exc:
+        logger.warning('Embedding provider failed: %s', type(exc).__name__)
+        raise EmbeddingUnavailable() from exc
+
+
 def _reembed(serializer):
     """Embedding only when the embedded text actually changed.
 
@@ -133,7 +184,7 @@ def _reembed(serializer):
     description = data.get('description', instance.description)
     if skill == instance.skill and description == instance.description:
         return {}
-    return {'embedding': embed_text(_embedding_text(skill, description))}
+    return {'embedding': _create_embedding(skill, description)}
 
 
 class SkillOfferViewSet(RequireExplicitConfirmationMixin, viewsets.ModelViewSet):
@@ -158,9 +209,9 @@ class SkillOfferViewSet(RequireExplicitConfirmationMixin, viewsets.ModelViewSet)
         # instead of save-then-update, and the row is never without a vector.
         serializer.save(
             user=self.request.user,
-            embedding=embed_text(_embedding_text(
+            embedding=_create_embedding(
                 serializer.validated_data['skill'],
-                serializer.validated_data.get('description', ''))))
+                serializer.validated_data.get('description', '')))
 
     def perform_update(self, serializer):
         serializer.save(**_reembed(serializer))
@@ -192,9 +243,9 @@ class SkillNeedViewSet(RequireExplicitConfirmationMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(
             user=self.request.user,
-            embedding=embed_text(_embedding_text(
+            embedding=_create_embedding(
                 serializer.validated_data['skill'],
-                serializer.validated_data.get('description', ''))))
+                serializer.validated_data.get('description', '')))
 
     def perform_update(self, serializer):
         serializer.save(**_reembed(serializer))
@@ -235,7 +286,7 @@ class SwapRequestViewSet(RequireExplicitConfirmationMixin,
         swap = self.get_object()
         swap = SwapRequest.objects.select_for_update().get(pk=swap.pk)
         if swap.receiver_id != request.user.id:
-            return Response({'detail': 'Only the receiver can accept.'},
+            return Response({'detail': 'Only the person who received this request can accept it.'},
                             status=status.HTTP_403_FORBIDDEN)
         # Conditional update instead of check-then-save: two concurrent
         # accepts cannot both flip the status (TOCTOU protection).
@@ -243,7 +294,7 @@ class SwapRequestViewSet(RequireExplicitConfirmationMixin,
             pk=swap.pk, status=SwapRequest.Status.PENDING).update(
             status=SwapRequest.Status.ACCEPTED)
         if not flipped:
-            return Response({'detail': 'Only a pending request can be accepted.'},
+            return Response({'detail': 'This request is no longer pending, so it can’t be accepted.'},
                             status=status.HTTP_400_BAD_REQUEST)
         swap.refresh_from_db(fields=['status'])
         start = timezone.now() + timedelta(days=7)  # placeholder schedule; reschedule via PATCH
@@ -261,10 +312,10 @@ class SwapRequestViewSet(RequireExplicitConfirmationMixin,
         swap = self.get_object()
         swap = SwapRequest.objects.select_for_update().get(pk=swap.pk)
         if swap.receiver_id != request.user.id:
-            return Response({'detail': 'Only the receiver can decline.'},
+            return Response({'detail': 'Only the person who received this request can decline it.'},
                             status=status.HTTP_403_FORBIDDEN)
         if swap.status != SwapRequest.Status.PENDING:
-            return Response({'detail': 'Only a pending request can be declined.'},
+            return Response({'detail': 'This request is no longer pending, so it can’t be declined.'},
                             status=status.HTTP_400_BAD_REQUEST)
         swap.status = SwapRequest.Status.DECLINED
         swap.save(update_fields=['status'])
@@ -276,20 +327,20 @@ class SwapRequestViewSet(RequireExplicitConfirmationMixin,
         swap = self.get_object()
         swap = SwapRequest.objects.select_for_update().get(pk=swap.pk)
         if swap.requester_id != request.user.id:
-            return Response({'detail': 'Only the requester can cancel.'},
+            return Response({'detail': 'Only the person who sent this request can cancel it.'},
                             status=status.HTTP_403_FORBIDDEN)
         if swap.sessions.filter(status=SwapSession.Status.DONE).exists():
-            return Response({'detail': 'A swap cannot be cancelled after a session is completed.'},
+            return Response({'detail': 'This swap can’t be cancelled after a session has been completed.'},
                             status=status.HTTP_400_BAD_REQUEST)
         if swap.status not in (SwapRequest.Status.PENDING, SwapRequest.Status.ACCEPTED):
-            return Response({'detail': 'Only a pending or accepted request can be cancelled.'},
+            return Response({'detail': 'This request can no longer be cancelled.'},
                             status=status.HTTP_400_BAD_REQUEST)
         updated = SwapRequest.objects.filter(
             pk=swap.pk,
             status__in=(SwapRequest.Status.PENDING, SwapRequest.Status.ACCEPTED),
         ).update(status=SwapRequest.Status.CANCELLED)
         if not updated:
-            return Response({'detail': 'Only a pending or accepted request can be cancelled.'},
+            return Response({'detail': 'This request can no longer be cancelled.'},
                             status=status.HTTP_400_BAD_REQUEST)
         swap.status = SwapRequest.Status.CANCELLED
         swap.sessions.filter(status=SwapSession.Status.SCHEDULED).update(
@@ -317,7 +368,7 @@ class SwapSessionViewSet(RequireExplicitConfirmationMixin,
             SwapRequest.objects.select_for_update().get(pk=session.swap_request_id)
             session = SwapSession.objects.select_for_update().get(pk=session.pk)
             if session.status != SwapSession.Status.SCHEDULED:
-                raise ValidationError('Only a scheduled session can be rescheduled.')
+                raise ValidationError('Only scheduled sessions can be rescheduled.')
             serializer.instance = session
             serializer.save()
 
@@ -335,7 +386,7 @@ class SwapSessionViewSet(RequireExplicitConfirmationMixin,
                 status=SwapSession.Status.DONE)
             if not updated:
                 return Response(
-                    {'detail': 'Only a scheduled session can be marked done.'},
+                    {'detail': 'This session has already been updated and can’t be marked complete again.'},
                     status=status.HTTP_400_BAD_REQUEST)
             session.status = SwapSession.Status.DONE
             both_done = not swap.sessions.exclude(
@@ -362,13 +413,13 @@ class SwapSessionViewSet(RequireExplicitConfirmationMixin,
         session = SwapSession.objects.select_for_update().get(pk=session.pk)
         if swap.sessions.filter(status=SwapSession.Status.DONE).exists():
             return Response(
-                {'detail': 'A session cannot be cancelled after swap work is completed.'},
+                {'detail': 'This session can’t be cancelled after the swap is complete.'},
                 status=status.HTTP_400_BAD_REQUEST)
         updated = SwapSession.objects.filter(
             pk=session.pk, status=SwapSession.Status.SCHEDULED).update(
             status=SwapSession.Status.CANCELLED)
         if not updated:
-            return Response({'detail': 'Only a scheduled session can be cancelled.'},
+            return Response({'detail': 'This session is no longer scheduled, so it can’t be cancelled.'},
                             status=status.HTTP_400_BAD_REQUEST)
         session.status = SwapSession.Status.CANCELLED
         return Response(SwapSessionSerializer(session).data)
@@ -415,7 +466,15 @@ class RecommendationsView(APIView):
         # Recomputing every read scores offers x needs and rewrites up to
         # RECOMMENDATION_LIMIT rows. Only refresh when the cache went stale.
         if recommendations_stale(request.user):
-            refresh_recommendations(request.user)
+            from ai.client import AIError
+            try:
+                refresh_recommendations(request.user)
+            except AIError as exc:
+                logger.warning('Recommendation embedding failed: %s',
+                               type(exc).__name__)
+                return Response(
+                    {'detail': 'Matching is temporarily unavailable because the embedding service failed.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(RecommendationSerializer(
             Recommendation.objects.filter(user=request.user)
             .select_related('skill_offer__skill', 'skill_offer__user')

@@ -1,23 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Card, ConfirmActionDialog, Error, Field } from '../components/ui.jsx'
-import { btnDanger, btnPrimary, btnPrimaryFull, controlLg, grid, gridLg, listItem, muted, row, tagDefault, tagInactive } from '../components/ui.jsx'
+import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
+import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
+import { btnDanger, btnPrimary, btnPrimaryFull, btnSecondary, controlLg, grid, gridLg, listItem, muted, row, tagDefault, tagInactive } from '../components/ui.jsx'
 
 const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
 
 export default function Offers() {
   const [offers, setOffers] = useState([])
+  const [loading, setLoading] = useState(true)
   const [mine, setMine] = useState([])
   const [skills, setSkills] = useState([])
   const [form, setForm] = useState({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
   const [error, setError] = useState(null)
   const [showSuccess, setShowSuccess] = useState(false) /*replace the noticetype with modal*/
   const [confirmAction, setConfirmAction] = useState(null)
+  const [draftBusy, setDraftBusy] = useState(false)
+  const [draftSource, setDraftSource] = useState('')
+  const { status: aiStatus } = useAIStatus()
 
   const load = useCallback(() => {
     Promise.all([api('/offers/'), api('/offers/?mine=1'), api('/skills/')])
       .then(([browse, own, skillList]) => { setOffers(browse); setMine(own); setSkills(skillList) })
       .catch(setError)
+      .finally(() => setLoading(false))
   }, [])
 
   useEffect(load, [load])
@@ -32,6 +38,25 @@ export default function Offers() {
       load()
     } catch (err) {
       setError(err)
+    }
+  }
+
+  const draftOffer = async () => {
+    if (!form.skill_id || draftBusy) return
+    setError(null)
+    setDraftSource('')
+    setDraftBusy(true)
+    try {
+      const result = await api('/ai/descriptions/draft/', {
+        method: 'POST',
+        body: { kind: 'offer', skill_id: Number(form.skill_id), notes: form.description },
+      })
+      setForm((current) => ({ ...current, description: result.description }))
+      setDraftSource(result.source)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setDraftBusy(false)
     }
   }
 
@@ -59,6 +84,7 @@ export default function Offers() {
     <>
       <h1>Skill Offers</h1>
       <p className={muted}>What students can teach.</p>
+      <AIStatusNotice />
       <Error error={error} />
       <div className={`${gridLg} mt-5 mb-10`}>
         <Card title="Post a new offer" titleClass="mt-[0.6rem] mb-4 border-b border-line pb-[0.6rem] text-[clamp(1.2rem,2.5vw,1.5rem)]">
@@ -71,10 +97,24 @@ export default function Offers() {
               </select>
             </Field>
             <Field label="Description">
-              <textarea className={controlLg} required rows={4} value={form.description}
+              <textarea className={controlLg} required rows={4} maxLength={500} value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="What exactly will you teach?" />
             </Field>
+            <div>
+              <button
+                type="button"
+                className={btnSecondary}
+                disabled={!form.skill_id || draftBusy || (aiStatus && !aiStatus.chat_enabled && !aiStatus.mock_fallback) || mine.some((offer) => offer.skill.id === Number(form.skill_id))}
+                onClick={draftOffer}
+              >
+                {draftBusy ? 'Drafting…' : 'Draft with AI'}
+              </button>
+              {mine.some((offer) => offer.skill.id === Number(form.skill_id)) && (
+                <p className={`${muted} mb-0 mt-2 text-sm`}>You already have an offer for this skill.</p>
+              )}
+              <AIResultSource source={draftSource} />
+            </div>
             <Field label="Level">
               <select className={controlLg} value={form.level}
                 onChange={(e) => setForm({ ...form, level: e.target.value })}>
@@ -89,7 +129,8 @@ export default function Offers() {
           </form>
         </Card>
         <Card title={`My offers (${mine.length})`}>
-          {mine.length === 0 && <p className={muted}>No offers yet.</p>}
+          {loading && <SkeletonGrid count={2} />}
+          {!loading && !error && mine.length === 0 && <p className={muted}>No offers yet.</p>}
           {mine.map((o) => (
             <div key={o.id} className={`${listItem} flex-col items-stretch gap-3 py-3`}>
               <div>
@@ -101,14 +142,14 @@ export default function Offers() {
                 <button className={btnPrimary} onClick={() => setConfirmAction({
                   title: `${o.is_active ? 'Deactivate' : 'Activate'} this offer?`,
                   description: o.is_active
-                    ? `${o.skill.name} will stop appearing in matching until you activate it again.`
-                    : `${o.skill.name} will become visible in matching again.`,
+                    ? `Deactivate “${o.skill.name}” to hide it from browsing and new matches. You can reactivate it later; existing swap history stays unchanged.`
+                    : `Reactivate “${o.skill.name}” to make it available in browsing and future match updates.`,
                   confirmText: o.is_active ? 'Deactivate offer' : 'Activate offer',
                   run: () => toggleActive(o),
                 })}>{o.is_active ? 'Deactivate' : 'Activate'}</button>
                 <button className={btnDanger} onClick={() => setConfirmAction({
                   title: 'Delete this offer?',
-                  description: `“${o.skill.name}” will be permanently removed from your offers.`,
+                  description: `Permanently remove “${o.skill.name}” from your offers. If it is linked to swap history, deletion will be blocked; deactivate it instead.`,
                   confirmText: 'Delete offer',
                   run: () => removeOffer(o),
                 })}>Delete</button>
@@ -119,7 +160,8 @@ export default function Offers() {
       </div>
       <h2>Browse offers from other students</h2>
       <div className={`${grid} mt-4 mb-8`}>
-        {offers.length === 0 && <p className={muted}>No active offers yet.</p>}
+        {loading && <SkeletonGrid count={3} />}
+        {!loading && !error && offers.length === 0 && <p className={muted}>No active offers yet.</p>}
         {offers.map((o) => (
           <Card key={o.id} title={o.skill.name}>
             <span className={tagDefault}>{o.level}</span>

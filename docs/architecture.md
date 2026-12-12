@@ -90,10 +90,12 @@ study plan for a session.
 
 Embeddings share the provider: with AI_API_KEY and AI_EMBEDDING_MODEL set,
 core.services.embeddings embeds through the AI client, so matching becomes
-semantic instead of the hash placeholder. If the provider fails, the write
-still succeeds with an offline vector. That vector has a different size, so
-it only scores against other fallback vectors (cosine returns 0 across
-sizes) until it is recomputed.
+semantic instead of the hash placeholder. If the configured provider fails,
+the offer or need write returns 503 and is not saved; mixing provider vectors
+with local vectors would make matching unreliable. After enabling or changing
+the embedding model, run `python manage.py reembed_skill_vectors` to rebuild
+existing vectors and clear cached recommendations. The command batches provider
+calls and writes only after all batches succeed.
 
 Trade off: AI calls run inside the request. The timeout (AI_TIMEOUT) and
 the circuit breaker bound the damage, but a slow provider still holds a
@@ -104,7 +106,7 @@ Moving generation to a background task is the first change if that hurts.
 
 | Failure | Behavior |
 |---|---|
-| AI_API_KEY empty | status reports disabled; calls return 503 with no outbound request |
+| AI_API_KEY empty | status reports chat disabled; with the default fallback, generation returns labeled mock content; with fallback off, calls return 503 |
 | Provider slow | times out after AI_TIMEOUT, one retry, then 502 |
 | Provider down repeatedly | circuit breaker opens after AI_BREAKER_FAILURES calls; requests fail fast with 502 for AI_BREAKER_COOLDOWN seconds |
 | Provider returns junk or a stub | rejected by the client or service; 502; audited |
@@ -129,7 +131,7 @@ badges need no code.
 
 | Failure | Behavior |
 |---|---|
-| Embedding endpoint down or slow | embed_text raises; writes with live embeddings fail loudly with a 500 and are logged. The offline vectorizer avoids this in development. Timeout is 10 seconds. |
+| Configured embedding provider down or slow | Offer/need writes return 503 without saving; the local vectorizer is used only when no live embedding provider is configured. Timeout is bounded by AI_TIMEOUT. |
 | Duplicate pending swap requests racing | Creation locks the requester row and repeats the duplicate check inside the transaction. |
 | Stale recommendations | Accepted: refreshed on every read of /recommendations/. |
 | Clock or time zone drift | All timestamps are timezone aware (USE_TZ); streak weeks use local dates. |

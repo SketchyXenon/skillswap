@@ -1,4 +1,4 @@
-"""Seed demo data: programs, skills, the badge catalog and three users.
+"""Seed demo data: programs, skills, the badge catalog and five role demos.
 
 Usage: set SKILLSWAP_DEMO_PASSWORD to a strong password, then run
 python manage.py seed_demo.
@@ -40,10 +40,17 @@ BADGES = [
     ('five-star', 'Crowd Favorite', 'Receive five five-star reviews.', 'FIVE_STAR_REVIEWS', 5),
 ]
 
-DEMO_USERS = [
+DEMO_STUDENT_USERS = [
     ('ana', 'ana@cot.edu', '3240001', 'I can teach Python and want to learn guitar.'),
     ('bert', 'bert@cot.edu', '3240002', 'I can teach guitar and want to learn Python.'),
     ('cely', 'cely@cot.edu', '3240003', 'I can teach Excel and want to learn web design.'),
+]
+
+DEMO_ROLE_USERS = [
+    ('instructor_demo', 'instructor@cot.edu', '3240004', User.Role.INSTRUCTOR,
+     'Instructor demo account.'),
+    ('admin_demo', 'admin@cot.edu', '3240005', User.Role.ADMIN,
+     'Admin role demo account.'),
 ]
 
 
@@ -76,7 +83,7 @@ class Command(BaseCommand):
         pairs = [('Python Programming', 'Guitar Basics'),
                  ('Guitar Basics', 'Python Programming'),
                  ('Advanced Excel', 'Web Design')]
-        for (username, email, student_id, bio), (teaches, learns) in zip(DEMO_USERS, pairs):
+        for (username, email, student_id, bio), (teaches, learns) in zip(DEMO_STUDENT_USERS, pairs):
             user, created = User.objects.get_or_create(
                 username=username,
                 defaults={'email': email, 'student_id': student_id, 'bio': bio,
@@ -92,6 +99,17 @@ class Command(BaseCommand):
                     'level': SkillOffer.Level.BEGINNER, 'availability': 'Weeknights'})
                 SkillNeed.objects.get_or_create(user=user, skill=skills[learns], defaults={
                     'description': f'I want to learn {learns} from scratch.'})
+
+        for username, email, student_id, role, bio in DEMO_ROLE_USERS:
+            user, _ = User.objects.get_or_create(
+                username=username,
+                defaults={'email': email, 'student_id': student_id,
+                          'bio': bio, 'program': programs['BSIT'],
+                          'role': role})
+            user.role = role
+            user.set_password(password)
+            user.save(update_fields=['role', 'password'])
+            Streak.objects.get_or_create(user=user)
         self.stdout.write(self.style.SUCCESS(
-            'Seeded programs, skills, badges and demo users; their password was set '
-            'from SKILLSWAP_DEMO_PASSWORD.'))
+            'Seeded programs, skills, badges, student demos, and instructor/admin '
+            'role demos; their password was set from SKILLSWAP_DEMO_PASSWORD.'))

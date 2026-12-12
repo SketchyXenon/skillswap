@@ -11,6 +11,8 @@ from urllib.error import HTTPError, URLError
 
 from django.conf import settings
 from django.core.cache import cache
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import override_settings
 
 from ai import guardrails, services
@@ -20,7 +22,7 @@ from ai.client import (AIError, AINotConfigured, AIProviderError, _breaker,
 from ai.models import AIRequestLog
 from ai.prompts import _fence, description_draft
 from ai.views import AIThrottle
-from core.models import SkillNeed, SkillOffer, SwapSession
+from core.models import Recommendation, SkillNeed, SkillOffer, SwapSession
 from core.services.embeddings import embed_text
 from core.tests import BaseTestCase
 
@@ -93,7 +95,8 @@ class ClientTests(BaseAITestCase):
     """Timeouts, retries, breaker and key handling of the provider client."""
 
     def test_disabled_module_makes_no_outbound_call(self):
-        with mock.patch('ai.client.urllib.request.urlopen') as urlopen:
+        with self.settings(AI_API_KEY=''), \
+                mock.patch('ai.client.urllib.request.urlopen') as urlopen:
             with self.assertRaises(AINotConfigured):
                 complete('system', 'user')
         urlopen.assert_not_called()
@@ -110,6 +113,7 @@ class ClientTests(BaseAITestCase):
         request = urlopen.call_args.args[0]
         self.assertEqual(request.get_header('Authorization'),
                          'Bearer test-secret-key')
+        self.assertEqual(request.get_header('User-agent'), 'SkillSwap/1.0')
         self.assertTrue(request.full_url.endswith('/chat/completions'))
         self.assertEqual(json.loads(request.data)['model'], 'test-model')
         self.assertIsNotNone(urlopen.call_args.kwargs.get('timeout'))
@@ -159,7 +163,8 @@ class ClientTests(BaseAITestCase):
     def test_key_never_reaches_the_logs(self):
         ai_on(self)
         with mock.patch('ai.client.urllib.request.urlopen',
-                        side_effect=http_error(500)), \
+                        side_effect=http_error(500,
+                                              b'provider echoed test-secret-key')), \
                 mock.patch('ai.client.time.sleep'), \
                 self.assertLogs('ai.client', level='WARNING') as logs:
             with self.assertRaises(AIProviderError):
@@ -290,6 +295,8 @@ class ProfanityTests(BaseAITestCase):
         self.assertNotIn('bitch', response.content.decode())
 
 
+@override_settings(AI_API_KEY='', AI_EMBEDDING_MODEL='',
+                   EMBEDDING_API_URL='', AI_MOCK_FALLBACK=True)
 class MockFallbackTests(BaseAITestCase):
     """The deterministic backup when the provider cannot serve."""
 
@@ -486,18 +493,35 @@ class EndpointTests(BaseAITestCase):
         self.assertEqual(self.draft({}).status_code, 401)
 
     def test_status_reports_disabled_without_config(self):
-        self.auth(self.ana)
-        response = self.client.get('/api/ai/status/')
+        with override_settings(AI_API_KEY='', AI_EMBEDDING_MODEL='',
+                              EMBEDDING_API_URL=''):
+            self.auth(self.ana)
+            response = self.client.get('/api/ai/status/')
         self.assertEqual(response.data,
-                         {'enabled': False, 'model': None,
+                         {'enabled': False, 'chat_enabled': False,
+                          'model': None, 'embedding_enabled': False,
+                          'matching_mode': 'local',
                           'mock_fallback': True})
+
+    def test_status_separates_chat_from_embedding_configuration(self):
+        with override_settings(AI_API_KEY='test-secret-key',
+                              AI_MODEL='test-model',
+                              AI_EMBEDDING_MODEL='',
+                              EMBEDDING_API_URL=''):
+            self.auth(self.ana)
+            response = self.client.get('/api/ai/status/')
+        self.assertTrue(response.data['chat_enabled'])
+        self.assertFalse(response.data['embedding_enabled'])
+        self.assertEqual(response.data['matching_mode'], 'local')
 
     def test_status_reports_enabled_without_leaking_the_key(self):
         ai_on(self)
         self.auth(self.ana)
         response = self.client.get('/api/ai/status/')
         self.assertEqual(response.data,
-                         {'enabled': True, 'model': 'test-model',
+                         {'enabled': True, 'chat_enabled': True,
+                          'model': 'test-model', 'embedding_enabled': True,
+                          'matching_mode': 'provider',
                           'mock_fallback': True})
         self.assertNotIn(b'test-secret-key', response.content)
 
@@ -508,6 +532,10 @@ class EndpointTests(BaseAITestCase):
 
     def test_disabled_module_with_mock_off_returns_503_and_audits(self):
         mock_off(self)
+        offline = override_settings(AI_API_KEY='', AI_EMBEDDING_MODEL='',
+                                   EMBEDDING_API_URL='')
+        offline.enable()
+        self.addCleanup(offline.disable)
         silence_5xx_email(self)
         session = self.accepted_session()
         self.auth(self.ana)
@@ -545,7 +573,7 @@ class EndpointTests(BaseAITestCase):
         bad_payloads = [
             {'kind': 'offer', 'skill_id': self.python.id},  # already offered
             {'kind': 'need', 'skill_id': self.guitar.id},   # already needed
-            {'kind': 'need', 'skill_id': self.python.id, 'notes': 'n' * 301},
+            {'kind': 'need', 'skill_id': self.python.id, 'notes': 'n' * 501},
             {'kind': 'poem', 'skill_id': self.guitar.id},
             {'kind': 'offer'},
         ]
@@ -558,7 +586,7 @@ class EndpointTests(BaseAITestCase):
     def test_draft_edge_inputs_are_accepted(self):
         ai_on(self)
         self.auth(self.ana)
-        edge_notes = ['', '   ', 'n' * 300, 'emoji \u2764 notes',
+        edge_notes = ['', '   ', 'n' * 500, 'emoji \u2764 notes',
                       'quotes "and" <tags>', '[OFF_TOPIC] is just text here']
         replies = iter(reply('A perfectly fine drafted listing for you.')
                        for _ in edge_notes)
@@ -638,19 +666,87 @@ class EmbeddingTests(BaseAITestCase):
             self.assertEqual(embed_text('Python basics'), [0.5, 0.5])
         self.assertEqual(run.call_args.args[0], ['Python basics'])
 
-    def test_provider_failure_falls_back_to_local_vector(self):
+    def test_provider_failure_does_not_fall_back_to_incompatible_vector(self):
         ai_on(self)
         with mock.patch('ai.client.embed', side_effect=AIProviderError('down')):
-            vector = embed_text('Python basics')
-        self.assertEqual(len(vector), 64)
+            with self.assertRaises(AIProviderError):
+                embed_text('Python basics')
 
-    def test_offer_write_survives_provider_outage(self):
+    def test_offer_write_is_rejected_without_provider_embedding(self):
         ai_on(self)
         self.auth(self.ana)
+        silence_5xx_email(self)
         with mock.patch('ai.client.embed', side_effect=AIProviderError('down')):
             response = self.client.post('/api/offers/', {
                 'skill_id': self.guitar.id,
                 'description': 'Open chords for total beginners'})
-        self.assertEqual(response.status_code, 201)
-        offer = SkillOffer.objects.get(user=self.ana, skill=self.guitar)
-        self.assertEqual(len(offer.embedding), 64)
+        self.assertEqual(response.status_code, 503)
+        self.assertIn('not saved', response.data['detail'])
+        self.assertFalse(SkillOffer.objects.filter(user=self.ana, skill=self.guitar).exists())
+
+    def test_need_write_is_rejected_without_provider_embedding(self):
+        ai_on(self)
+        self.auth(self.ana)
+        silence_5xx_email(self)
+        with mock.patch('ai.client.embed', side_effect=AIProviderError('down')):
+            response = self.client.post('/api/needs/', {
+                'skill_id': self.guitar.id,
+                'description': 'Practice basic guitar chords'})
+        self.assertEqual(response.status_code, 503)
+        self.assertFalse(SkillNeed.objects.filter(user=self.ana, skill=self.guitar).exists())
+
+    def test_offer_update_is_not_saved_when_provider_embedding_fails(self):
+        ai_on(self)
+        self.auth(self.ana)
+        silence_5xx_email(self)
+        original_description = self.ana_offer.description
+        with mock.patch('ai.client.embed', side_effect=AIProviderError('down')):
+            response = self.client.patch(
+                f'/api/offers/{self.ana_offer.id}/',
+                {'description': 'A new description that needs an embedding'},
+                format='json')
+        self.assertEqual(response.status_code, 503)
+        self.ana_offer.refresh_from_db()
+        self.assertEqual(self.ana_offer.description, original_description)
+
+    def test_reembed_command_requires_provider_settings(self):
+        with self.assertRaises(CommandError):
+            call_command('reembed_skill_vectors')
+
+    def test_reembed_command_updates_all_vectors_and_clears_recommendations(self):
+        ai_on(self)
+        need = SkillNeed.objects.create(
+            user=self.ana, skill=self.guitar, description='Learn guitar basics',
+            embedding=[0.1] * 64)
+        Recommendation.objects.create(
+            user=self.ana, skill_offer=self.bert_offer, similarity_score=0.5)
+        with mock.patch(
+                'core.management.commands.reembed_skill_vectors.embed',
+                side_effect=lambda texts: [[0.25, 0.75] for _ in texts]) as run:
+            call_command('reembed_skill_vectors', batch_size=2, stdout=io.StringIO())
+        self.assertEqual(run.call_count, 2)
+        self.ana_offer.refresh_from_db()
+        self.bert_offer.refresh_from_db()
+        self.assertEqual(self.ana_offer.embedding, [0.25, 0.75])
+        self.assertEqual(self.bert_offer.embedding, [0.25, 0.75])
+        need.refresh_from_db()
+        self.assertEqual(need.embedding, [0.25, 0.75])
+        self.assertFalse(Recommendation.objects.exists())
+
+    def test_reembed_command_provider_failure_leaves_all_data_unchanged(self):
+        ai_on(self)
+        before = {
+            offer.id: offer.embedding
+            for offer in SkillOffer.objects.all()
+        }
+        Recommendation.objects.create(
+            user=self.ana, skill_offer=self.bert_offer, similarity_score=0.5)
+        with mock.patch(
+                'core.management.commands.reembed_skill_vectors.embed',
+                side_effect=[[[0.1, 0.9]], AIProviderError('down')]):
+            with self.assertRaises(CommandError):
+                call_command('reembed_skill_vectors', batch_size=1,
+                             stdout=io.StringIO())
+        for offer in SkillOffer.objects.all():
+            self.assertEqual(offer.embedding, before[offer.id])
+        self.assertTrue(Recommendation.objects.exists())

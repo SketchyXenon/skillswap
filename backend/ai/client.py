@@ -62,6 +62,10 @@ def _post_once(path, payload):
     request = urllib.request.Request(
         url, data=json.dumps(payload).encode(), method='POST',
         headers={'Content-Type': 'application/json',
+                 # Groq's edge rejects urllib's default Python-urllib
+                 # signature (403 / Cloudflare 1010). Identify this app
+                 # explicitly for OpenAI-compatible providers.
+                 'User-Agent': 'SkillSwap/1.0',
                  # The key lives only in this header; it is never logged.
                  'Authorization': f'Bearer {settings.AI_API_KEY}'})
     with urllib.request.urlopen(request, timeout=settings.AI_TIMEOUT) as response:
@@ -82,11 +86,9 @@ def _post(path, payload):
             usage = body.get('usage') if isinstance(body, dict) else None
             return body, (usage if isinstance(usage, dict) else {})
         except urllib.error.HTTPError as exc:
-            # Status only plus a short body excerpt: provider error bodies
-            # can echo request details, so they are truncated and never
-            # raised to the client.
-            excerpt = exc.read()[:200].decode('utf-8', 'replace')
-            logger.warning('ai provider HTTP %s on %s: %s', exc.code, path, excerpt)
+            # Provider error bodies may echo prompts, credentials or request
+            # details. Keep logs to status and endpoint path only.
+            logger.warning('ai provider HTTP %s on %s', exc.code, path)
             if exc.code not in RETRYABLE_STATUS:
                 _record_failure()
                 raise AIProviderError('The AI service rejected the request.')

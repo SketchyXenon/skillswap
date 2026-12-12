@@ -23,9 +23,10 @@ count, next, previous and results. Custom APIViews return plain arrays.
 | Method and path | Auth | Purpose |
 |---|---|---|
 | POST /api/auth/register/ | public | Create account. Body: username (min 3 chars), email, password, student_id (7 digits, school code 324 first, e.g. 3240000, unique), program (id), year_level (1 to 4), bio (max 500 chars). Role is not accepted: every self-registered account is a STUDENT. Returns token and user. |
-| POST /api/auth/token/ | public | Log in with username and password. Returns token. |
+| POST /api/auth/token/ | public | Log in with username and password. Returns token. Invalid credentials receive the same natural-language response whether the username is unknown or the password is wrong. |
 | POST /api/auth/logout/ | token | Delete the caller's token. Returns 204. |
-| GET /api/auth/me/ | token | Current user with nested program and streak. |
+| GET /api/auth/me/ | token | Current user, editable profile details, nested program, and streak. |
+| PATCH /api/auth/me/ | token and `X-Confirm-Action: true` | Updates the signed-in user's bio, headline, location, time zone, skill tags, availability, and HTTPS profile links. Account identity and role fields are read-only. |
 
 ## Catalog
 
@@ -67,8 +68,8 @@ never leak: 503 when not configured, 502 when the provider fails.
 
 | Method and path | Auth | Purpose |
 |---|---|---|
-| GET /api/ai/status/ | token | `{enabled, model, mock_fallback}`. model is null when disabled. |
-| POST /api/ai/descriptions/draft/ | token | Body: kind (`offer` or `need`), skill_id, notes (optional, max 300 chars). Returns a first-person description (max 500 chars) to review and edit. 400 if you already have that offer or need. |
+| GET /api/ai/status/ | token | Reports chat configuration, embedding configuration, `matching_mode` (`provider` or `local`) and `mock_fallback`; `enabled` remains an alias for `chat_enabled`. |
+| POST /api/ai/descriptions/draft/ | token | Body: kind (`offer` or `need`), skill_id, notes (optional, max 500 chars). Returns a first-person description (max 500 chars) to review and edit. 400 if you already have that offer or need. |
 | GET /api/ai/recommendations/{offer_id}/explanation/ | token | Two or three sentences on why an active offer from another user fits your closest learning need. 400 for your own offer, 404 for inactive or unknown offers. |
 | GET /api/ai/sessions/{id}/plan/ | token | Participants only. A timed study plan for one direction of the swap, built from the teacher's offer and the learner's request. 404 for non-participants, 400 for a cancelled session. |
 

@@ -7,7 +7,7 @@ cd backend
 python manage.py test
 ```
 
-89 tests green at the last update (40 in `core`, 49 in `ai`). With
+102 tests in the current suite (47 in `core`, 55 in `ai`). With
 DB_BACKEND=mysql the suite needs a test database; use DB_BACKEND=sqlite if
 no MySQL is available for quick runs.
 
@@ -25,7 +25,7 @@ no MySQL is available for quick runs.
 | AI client | ai/tests.py ClientTests | No key means no outbound call; the key goes only in the Authorization header; one retry on transient failures, none on a 4xx; the circuit breaker stops calls after repeated failures; malformed replies are rejected; the key never reaches the logs. |
 | AI prompts and services | PromptTests, ServiceTests | User text cannot close its own fence; drafts are truncated; failed and stub replies are audited; the closest need is chosen for an explanation. |
 | AI endpoints | EndpointTests | 401 without a token; status toggles without leaking the key; 503 when disabled; drafts validated before the provider is called; explanation and plan follow the same visibility rules as offers and sessions; provider failures give a generic 502; the `ai` throttle returns 429. |
-| AI embeddings | EmbeddingTests | Provider vectors are used when configured; an outage falls back to the offline vector and posting an offer still succeeds. |
+| AI embeddings | EmbeddingTests | Provider vectors are used when configured; provider outages reject listing writes without storing incompatible local vectors; the backfill command batches, updates atomically, and clears recommendations. |
 | AI guardrails | GuardrailTests, ScopeTests, ProfanityTests | Profanity caught plain, leetspeak (sh1t), repeats (fuuuck), plurals (idiots) and compounds (shithead) while class and assess stay clean; off-topic replies raise a refusal audited as refused and return the fixed 400 message without leaking the model's text; profane notes are refused before the provider is called; a filtered reply is regenerated once, then the mock serves. |
 | AI mock fallback | MockFallbackTests, MockContentTests, FailSafeTests | Unconfigured, provider-down and breaker-open all serve source=mock; with AI_MOCK_FALLBACK=false the old 503/502 paths hold; mock drafts, plans and explanations are complete usable content; an unexpected exception in the provider path degrades to mock or 502 instead of a 500. |
 

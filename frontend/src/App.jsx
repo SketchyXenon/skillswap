@@ -37,6 +37,8 @@ import Requests from "./pages/Requests.jsx";
 import Sessions from "./pages/Sessions.jsx";
 import Achievements from "./pages/Achievements.jsx";
 import Profile from "./pages/Profile.jsx";
+import InstructorWorkspace from "./workspaces/instructor/InstructorWorkspace.jsx";
+import AdminWorkspace from "./workspaces/administrator/AdminWorkspace.jsx";
 import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 
@@ -397,18 +399,39 @@ function AuthProvider({ children }) {
       body: { username, password },
     });
     setToken(data.token);
-    setUser(await api("/auth/me/"));
+    try {
+      setUser(await api("/auth/me/"));
+    } catch (error) {
+      setToken(null);
+      setUser(null);
+      throw error;
+    }
   };
   const register = async (form) => {
     await api("/auth/register/", { method: "POST", body: form });
   };
-  const logout = () => {
-    setToken(null);
-    setUser(null);
+  const logout = async () => {
+    try {
+      await api('/auth/logout/', { method: 'POST' });
+    } catch {
+      // Clear this browser's session even if the server cannot be reached.
+    } finally {
+      setToken(null);
+      setUser(null);
+    }
+  };
+  const updateUser = async (profile) => {
+    const updatedUser = await api('/auth/me/', {
+      method: 'PATCH',
+      body: profile,
+      confirmed: true,
+    });
+    setUser(updatedUser);
+    return updatedUser;
   };
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, register, logout }}>
+    <AuthContext.Provider value={{ user, ready, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );
@@ -420,13 +443,34 @@ function Layout({ children }) {
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
       <Sidebar
+        user={user}
         footer={
-          <div className="flex flex-col items-start gap-2 border-t border-white/15 pt-4">
+          <div className="flex w-full flex-col gap-3 border-t border-white/15 pt-4">
+            <NavLink
+              to="/profile"
+              title="View your profile"
+              className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-white no-underline hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-bold text-accent-ink"
+              >
+                {user?.username?.[0]?.toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">
+                  {user?.username}
+                </span>
+                <span className="block truncate text-xs text-slate-300">
+                  {user?.role?.toLowerCase()}
+                </span>
+              </span>
+            </NavLink>
             <button
               type="button"
-              className={btnPrimary}
-              onClick={() => {
-                logout();
+              className={`${btnPrimary} w-full`}
+              onClick={async () => {
+                await logout();
                 navigate("/login");
               }}
             >
@@ -438,15 +482,6 @@ function Layout({ children }) {
       <main className={`${page} min-w-0 flex-1`}>
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
           <ThemeToggleButton />
-          <div className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-1 pr-3.5 text-sm font-semibold text-ink">
-            <span
-              aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-full bg-accent font-bold text-accent-ink"
-            >
-              {user?.username?.[0]?.toUpperCase()}
-            </span>
-            {user?.username}
-          </div>
         </div>
         <Outlet />
       </main>
@@ -483,6 +518,20 @@ function Protected({ children }) {
     );
   }
   return user ? children : <Navigate to="/login" replace />;
+}
+
+function RoleProtected({ role, children }) {
+  const { user } = useAuth();
+  if (user?.role !== role) {
+    return (
+      <section className="mx-auto max-w-2xl rounded-xl border border-line bg-card p-6">
+        <h1>Workspace unavailable</h1>
+        <p className={muted}>Your account does not have access to this workspace.</p>
+        <NavLink to="/" className="font-semibold text-accent">Return to dashboard</NavLink>
+      </section>
+    );
+  }
+  return children;
 }
 
 function BackToTop() {
@@ -555,6 +604,8 @@ export default function App() {
                   <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
                   <Route path="/achievements" element={<Protected><Achievements /></Protected>} />
                   <Route path="/profile" element={<Protected><Profile /></Protected>} />
+                  <Route path="/instructor" element={<Protected><RoleProtected role="INSTRUCTOR"><InstructorWorkspace /></RoleProtected></Protected>} />
+                  <Route path="/admin" element={<Protected><RoleProtected role="ADMIN"><AdminWorkspace /></RoleProtected></Protected>} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Layout>

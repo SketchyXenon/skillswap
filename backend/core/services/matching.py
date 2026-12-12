@@ -32,11 +32,13 @@ def recommendations_stale(user):
     """
     cached = Recommendation.objects.filter(user=user)
     newest = cached.order_by('-generated_at').first()
-    if newest is None:
+    refreshed_at = (user.recommendations_generated_at or
+                    (newest.generated_at if newest else None))
+    if refreshed_at is None:
         return True
     if cached.exclude(skill_offer__is_active=True).exists():
         return True
-    age = timezone.now() - newest.generated_at
+    age = timezone.now() - refreshed_at
     return age > timedelta(seconds=settings.RECOMMENDATION_REFRESH_TTL)
 
 
@@ -67,6 +69,8 @@ def refresh_recommendations(user):
         # Nothing to score: backfilling every other user's offers would be
         # wasted work, and an empty feed is the honest result.
         Recommendation.objects.filter(user=user).delete()
+        user.recommendations_generated_at = timezone.now()
+        user.save(update_fields=['recommendations_generated_at'])
         return []
     offers = list(SkillOffer.objects.filter(is_active=True).exclude(user=user)
                   .select_related('user', 'skill'))
@@ -92,4 +96,6 @@ def refresh_recommendations(user):
     kept = {offer.id for _, offer in scored}
     Recommendation.objects.filter(user=user).exclude(
         skill_offer_id__in=kept).delete()
+    user.recommendations_generated_at = timezone.now()
+    user.save(update_fields=['recommendations_generated_at'])
     return scored

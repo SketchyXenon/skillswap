@@ -11,7 +11,6 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import { useAuth } from "../App.jsx";
 import { api } from "../api.js";
 import { Error, muted } from "../components/ui.jsx";
 
@@ -31,11 +30,11 @@ const actions = [
 ];
 
 export default function Dashboard() {
-  const { user } = useAuth();
   const [streak, setStreak] = useState(null);
   const [badges, setBadges] = useState([]);
   const [requests, setRequests] = useState([]);
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     Promise.all([
@@ -48,7 +47,8 @@ export default function Dashboard() {
         setBadges(achievementData.filter((a) => a.earned_at));
         setRequests(requestData);
       })
-      .catch(setError);
+      .catch(setError)
+      .finally(() => setLoading(false));
   }, []);
 
   // Last 8 weeks: the most recent N circles are filled, N = current streak (max 8)
@@ -59,7 +59,7 @@ export default function Dashboard() {
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 text-4xl font-extrabold tracking-tight">
-          Welcome, {user.username}
+          Welcome back
         </h1>
       </header>
 
@@ -74,12 +74,12 @@ export default function Dashboard() {
           </div>
           <p className="m-0 flex flex-wrap items-baseline gap-3">
             <span className="text-[clamp(3rem,8vw,5.5rem)] font-extrabold leading-none tracking-tighter">
-              {streak?.current_count ?? "-"}
+              {loading ? "…" : streak?.current_count ?? "-"}
             </span>
             <span className="text-3xl font-bold text-slate-300">weeks</span>
           </p>
           <p className="m-0 max-w-md text-base leading-relaxed text-slate-300">
-            Longest: {streak?.longest_count ?? "-"} weeks. Complete a session
+            Longest: {loading ? "…" : streak?.longest_count ?? "-"} weeks. Complete a session
             each week to keep it alive.
           </p>
           <div
@@ -111,7 +111,7 @@ export default function Dashboard() {
               <Trophy size={20} className="text-accent" aria-hidden="true" />
             </div>
             <p className={bigNumber}>
-              {badges.length}
+              {loading ? "…" : badges.length}
               <span className={muted}> earned</span>
             </p>
             <div className="flex gap-2">
@@ -130,7 +130,7 @@ export default function Dashboard() {
               ))}
             </div>
             <p className={`m-0 text-[15px] ${muted}`}>
-              {badges.map((b) => b.name).join(", ") || "None yet."}
+              {loading ? "Loading achievements…" : badges.map((b) => b.name).join(", ") || "None yet."}
             </p>
             <Link to="/achievements" className={pillButton}>
                  See all badges <ArrowRight size={18} aria-hidden="true" />
@@ -143,7 +143,7 @@ export default function Dashboard() {
               <h2 className={cardTitle}>Pending swap requests</h2>
               <ArrowLeftRight size={20} className="text-accent" aria-hidden="true" />
             </div>
-            <p className={bigNumber}>{requests.length}</p>
+            <p className={bigNumber}>{loading ? "…" : requests.length}</p>
             <p className={`m-0 text-[15px] ${muted}`}>Requests waiting for an answer.</p>
             <Link to="/requests" className={pillButton}>
               Open requests <ArrowRight size={18} aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import {
   House,
   HandHelping,
@@ -8,8 +8,9 @@ import {
   Calendar,
   Trophy,
   User,
+  GraduationCap,
+  ShieldCheck,
 } from 'lucide-react';
-import ProfileSettingsBar from './ProfileSetBar.jsx';
 
 const mainNav = [
   { to: '/',             label: 'Dashboard',    Icon: House },
@@ -25,10 +26,12 @@ const mainNav = [
 const linkBase =
   'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[14px] font-semibold no-underline transition-colors';
 
-export default function Sidebar({ footer }) {
-  const { pathname } = useLocation();
-  const showProfileSettings =
-    pathname.startsWith('/profile') || pathname.startsWith('/settings');
+export default function Sidebar({ footer, user }) {
+  const roleNav = user?.role === 'INSTRUCTOR'
+    ? [{ to: '/instructor', label: 'Instructor', Icon: GraduationCap }]
+    : user?.role === 'ADMIN'
+      ? [{ to: '/admin', label: 'Admin', Icon: ShieldCheck }]
+      : [];
 
   return (
     <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white">
@@ -36,7 +39,7 @@ export default function Sidebar({ footer }) {
 
       <nav aria-label="Main">
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-          {mainNav.map(({ to, label, Icon }) => (
+          {[...mainNav, ...roleNav].map(({ to, label, Icon }) => (
             <li key={to}>
               <NavLink
                 to={to}
@@ -54,13 +57,6 @@ export default function Sidebar({ footer }) {
           ))}
         </ul>
       </nav>
-
-      {showProfileSettings && (
-        <>
-          <div className="h-px shrink-0 bg-white/15" />
-          <ProfileSettingsBar />
-        </>
-      )}
 
       <div className="mt-auto">{footer}</div>
     </aside>

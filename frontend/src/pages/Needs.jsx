@@ -1,20 +1,26 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Card, ConfirmActionDialog, Error, Field } from '../components/ui.jsx'
-import { btnDanger, btnPrimary, grid, listItem, muted } from '../components/ui.jsx'
+import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
+import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
+import { btnDanger, btnPrimary, btnSecondary, grid, listItem, muted } from '../components/ui.jsx'
 
 export default function Needs() {
   const [needs, setNeeds] = useState([])
+  const [loading, setLoading] = useState(true)
   const [skills, setSkills] = useState([])
   const [form, setForm] = useState({ skill_id: '', description: '' })
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
   const [needToDelete, setNeedToDelete] = useState(null)
+  const [draftBusy, setDraftBusy] = useState(false)
+  const [draftSource, setDraftSource] = useState('')
+  const { status: aiStatus } = useAIStatus()
 
   const load = useCallback(() => {
     Promise.all([api('/needs/?mine=1'), api('/skills/')])
       .then(([needList, skillList]) => { setNeeds(needList); setSkills(skillList) })
       .catch(setError)
+      .finally(() => setLoading(false))
   }, [])
 
   useEffect(load, [load])
@@ -32,6 +38,25 @@ export default function Needs() {
     }
   }
 
+  const draftNeed = async () => {
+    if (!form.skill_id || draftBusy) return
+    setError(null)
+    setDraftSource('')
+    setDraftBusy(true)
+    try {
+      const result = await api('/ai/descriptions/draft/', {
+        method: 'POST',
+        body: { kind: 'need', skill_id: Number(form.skill_id), notes: form.description },
+      })
+      setForm((current) => ({ ...current, description: result.description }))
+      setDraftSource(result.source)
+    } catch (err) {
+      setError(err)
+    } finally {
+      setDraftBusy(false)
+    }
+  }
+
   const removeNeed = async (need) => {
     setError(null)
     try {
@@ -46,6 +71,7 @@ export default function Needs() {
     <>
       <h1>Skills I want to learn</h1>
       <p className={muted}>Needs feed the AI matching engine, so describe what you want to learn.</p>
+      <AIStatusNotice />
       <Error error={error} />
       {notice && <p className={muted}>{notice}</p>}
       <div className={`${grid} mt-4 mb-8`}>
@@ -59,15 +85,30 @@ export default function Needs() {
               </select>
             </Field>
             <Field label="What do you want to learn?">
-              <textarea rows={3} value={form.description}
+              <textarea rows={3} maxLength={500} value={form.description}
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
                 placeholder="e.g. Python basics for automating reports" />
             </Field>
+            <div>
+              <button
+                className={btnSecondary}
+                type="button"
+                disabled={!form.skill_id || draftBusy || (aiStatus && !aiStatus.chat_enabled && !aiStatus.mock_fallback) || needs.some((need) => need.skill.id === Number(form.skill_id))}
+                onClick={draftNeed}
+              >
+                {draftBusy ? 'Drafting…' : 'Draft with AI'}
+              </button>
+              {needs.some((need) => need.skill.id === Number(form.skill_id)) && (
+                <p className={`${muted} mb-0 mt-2 text-sm`}>You already have a need for this skill.</p>
+              )}
+              <AIResultSource source={draftSource} />
+            </div>
             <button className={btnPrimary} type="submit">Post need</button>
           </form>
         </Card>
         <Card title={`My needs (${needs.length})`}>
-          {needs.length === 0 && <p className={muted}>No needs yet.</p>}
+          {loading && <SkeletonGrid count={2} />}
+          {!loading && !error && needs.length === 0 && <p className={muted}>No needs yet.</p>}
           {needs.map((n) => (
             <div key={n.id} className={`${listItem} items-start justify-between`}>
               <div>
@@ -82,7 +123,7 @@ export default function Needs() {
       <ConfirmActionDialog
         open={Boolean(needToDelete)}
         title="Delete this learning need?"
-        description={needToDelete ? `“${needToDelete.skill.name}” will be removed from your needs and matching profile.` : ''}
+        description={needToDelete ? `Remove “${needToDelete.skill.name}” from your learning needs. This does not cancel any existing swap request or session.` : ''}
         confirmText="Delete need"
         onCancel={() => setNeedToDelete(null)}
         onConfirm={() => {

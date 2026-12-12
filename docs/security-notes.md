@@ -10,7 +10,8 @@ the known gaps. Read this before adding an endpoint.
   hasher (argon2 or PBKDF2 depending on Django version), never plaintext, and
   Django's password validators enforce length and common password checks.
 - Login (POST /auth/token/) returns the same error body whether the username
-  or password is wrong, so it does not enable user enumeration.
+  or password is wrong. Django's ModelBackend also performs a dummy password
+  hash when a username is unknown, reducing timing-based user enumeration.
 - Registration does reveal uniqueness conflicts (username, email, student_id
   already taken). Acceptable for a campus tool; a production deployment
   should return a uniform response and confirm by email. This is the main
