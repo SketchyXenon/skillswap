@@ -1,13 +1,9 @@
-<<<<<<< HEAD
-﻿import { createContext, useContext, useEffect, useState } from "react";
-=======
 import {
   createContext,
   useContext,
   useEffect,
   useState,
 } from "react";
->>>>>>> a844e4047c14b20047948f7a0550f07a274bcc44
 import {
   Navigate,
   NavLink,
@@ -442,15 +438,6 @@ function AuthProvider({ children }) {
   const register = async (form) => {
     await api("/auth/register/", { method: "POST", body: form });
   };
-<<<<<<< HEAD
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, ready, login, register, logout }}>
-=======
   const logout = async () => {
     try {
       await api("/auth/logout/", { method: "POST" });
@@ -475,7 +462,6 @@ function AuthProvider({ children }) {
     <AuthContext.Provider
       value={{ user, ready, login, register, logout, updateUser }}
     >
->>>>>>> a844e4047c14b20047948f7a0550f07a274bcc44
       {children}
     </AuthContext.Provider>
   );
@@ -515,11 +501,7 @@ function Layout({ children }) {
             {user?.username}
           </div>
         </div>
-<<<<<<< HEAD
-        {children}
-=======
         {children ?? <Outlet />}
->>>>>>> a844e4047c14b20047948f7a0550f07a274bcc44
       </main>
     </div>
   );
@@ -542,8 +524,6 @@ function Protected({ children }) {
   return user ? children : <Navigate to="/login" replace />;
 }
 
-<<<<<<< HEAD
-=======
 function GlobalLoader() {
   return (
     <main
@@ -610,7 +590,6 @@ function RoleProtected({ role, children }) {
   return children;
 }
 
->>>>>>> a844e4047c14b20047948f7a0550f07a274bcc44
 function BackToTop() {
   const [visible, setVisible] = useState(false);
 
@@ -648,50 +627,6 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <>
-<<<<<<< HEAD
-        <Routes>
-          <Route path="/" element={<HomeRoute />} />
-          <Route path="/welcome" element={<Landing />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route
-            path="/login"
-            element={
-              <>
-                <ThemeToggleButton floating />
-                <Login />
-              </>
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <>
-                <ThemeToggleButton floating />
-                <Register />
-              </>
-            }
-          />
-         <Route
-            path="*"
-            element={
-              <Layout>
-                <Routes>
-                  <Route path="/offers" element={<Protected><Offers /></Protected>} />
-                  <Route path="/needs" element={<Protected><Needs /></Protected>} />
-                  <Route path="/matches" element={<Protected><Matches /></Protected>} />
-                  <Route path="/requests" element={<Protected><Requests /></Protected>} />
-                  <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
-                  <Route path="/achievements" element={<Protected><Achievements /></Protected>} />
-                  <Route path="/profile" element={<Protected><Profile /></Protected>} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </Layout>
-            }
-          />
-        </Routes>
-        <BackToTop />
-=======
           <RouteTransitionBuffer />
           <Routes>
             <Route path="/" element={<HomeRoute />} />
@@ -750,7 +685,6 @@ export default function App() {
             <Route path="*" element={<NotFound />} />
           </Routes>
           <BackToTop />
->>>>>>> a844e4047c14b20047948f7a0550f07a274bcc44
         </>
       </AuthProvider>
     </ThemeProvider>
