@@ -44,6 +44,9 @@ class BaseTestCase(TestCase):
         self.bert_offer = SkillOffer.objects.create(
             user=self.bert, skill=self.guitar, description='Guitar chords and strumming')
         self.client = APIClient()
+        # Existing mutation flow tests model the app after the user confirms
+        # risky changes through its confirmation dialog.
+        self.client.defaults['HTTP_X_CONFIRM_ACTION'] = 'true'
 
     def auth(self, user):
         token, _ = Token.objects.get_or_create(user=user)

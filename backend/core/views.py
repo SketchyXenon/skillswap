@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -29,6 +30,28 @@ from .services.achievements import evaluate_achievements
 from .services.embeddings import embed_text
 from .services.matching import recommendations_stale, refresh_recommendations
 from .services.streaks import update_streak_for_completed_session
+
+
+class RequireExplicitConfirmationMixin:
+    """Require an explicit client acknowledgement for risky state changes.
+
+    This is an API contract guard against accidental or unreviewed mutations;
+    authentication, ownership, and participant permissions remain separate
+    mandatory checks.
+    """
+    confirmation_actions = frozenset({'accept', 'decline', 'cancel', 'done'})
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        requires_confirmation = (
+            request.method in {'PUT', 'PATCH', 'DELETE'} or
+            getattr(self, 'action', None) in self.confirmation_actions
+        )
+        confirmation_header = request.headers.get('X-Confirm-Action', '').lower()
+        confirmation_body = request.data.get('confirm_action') is True
+        if requires_confirmation and confirmation_header != 'true' and not confirmation_body:
+            raise ValidationError({
+                'detail': 'Confirm this change in the app before submitting it.'})
 
 
 class RegisterView(APIView):
@@ -113,7 +136,7 @@ def _reembed(serializer):
     return {'embedding': embed_text(_embedding_text(skill, description))}
 
 
-class SkillOfferViewSet(viewsets.ModelViewSet):
+class SkillOfferViewSet(RequireExplicitConfirmationMixin, viewsets.ModelViewSet):
     serializer_class = SkillOfferSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
 
@@ -142,8 +165,18 @@ class SkillOfferViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         serializer.save(**_reembed(serializer))
 
+    def destroy(self, request, *args, **kwargs):
+        offer = self.get_object()
+        try:
+            offer.delete()
+        except ProtectedError:
+            return Response({
+                'detail': 'This offer is linked to swap history and cannot be deleted. Deactivate it instead.'},
+                status=status.HTTP_409_CONFLICT)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
-class SkillNeedViewSet(viewsets.ModelViewSet):
+
+class SkillNeedViewSet(RequireExplicitConfirmationMixin, viewsets.ModelViewSet):
     serializer_class = SkillNeedSerializer
     permission_classes = [IsAuthenticated, IsOwnerOrReadOnly]
 
@@ -167,7 +200,8 @@ class SkillNeedViewSet(viewsets.ModelViewSet):
         serializer.save(**_reembed(serializer))
 
 
-class SwapRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
+class SwapRequestViewSet(RequireExplicitConfirmationMixin,
+                         mixins.ListModelMixin, mixins.RetrieveModelMixin,
                          mixins.CreateModelMixin, viewsets.GenericViewSet):
     permission_classes = [IsAuthenticated, IsSwapParty]
 
@@ -263,7 +297,8 @@ class SwapRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         return Response(SwapRequestSerializer(swap).data)
 
 
-class SwapSessionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
+class SwapSessionViewSet(RequireExplicitConfirmationMixin,
+                         mixins.ListModelMixin, mixins.RetrieveModelMixin,
                          mixins.UpdateModelMixin, viewsets.GenericViewSet):
     serializer_class = SwapSessionSerializer
     permission_classes = [IsAuthenticated, IsSwapParty]
@@ -339,8 +374,10 @@ class SwapSessionViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin,
         return Response(SwapSessionSerializer(session).data)
 
 
-class ReviewViewSet(mixins.ListModelMixin, mixins.CreateModelMixin,
+class ReviewViewSet(RequireExplicitConfirmationMixin,
+                    mixins.ListModelMixin, mixins.CreateModelMixin,
                     viewsets.GenericViewSet):
+    confirmation_actions = frozenset({'create'})
     serializer_class = ReviewSerializer
     permission_classes = [IsAuthenticated]
 
