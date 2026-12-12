@@ -7,7 +7,7 @@ const settingsItems = [
   { to: '/settings/account',       label: 'Account',       Icon: Settings },
   { to: '/settings/skills',        label: 'My Skills',     Icon: Target },
   { to: '/settings/notifications', label: 'Notifications', Icon: Bell },
-  { to: '/settings/privacy',       label: 'Privacy',       Icon: Lock },
+  { to: '/privacy',               label: 'Privacy',       Icon: Lock },
 ];
 
 const linkBase =

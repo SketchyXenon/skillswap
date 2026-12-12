@@ -37,6 +37,7 @@ import Requests from "./pages/Requests.jsx";
 import Sessions from "./pages/Sessions.jsx";
 import Achievements from "./pages/Achievements.jsx";
 import Profile from "./pages/Profile.jsx";
+import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 
 const iconText = {
@@ -350,8 +351,12 @@ function Landing() {
         </p>
       </section>
 
-      <footer className="mt-auto border-t border-line px-4 py-6 text-center text-[clamp(0.78rem,2vw,0.9rem)] text-muted">
-        SkillSwap • CTU Danao College of Technology • © 2026
+      <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-line px-4 py-6 text-center text-[clamp(0.78rem,2vw,0.9rem)] text-muted">
+        <span>SkillSwap • CTU Danao College of Technology • © 2026</span>
+        <nav aria-label="Legal" className="flex gap-4">
+          <NavLink to="/terms" className="text-muted hover:text-accent">Terms</NavLink>
+          <NavLink to="/privacy" className="text-muted hover:text-accent">Privacy</NavLink>
+        </nav>
       </footer>
     </div>
   );
@@ -444,6 +449,13 @@ function Layout({ children }) {
           </div>
         </div>
         {children}
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm text-muted">
+          <span>SkillSwap • CTU Danao College of Technology</span>
+          <nav aria-label="Legal" className="flex gap-4">
+            <NavLink to="/terms" className="text-muted hover:text-accent">Terms</NavLink>
+            <NavLink to="/privacy" className="text-muted hover:text-accent">Privacy</NavLink>
+          </nav>
+        </footer>
       </main>
     </div>
   );
@@ -518,6 +530,8 @@ export default function App() {
         <Routes>
           <Route path="/" element={<HomeRoute />} />
           <Route path="/welcome" element={<Landing />} />
+          <Route path="/terms" element={<TermsPage />} />
+          <Route path="/privacy" element={<PrivacyPage />} />
           <Route
             path="/login"
             element={

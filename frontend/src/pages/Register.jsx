@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CircleHelp } from "lucide-react";
+import { CircleHelp, Eye, EyeOff } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../App.jsx";
 import { api } from "../api.js";
@@ -114,6 +114,7 @@ export default function Register() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
     api("/programs/")
@@ -210,17 +211,28 @@ export default function Register() {
         </RegistrationField>
 
         <RegistrationField id="register-password" label="Password" hint="Common passwords and passwords made only of numbers aren’t accepted.">
-          <input
-            id="register-password"
-            className={registerControl}
-            type="password"
-            value={form.password}
-            autoComplete="new-password"
-            minLength={8}
-            placeholder="At least 8 characters"
-            required
-            onChange={set("password")}
-          />
+          <div className="relative">
+            <input
+              id="register-password"
+              className={`${registerControl} pr-12`}
+              type={showPassword ? "text" : "password"}
+              value={form.password}
+              autoComplete="new-password"
+              minLength={8}
+              placeholder="At least 8 characters"
+              required
+              onChange={set("password")}
+            />
+            <button
+              type="button"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-pressed={showPassword}
+              onClick={() => setShowPassword((visible) => !visible)}
+              className="absolute inset-y-0 right-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border-0 bg-transparent p-2 text-muted transition-colors hover:bg-transparent hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent"
+            >
+              {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+            </button>
+          </div>
         </RegistrationField>
 
         <RegistrationField id="register-password-confirm" label="Confirm password" hint="Enter the same password again to make sure there are no typing mistakes.">
@@ -305,6 +317,10 @@ export default function Register() {
           Already registered? <Link to="/login">Log in</Link>
         </p>
       </form>
+      <nav aria-label="Legal" className="mt-4 flex gap-5 text-sm text-white/75">
+        <Link to="/terms" className="text-white/80 hover:text-white">Terms</Link>
+        <Link to="/privacy" className="text-white/80 hover:text-white">Privacy</Link>
+      </nav>
     </main>
   );
 }

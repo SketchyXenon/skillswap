@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App.jsx'
 import { Error, Field } from '../components/ui.jsx'
@@ -13,6 +14,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false)
   const [capsLockOn, setCapsLockOn] = useState(false) //caps lock state
   const [passwordFocused, setPasswordFocused] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   useEffect(() => {
     const handleKeyEvent = (event) => {
@@ -43,7 +45,7 @@ export default function Login() {
   }
 
   return (
-    <main className="flex min-h-dvh items-start justify-center bg-brand-deep p-[clamp(0.75rem,3vw,1.5rem)] sm:items-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-brand-deep p-[clamp(0.75rem,3vw,1.5rem)]">
       <div className="grid min-h-0 w-full max-w-[1060px] overflow-hidden rounded-2xl border border-line bg-card shadow-card-lg lg:min-h-[600px] lg:grid-cols-2 sm:rounded-[20px]">
         {/* Left Brand Panel */}
         <section className="flex flex-col justify-start bg-brand px-[clamp(1.25rem,4vw,2.5rem)] py-[clamp(1.5rem,4vw,3rem)] text-white">
@@ -91,25 +93,37 @@ export default function Login() {
               />
             </Field>
 
-            <Field label="Password">
-              <input
-                type="password"
-                value={form.password}
-                autoComplete="current-password"
-                className={`${authControl} text-base tracking-[0.05em]`}
-                placeholder="••••••••"
-                required
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                onFocus={() => setPasswordFocused(true)}
-                onBlur={() => setPasswordFocused(false)}
-              
-            />
-           {passwordFocused && capsLockOn && (
-            <p className="caution-note" role="status">
-              Caution: Caps Lock is on.
-            </p>
-      )}
-            </Field>
+            <div className="flex flex-col gap-[0.2rem] text-[0.9rem] text-muted dark:text-ink">
+              <label htmlFor="login-password">Password</label>
+              <div className="relative">
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={form.password}
+                  autoComplete="current-password"
+                  className={`${authControl} pr-12 text-base tracking-[0.05em]`}
+                  placeholder="••••••••"
+                  required
+                  onChange={(e) => setForm({ ...form, password: e.target.value })}
+                  onFocus={() => setPasswordFocused(true)}
+                  onBlur={() => setPasswordFocused(false)}
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  className="absolute inset-y-0 right-1 inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border-0 bg-transparent p-2 text-muted transition-colors hover:bg-transparent hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-[-3px] focus-visible:outline-accent"
+                >
+                  {showPassword ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+                </button>
+              </div>
+              {passwordFocused && capsLockOn && (
+                <p className="caution-note" role="status">
+                  Caution: Caps Lock is on.
+                </p>
+              )}
+            </div>
 
             <button type="submit" className={btnPrimaryFull} disabled={busy}>
               {busy ? 'Logging in...' : 'Log in'}
@@ -121,6 +135,10 @@ export default function Login() {
           </form>
         </section>
       </div>
+      <nav aria-label="Legal" className="mt-4 flex gap-5 text-sm text-white/75">
+        <Link to="/terms" className="text-white/80 hover:text-white">Terms</Link>
+        <Link to="/privacy" className="text-white/80 hover:text-white">Privacy</Link>
+      </nav>
     </main>
   )
 }
