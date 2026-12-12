@@ -8,6 +8,8 @@ import {
   Calendar,
   Trophy,
   User,
+  GraduationCap,
+  ShieldCheck,
 } from 'lucide-react';
 
 const mainNav = [
@@ -24,14 +26,20 @@ const mainNav = [
 const linkBase =
   'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[14px] font-semibold no-underline transition-colors';
 
-export default function Sidebar({ footer }) {
+export default function Sidebar({ footer, user }) {
+  const roleNav = user?.role === 'INSTRUCTOR'
+    ? [{ to: '/instructor', label: 'Instructor', Icon: GraduationCap }]
+    : user?.role === 'ADMIN'
+      ? [{ to: '/admin', label: 'Admin', Icon: ShieldCheck }]
+      : [];
+
   return (
     <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white">
       <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="my-1 h-9 w-auto self-start px-1" />
 
       <nav aria-label="Main">
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-          {mainNav.map(({ to, label, Icon }) => (
+          {[...mainNav, ...roleNav].map(({ to, label, Icon }) => (
             <li key={to}>
               <NavLink
                 to={to}

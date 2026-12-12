@@ -37,6 +37,8 @@ import Requests from "./pages/Requests.jsx";
 import Sessions from "./pages/Sessions.jsx";
 import Achievements from "./pages/Achievements.jsx";
 import Profile from "./pages/Profile.jsx";
+import InstructorWorkspace from "./workspaces/instructor/InstructorWorkspace.jsx";
+import AdminWorkspace from "./workspaces/administrator/AdminWorkspace.jsx";
 import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 
@@ -441,6 +443,7 @@ function Layout({ children }) {
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
       <Sidebar
+        user={user}
         footer={
           <div className="flex w-full flex-col gap-3 border-t border-white/15 pt-4">
             <NavLink
@@ -517,6 +520,20 @@ function Protected({ children }) {
   return user ? children : <Navigate to="/login" replace />;
 }
 
+function RoleProtected({ role, children }) {
+  const { user } = useAuth();
+  if (user?.role !== role) {
+    return (
+      <section className="mx-auto max-w-2xl rounded-xl border border-line bg-card p-6">
+        <h1>Workspace unavailable</h1>
+        <p className={muted}>Your account does not have access to this workspace.</p>
+        <NavLink to="/" className="font-semibold text-accent">Return to dashboard</NavLink>
+      </section>
+    );
+  }
+  return children;
+}
+
 function BackToTop() {
   const [visible, setVisible] = useState(false);
 
@@ -587,6 +604,8 @@ export default function App() {
                   <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
                   <Route path="/achievements" element={<Protected><Achievements /></Protected>} />
                   <Route path="/profile" element={<Protected><Profile /></Protected>} />
+                  <Route path="/instructor" element={<Protected><RoleProtected role="INSTRUCTOR"><InstructorWorkspace /></RoleProtected></Protected>} />
+                  <Route path="/admin" element={<Protected><RoleProtected role="ADMIN"><AdminWorkspace /></RoleProtected></Protected>} />
                   <Route path="*" element={<NotFound />} />
                 </Routes>
               </Layout>
