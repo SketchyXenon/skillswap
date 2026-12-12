@@ -4,6 +4,7 @@ import {
   NavLink,
   Route,
   Routes,
+  useLocation,
   useNavigate,
 } from "react-router-dom";
 import { ArrowUp, Bot, Cpu, DraftingCompass, Laptop, Menu, Moon, Sun, X } from "lucide-react";
@@ -127,7 +128,7 @@ function Landing() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-brand-deep px-[clamp(1.25rem,5vw,3rem)] py-4 text-white max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-3 max-lg:px-4 max-lg:py-3">
-        <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="h-10 w-auto max-sm:h-9" />
+        <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="h-10 w-auto text-white max-sm:h-9" />
         <nav aria-label="Landing page" className="hidden flex-wrap justify-center gap-6 lg:flex">
           <a
             className="text-[0.95rem] text-white/80 no-underline hover:text-white"
@@ -491,14 +492,7 @@ function Layout({ children }) {
 
 function HomeRoute() {
   const { ready, user } = useAuth();
-  if (!ready) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-3 px-4 py-12">
-        <div className="size-[38px] rounded-full border-4 border-line border-t-accent animate-loader" />
-        <p className={muted}>Loading...</p>
-      </div>
-    );
-  }
+  if (!ready) return <GlobalLoader />;
   if (!user) return <Landing />;
  return (
   <Layout>
@@ -509,15 +503,39 @@ function HomeRoute() {
 
 function Protected({ children }) {
   const { ready, user } = useAuth();
-  if (!ready) {
-    return (
-      <div className="flex flex-col items-center justify-center gap-3 px-4 py-12">
-        <div className="size-[38px] rounded-full border-4 border-line border-t-accent animate-loader" />
-        <p className={muted}>Loading...</p> 
-      </div>
-    );
-  }
+  if (!ready) return <GlobalLoader />;
   return user ? children : <Navigate to="/login" replace />;
+}
+
+function GlobalLoader() {
+  return (
+    <main className="fixed inset-0 z-[3000] flex min-h-dvh items-center justify-center bg-canvas/95 text-ink backdrop-blur-sm" role="status" aria-live="polite" aria-label="Loading SkillSwap">
+      <div className="flex items-center gap-3 rounded-xl border border-line bg-card px-5 py-4 shadow-card">
+        <span className="size-6 animate-loader rounded-full border-2 border-line border-t-accent" aria-hidden="true" />
+        <span className="text-sm font-medium text-ink">Loading your workspace</span>
+      </div>
+    </main>
+  );
+}
+
+function RouteTransitionBuffer() {
+  const location = useLocation();
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) return undefined;
+    setVisible(true);
+    const timeout = window.setTimeout(() => setVisible(false), 500);
+    return () => window.clearTimeout(timeout);
+  }, [location.pathname, location.search]);
+
+  if (!visible) return null;
+  return (
+    <div className="route-buffer" role="status" aria-label="Loading page" aria-live="polite">
+      <span className="sr-only">Loading page...</span>
+    </div>
+  );
 }
 
 function RoleProtected({ role, children }) {
@@ -569,6 +587,7 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <>
+        <RouteTransitionBuffer />
         <Routes>
           <Route path="/" element={<HomeRoute />} />
           <Route path="/welcome" element={<Landing />} />

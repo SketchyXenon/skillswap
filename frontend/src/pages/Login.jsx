@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App.jsx'
 import { Error, Field } from '../components/ui.jsx'
@@ -46,35 +46,32 @@ export default function Login() {
 
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-brand-deep p-[clamp(0.75rem,3vw,1.5rem)]">
-      <div className="grid min-h-0 w-full max-w-[1060px] overflow-hidden rounded-2xl border border-line bg-card shadow-card-lg lg:min-h-[600px] lg:grid-cols-2 sm:rounded-[20px]">
-        {/* Left Brand Panel */}
-        <section className="flex flex-col justify-start bg-brand px-[clamp(1.25rem,4vw,2.5rem)] py-[clamp(1.5rem,4vw,3rem)] text-white">
-          <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="mb-5 h-9 w-auto self-start sm:mb-6 sm:h-10" />
-          <h1 className="mb-3.5 text-[clamp(1.6rem,4vw,2rem)] leading-[1.2] text-white">Teach one skill, learn another.</h1>
-          <p className="mb-7 text-[0.96rem] leading-[1.6] text-white/[0.88]">
+      <div className="grid w-full max-w-[1060px] overflow-hidden rounded-2xl border border-line bg-card shadow-card-lg sm:rounded-[20px] lg:grid-cols-[0.9fr_1.1fr]">
+        <aside className="hidden flex-col justify-center bg-brand px-[clamp(1.5rem,4vw,3rem)] py-12 text-white lg:flex">
+          <h2 className="mb-3 text-[clamp(1.7rem,3vw,2.25rem)] leading-tight text-white">Teach one skill, learn another.</h2>
+          <p className="mb-7 max-w-md text-base leading-relaxed text-white/90">
             Connect with peers, trade knowledge, and track your learning sessions in one place.
           </p>
-          <ul className="grid list-none gap-2.5 p-0 text-[clamp(0.95rem,2vw,1.1rem)] text-white/[0.92] [&>li::before]:mr-1.5 [&>li::before]:font-bold [&>li::before]:content-['✓_'] sm:gap-3">
+          <ul className="m-0 grid list-none gap-3 p-0 text-sm leading-relaxed text-white/95">
             <li>Offer what you know and request what you want to learn</li>
             <li>Match with verified skill partners</li>
             <li>Schedule sessions and earn achievements</li>
           </ul>
-        </section>
+        </aside>
+      <section className="w-full max-w-xl justify-self-center px-[clamp(1.25rem,5vw,3rem)] py-[clamp(1.5rem,5vw,3rem)] lg:max-w-none">
+        <Link to="/" aria-label="SkillSwap home" className="mb-6 flex w-full justify-center text-ink">
+          <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="auth-brand-logo h-12 w-auto" />
+        </Link>
+        <Link to="/" className="mb-5 inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#075985] bg-[#e0f2fe] px-3 py-2 text-sm font-semibold text-[#075985] no-underline transition-colors hover:border-[#064e73] hover:bg-[#075985] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#075985] dark:border-[#7dd3fc] dark:bg-[#082f49] dark:text-[#e0f2fe] dark:hover:bg-[#075985] dark:hover:text-white dark:focus-visible:outline-[#7dd3fc]">
+          <ArrowLeft size={17} strokeWidth={2.25} aria-hidden="true" />
+          <span>Back to home</span>
+        </Link>
+        <header className="mb-6 text-center">
+          <h1 className="mt-0 mb-1.5 text-[clamp(1.7rem,4.5vw,2.2rem)] leading-tight text-ink">Welcome back</h1>
+          <p className={`${muted} mt-0 mb-0`}>Log in to your SkillSwap account.</p>
+        </header>
 
-        {/* Right Login Form */}
-        <section className="flex flex-col justify-start px-[clamp(1.25rem,4vw,2.5rem)] py-[clamp(1.5rem,4vw,3rem)]">
-          <Link
-            to="/"
-            className="mb-6 inline-flex w-fit items-center rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-ink no-underline transition-colors hover:border-accent hover:text-accent"
-          >
-            Back to home
-          </Link>
-          <div className="auth-header">
-            <h2 className="mt-0 mb-1.5 text-[clamp(1.7rem,4.5vw,2.2rem)] leading-tight text-[#0f172a] dark:text-ink">Welcome to SkillSwap</h2>
-            <p className={`${muted} mt-0 mb-6`}>Log in to your account to continue.</p>
-          </div>
-
-          <form onSubmit={submit} className="grid gap-4">
+        <form onSubmit={submit} className="grid gap-4">
             {location.state?.registrationSuccess && (
               <p className="mb-0 rounded-lg border border-success-ink/20 bg-success px-4 py-3 text-sm font-medium text-success-ink" role="status">
                 Account created. Log in with your username and password.
@@ -129,16 +126,12 @@ export default function Login() {
               {busy ? 'Logging in...' : 'Log in'}
             </button>
 
-            <p className={`${muted} mt-2 mb-0 text-center text-[1.1rem]`}>
-              No account yet? <Link to="/register" className="font-semibold text-auth-focus no-underline hover:underline">Create an account</Link>
+            <p className={`${muted} mt-2 mb-0 text-center text-sm`}>
+              New to SkillSwap? <Link to="/register" className="font-semibold text-accent underline-offset-4 hover:underline">Create an account</Link>
             </p>
           </form>
-        </section>
+      </section>
       </div>
-      <nav aria-label="Legal" className="mt-4 flex gap-5 text-sm text-white/75">
-        <Link to="/terms" className="text-white/80 hover:text-white">Terms</Link>
-        <Link to="/privacy" className="text-white/80 hover:text-white">Privacy</Link>
-      </nav>
     </main>
   )
 }

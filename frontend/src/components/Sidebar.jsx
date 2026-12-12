@@ -35,7 +35,7 @@ export default function Sidebar({ footer, user }) {
 
   return (
     <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white">
-      <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="my-1 h-9 w-auto self-start px-1" />
+      <img src="/brand/skillswap-mark.svg" alt="SkillSwap" className="my-1 size-9 self-start px-0" />
 
       <nav aria-label="Main">
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
