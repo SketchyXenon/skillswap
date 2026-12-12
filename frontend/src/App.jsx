@@ -1,8 +1,7 @@
-﻿import { createContext, useContext, useEffect, useState } from "react";
+﻿import { Children, createContext, useContext, useEffect, useState } from "react";
 import {
   Navigate,
   NavLink,
-  Outlet,
   Route,
   Routes,
   useNavigate,
@@ -484,7 +483,7 @@ function Layout({ children }) {
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
           <ThemeToggleButton />
         </div>
-        <Outlet />
+        {Children}
       </main>
     </div>
   );
@@ -593,7 +592,6 @@ export default function App() {
               </>
             }
           />
-          {<Route element={<Protected><Layout /></Protected>}></Route>}
          <Route
             path="*"
             element={
