@@ -147,9 +147,12 @@ python manage.py runserver
 The API is now at http://127.0.0.1:8000/api/ and the admin at
 http://127.0.0.1:8000/admin/.
 
-Demo accounts created by seed_demo (password set from
-SKILLSWAP_DEMO_PASSWORD): ana, bert, cely. Re-running the command updates the
-password on those seeded accounts.
+Demo accounts created by seed_demo (all use the password from
+SKILLSWAP_DEMO_PASSWORD): students `ana`, `bert`, and `cely`; `instructor_demo`
+with the Instructor role; and `admin_demo` with the Admin application role.
+Re-running the command updates the password on those seeded accounts. The
+Admin application role is not a Django staff or superuser account; use
+`createsuperuser` separately when Django admin access is needed.
 
 ## 2. Frontend
 

@@ -25,7 +25,8 @@ count, next, previous and results. Custom APIViews return plain arrays.
 | POST /api/auth/register/ | public | Create account. Body: username (min 3 chars), email, password, student_id (7 digits, school code 324 first, e.g. 3240000, unique), program (id), year_level (1 to 4), bio (max 500 chars). Role is not accepted: every self-registered account is a STUDENT. Returns token and user. |
 | POST /api/auth/token/ | public | Log in with username and password. Returns token. Invalid credentials receive the same natural-language response whether the username is unknown or the password is wrong. |
 | POST /api/auth/logout/ | token | Delete the caller's token. Returns 204. |
-| GET /api/auth/me/ | token | Current user with nested program and streak. |
+| GET /api/auth/me/ | token | Current user, editable profile details, nested program, and streak. |
+| PATCH /api/auth/me/ | token and `X-Confirm-Action: true` | Updates the signed-in user's bio, headline, location, time zone, skill tags, availability, and HTTPS profile links. Account identity and role fields are read-only. |
 
 ## Catalog
 
