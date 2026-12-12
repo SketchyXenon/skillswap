@@ -448,7 +448,7 @@ function Layout({ children }) {
             {user?.username}
           </div>
         </div>
-        {children}
+        <Outlet />
       </main>
     </div>
   );
