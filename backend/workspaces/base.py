@@ -12,8 +12,14 @@ class WorkspaceSkeletonAPIView(APIView):
     workspace_message = ''
 
     def get(self, request):
+        user = request.user
         return Response({
             'module': self.workspace_name,
             'status': 'skeleton',
             'message': self.workspace_message,
+            'user': {
+                'id': user.pk,
+                'username': user.get_username(),
+                'role': getattr(user, 'role', None),
+            },
         })
