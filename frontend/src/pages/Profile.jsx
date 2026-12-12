@@ -52,8 +52,8 @@ function FlameIcon({ level }) {
     <svg
       className={`sp-flame is-${level}`}
       viewBox="0 0 24 24"
-      width="48"
-      height="48"
+      width="28"
+      height="28"
       aria-hidden="true"
     >
       <path
@@ -67,7 +67,7 @@ function FlameIcon({ level }) {
 export default function Profile() {
   const { user, updateUser } = useAuth();
   const streak = user?.streak;
-  const currentCount = 15;
+  const currentCount = streak?.current_count ?? 0;
   const longestCount = streak?.longest_count ?? 0;
   const tier = getStreakTier(currentCount);
 
@@ -417,7 +417,7 @@ export default function Profile() {
           )}
         </section>
 
-        <section className={cardBox}>
+        <section className={`${cardBox} sp-streak-card is-${tier.level}`}>
           <div className="sp-streak-top">
             <h3>Progress</h3>
             <FlameIcon level={tier.level} />
