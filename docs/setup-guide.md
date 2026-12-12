@@ -111,10 +111,28 @@ then migrate and restart:
 python manage.py migrate
 ```
 
-`GET /api/ai/status/` should now return `"enabled": true`. To also switch
-matching from the placeholder to real semantic vectors, set
-`AI_EMBEDDING_MODEL` (for example `text-embedding-3-small`) and post new
-offers and needs; rows embedded earlier keep their old vectors.
+`GET /api/ai/status/` should now report chat enabled. To also switch matching
+to provider embeddings, set `AI_EMBEDDING_MODEL` (for example
+`text-embedding-3-small`), restart Django, then rebuild all existing offer and
+need vectors before normal use:
+
+```bash
+python manage.py reembed_skill_vectors
+```
+
+The command batches up to 50 texts per provider call by default and clears
+cached recommendations after a successful rebuild. Use `--batch-size` to
+choose a value from 1 to 200. It makes no database changes if the provider
+fails before all batches complete. New or edited listings are not saved if a
+configured embedding provider is unavailable.
+
+For Groq, use its OpenAI-compatible base URL and an active model ID. The
+backend identifies itself with a `User-Agent` header; without it, Groq's edge
+may reject Python's default urllib client with HTTP 403 / error 1010. If
+troubleshooting, temporarily set `AI_MOCK_FALLBACK=false` so provider errors
+are returned instead of sample output, then restart Django after changing
+`.env`. Restore the fallback setting when troubleshooting is complete if you
+want offline sample responses during outages.
 
 ### Migrate, seed and run
 
