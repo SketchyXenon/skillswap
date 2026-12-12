@@ -2,6 +2,7 @@
 import {
   Navigate,
   NavLink,
+  Outlet,
   Route,
   Routes,
   useLocation,
@@ -484,7 +485,7 @@ function Layout({ children }) {
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
           <ThemeToggleButton />
         </div>
-        {children}
+        <Outlet />
       </main>
     </div>
   );
@@ -611,6 +612,7 @@ export default function App() {
               </>
             }
           />
+          {<Route element={<Protected><Layout /></Protected>}></Route>}
          <Route
             path="*"
             element={
