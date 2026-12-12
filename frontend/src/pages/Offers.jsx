@@ -1,10 +1,31 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Sparkles } from 'lucide-react'
 import { api } from '../api.js'
 import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
 import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
-import { btnDanger, btnPrimary, btnPrimaryFull, btnSecondary, controlLg, grid, gridLg, listItem, muted, row, tagDefault, tagInactive } from '../components/ui.jsx'
+import { btnDanger, btnPrimary, controlLg, listItem, muted, row } from '../components/ui.jsx'
 
 const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
+const LEVEL_LABEL = { BEGINNER: 'Beginner', INTERMEDIATE: 'Intermediate', ADVANCED: 'Advanced' }
+
+// Theme tokens only (accent, ink, muted, line, card, canvas) so light/dark mode keep working.
+const fieldBase = 'min-h-[46px] w-full rounded-[10px] border-[1.5px] border-muted px-3.5 py-2.5 text-base focus:border-accent focus:ring-4 focus:ring-accent/25'
+const btnRaised = 'inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-[10px] border-accent bg-accent px-5 text-[1.05rem] font-bold text-accent-ink shadow-[0_3px_0_var(--accent-dark),0_6px_12px_rgba(37,99,235,0.25)] hover:bg-accent-dark hover:border-accent-dark'
+const chipBase = 'min-h-10 cursor-pointer rounded-full border-[1.5px] px-4 text-sm font-semibold'
+
+function LevelBadge({ level }) {
+  return (
+    <span className="inline-flex h-7 items-center rounded-full bg-accent-soft px-2.5 text-[0.8rem] font-bold text-accent-dark">
+      {LEVEL_LABEL[level] ?? level}
+    </span>
+  )
+}
+
+// "cely (3240003)" -> { name: "cely", id: "3240003" }
+function splitUser(user = '') {
+  const m = /^(.*?)\s*\((.+)\)$/.exec(user)
+  return m ? { name: m[1], id: m[2] } : { name: user.replace(/\s*\(\s*\)\s*$/, ''), id: '' }
+}
 
 export default function Offers() {
   const [offers, setOffers] = useState([])
@@ -15,6 +36,8 @@ export default function Offers() {
   const [error, setError] = useState(null)
   const [showSuccess, setShowSuccess] = useState(false) /*replace the noticetype with modal*/
   const [confirmAction, setConfirmAction] = useState(null)
+  const [query, setQuery] = useState('')
+  const [levelFilter, setLevelFilter] = useState('ALL')
   const [draftBusy, setDraftBusy] = useState(false)
   const [draftSource, setDraftSource] = useState('')
   const { status: aiStatus } = useAIStatus()
@@ -60,6 +83,10 @@ export default function Offers() {
     }
   }
 
+  const hasOfferForSkill = mine.some((offer) => offer.skill.id === Number(form.skill_id))
+  const draftDisabled = !form.skill_id || draftBusy || hasOfferForSkill ||
+    Boolean(aiStatus && !aiStatus.chat_enabled && !aiStatus.mock_fallback)
+
   const toggleActive = async (offer) => {
     setError(null)
     try {
@@ -80,62 +107,81 @@ export default function Offers() {
     }
   }
 
+  const needle = query.trim().toLowerCase()
+  const visibleOffers = offers.filter((o) =>
+    (levelFilter === 'ALL' || o.level === levelFilter) &&
+    (!needle || `${o.skill.name} ${o.description}`.toLowerCase().includes(needle)),
+  )
+
   return (
     <>
       <h1>Skill Offers</h1>
-      <p className={muted}>What students can teach.</p>
+      <p className={`${muted} mt-1`}>Share a skill you can teach, or browse what other students offer.</p>
       <AIStatusNotice />
       <Error error={error} />
-      <div className={`${gridLg} mt-5 mb-10`}>
-        <Card title="Post a new offer" titleClass="mt-[0.6rem] mb-4 border-b border-line pb-[0.6rem] text-[clamp(1.2rem,2.5vw,1.5rem)]">
-          <form onSubmit={addOffer} className="flex flex-col gap-3">
-            <Field label="Skill">
-              <select className={controlLg} value={form.skill_id} required
+
+      <div className="mt-6 mb-10 grid items-start gap-6 lg:grid-cols-[1.15fr_1fr]">
+        <Card title="Post a new offer" titleClass="mt-[0.6rem] mb-1 text-[1.4rem]">
+          <p className={`${muted} mt-0 mb-5 text-[0.95rem]`}>Fill in three things and you’re done.</p>
+          <form onSubmit={addOffer} className="flex flex-col gap-5">
+            <Field label="1. Skill">
+              <select className={`${controlLg} ${fieldBase}`} value={form.skill_id} required
                 onChange={(e) => setForm({ ...form, skill_id: e.target.value })}>
                 <option value="">Choose a skill</option>
                 {skills.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </Field>
-            <Field label="Description">
-              <textarea className={controlLg} required rows={4} maxLength={500} value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="What exactly will you teach?" />
-            </Field>
             <div>
-              <button
-                type="button"
-                className={btnSecondary}
-                disabled={!form.skill_id || draftBusy || (aiStatus && !aiStatus.chat_enabled && !aiStatus.mock_fallback) || mine.some((offer) => offer.skill.id === Number(form.skill_id))}
-                onClick={draftOffer}
-              >
-                {draftBusy ? 'Drafting…' : 'Draft with AI'}
-              </button>
-              {mine.some((offer) => offer.skill.id === Number(form.skill_id)) && (
-                <p className={`${muted} mb-0 mt-2 text-sm`}>You already have an offer for this skill.</p>
-              )}
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="offer-description" className="text-sm font-semibold">2. What will you teach?</label>
+                <button type="button" onClick={draftOffer} disabled={draftDisabled}
+                  title={!form.skill_id ? 'Choose a skill first' : undefined}
+                  className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-[10px] border-[1.5px] border-accent bg-card px-3.5 text-sm font-bold text-accent hover:border-accent hover:bg-accent-soft hover:text-accent-dark disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-card disabled:hover:text-accent">
+                  <Sparkles size={16} aria-hidden="true" />
+                  {draftBusy ? 'Drafting…' : 'Draft with AI'}
+                </button>
+              </div>
+              <textarea id="offer-description" className={`${controlLg} ${fieldBase}`} required rows={4} maxLength={500} value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+                placeholder="Example: I can teach pivot tables and basic formulas in two sessions." />
+              {hasOfferForSkill && <p className={`${muted} mb-0 mt-2 text-sm`}>You already have an offer for this skill.</p>}
               <AIResultSource source={draftSource} />
             </div>
-            <Field label="Level">
-              <select className={controlLg} value={form.level}
-                onChange={(e) => setForm({ ...form, level: e.target.value })}>
-                {LEVELS.map((l) => <option key={l} value={l}>{l}</option>)}
-              </select>
-            </Field>
+            <fieldset className="m-0 border-0 p-0">
+              <legend className="mb-1.5 p-0 text-sm font-semibold">3. Level</legend>
+              <div className="flex flex-wrap gap-2">
+                {LEVELS.map((l) => (
+                  <label key={l} className="relative min-w-[8.5rem] flex-1">
+                    <input type="radio" name="level" value={l} className="peer absolute opacity-0"
+                      checked={form.level === l} onChange={() => setForm({ ...form, level: l })} />
+                    <span className="flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-muted bg-card px-3 text-[0.95rem] font-semibold text-ink transition duration-150 active:translate-y-px [input:not(:checked)+&]:hover:-translate-y-px [input:not(:checked)+&]:hover:border-accent [input:not(:checked)+&]:hover:text-accent [input:not(:checked)+&]:hover:shadow-card peer-checked:border-accent peer-checked:bg-accent-soft peer-checked:text-accent-dark peer-focus-visible:ring-4 peer-focus-visible:ring-accent/30">
+                      {LEVEL_LABEL[l]}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <Field label="Availability (optional)">
-              <input className={controlLg} value={form.availability} placeholder="Weeknights, weekends..."
+              <input className={`${controlLg} ${fieldBase}`} value={form.availability} placeholder="Weeknights, weekends..."
                 onChange={(e) => setForm({ ...form, availability: e.target.value })} />
             </Field>
-            <button type="submit" className={btnPrimaryFull}>Post offer</button>
+            <button type="submit" className={btnRaised}>Post offer</button>
           </form>
         </Card>
+
         <Card title={`My offers (${mine.length})`}>
           {loading && <SkeletonGrid count={2} />}
-          {!loading && !error && mine.length === 0 && <p className={muted}>No offers yet.</p>}
+          {!loading && !error && mine.length === 0 && (
+            <div className="mt-4 rounded-[14px] border-2 border-dashed border-muted px-6 py-10 text-center">
+              <p className="m-0 text-lg font-bold">You haven’t posted an offer yet</p>
+              <p className={`${muted} mt-1 mb-0 text-[0.95rem]`}>Use the form to share your first skill. Your offers will be listed here.</p>
+            </div>
+          )}
           {mine.map((o) => (
             <div key={o.id} className={`${listItem} flex-col items-stretch gap-3 py-3`}>
               <div>
-                <strong>{o.skill.name}</strong> <span className={tagDefault}>{o.level}</span>
-                {!o.is_active && <span className="tag inactive">inactive</span>}
+                <strong>{o.skill.name}</strong> <LevelBadge level={o.level} />
+                {!o.is_active && <span className="ml-2 inline-flex h-7 items-center rounded-full border border-muted px-2.5 text-[0.8rem] font-semibold text-muted">Inactive</span>}
                 <p className={muted}>{o.description}</p>
               </div>
               <div className={`${row} w-full justify-between`}>
@@ -158,19 +204,61 @@ export default function Offers() {
           ))}
         </Card>
       </div>
-      <h2>Browse offers from other students</h2>
-      <div className={`${grid} mt-4 mb-8`}>
-        {loading && <SkeletonGrid count={3} />}
-        {!loading && !error && offers.length === 0 && <p className={muted}>No active offers yet.</p>}
-        {offers.map((o) => (
-          <Card key={o.id} title={o.skill.name}>
-            <span className={tagDefault}>{o.level}</span>
-            <p>{o.description}</p>
-            <p className={muted}>by {o.user}{o.availability ? ` - ${o.availability}` : ''}</p>
-          </Card>
+
+      <hr className="mt-10 border-0 border-t border-muted opacity-40" />
+
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+        <h2 className="m-0">Browse offers from other students</h2>
+        <div className="w-full sm:w-72">
+          <label htmlFor="offer-search" className="sr-only">Search offers</label>
+          <input id="offer-search" type="search" className={fieldBase} placeholder="Search skills"
+            value={query} onChange={(e) => setQuery(e.target.value)} />
+        </div>
+      </div>
+
+      <div className="mt-3.5 flex flex-wrap gap-2" role="group" aria-label="Filter by level">
+        {['ALL', ...LEVELS].map((l) => (
+          <button key={l} type="button" aria-pressed={levelFilter === l} onClick={() => setLevelFilter(l)}
+            className={`${chipBase} ${levelFilter === l
+              ? 'border-ink bg-ink text-canvas hover:border-ink hover:bg-ink'
+              : 'border-muted bg-card text-ink hover:border-accent hover:bg-card'}`}>
+            {l === 'ALL' ? 'All levels' : LEVEL_LABEL[l]}
+          </button>
         ))}
       </div>
-        {showSuccess && (
+
+      <div className="mt-5 mb-8 grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(18.75rem,1fr))]">
+        {loading && <SkeletonGrid count={3} />}
+        {!loading && !error && offers.length === 0 && <p className={muted}>No active offers yet.</p>}
+        {!loading && offers.length > 0 && visibleOffers.length === 0 && (
+          <p className={muted}>No offers match your search. Try another word or level.</p>
+        )}
+        {visibleOffers.map((o) => {
+          const { name, id } = splitUser(o.user)
+          return (
+            <article key={o.id} className="flex flex-col gap-3.5 rounded-2xl border border-line bg-card p-[1.4rem] shadow-card">
+              <div className="flex items-center justify-between gap-2.5">
+                <h3 className="m-0 text-xl">{o.skill.name}</h3>
+                <LevelBadge level={o.level} />
+              </div>
+              <p className="m-0 leading-normal">{o.description}</p>
+              <div className="mt-auto flex flex-col gap-3.5">
+              <div className="flex items-center gap-3 border-t border-line pt-3.5">
+                <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-accent-soft font-bold text-accent-dark" aria-hidden="true">
+                  {name.charAt(0).toUpperCase()}
+                </div>
+                <div className="text-sm leading-snug">
+                  <div className="font-semibold">{name}{id && ` · ${id}`}</div>
+                  {o.availability && <div className="text-muted">Available: {o.availability}</div>}
+                </div>
+              </div>
+              </div>
+            </article>
+          )
+        })}
+      </div>
+
+      {showSuccess && (
         <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade" onClick={() => setShowSuccess(false)}>
           <div className="w-full max-w-[420px] rounded-2xl border border-line bg-card p-[1.75rem_1.5rem_1.25rem] text-center shadow-modal animate-modal-pop max-xs:p-[1.5rem_1.1rem_1rem]" role="dialog" aria-modal="true" aria-labelledby="offer-success-title" onClick={(e) => e.stopPropagation()}>
             <div className="mx-auto mb-[0.9rem] flex h-16 w-16 items-center justify-center rounded-full text-white bg-[linear-gradient(145deg,#083154,#063074)]" aria-hidden="true">
