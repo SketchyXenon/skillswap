@@ -29,7 +29,7 @@ const actions = [
   { to: "/sessions", title: "Check your sessions", text: "Keep your weekly streak alive.", Icon: Calendar },
 ];
 
-export default function Dashboard() {
+export default function Dashboard({ user }) {
   const [streak, setStreak] = useState(null);
   const [badges, setBadges] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -59,7 +59,7 @@ export default function Dashboard() {
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 text-4xl font-extrabold tracking-tight">
-          Welcome back
+          Welcome back, {user?.username || "there"}
         </h1>
       </header>
 

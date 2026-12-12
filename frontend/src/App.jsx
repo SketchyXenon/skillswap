@@ -1,5 +1,4 @@
-﻿import {
-  Children,
+import {
   createContext,
   useContext,
   useEffect,
@@ -8,6 +7,7 @@
 import {
   Navigate,
   NavLink,
+  Outlet,
   Route,
   Routes,
   useLocation,
@@ -533,7 +533,7 @@ function HomeRoute() {
   if (!user) return <Landing />;
   return (
     <Layout>
-      <Dashboard />
+      <Dashboard user={user} />
     </Layout>
   );
 }
