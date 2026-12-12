@@ -1,17 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CircleHelp } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../App.jsx";
 import { api } from "../api.js";
-import { Error, Field } from "../components/ui.jsx";
+import { card, Error, muted } from "../components/ui.jsx";
 
 const registerField =
   "flex flex-col gap-[7px] text-[0.9rem] font-semibold text-ink";
 const registerControl =
-  "w-full rounded-[9px] border-auth-input px-3.5 py-[11px] text-[0.95rem] focus:border-auth-focus focus:shadow-[0_0_0_3px_rgba(37,99,235,0.13)]";
+  "w-full min-w-0 rounded-[9px] border-auth-input px-3.5 py-[11px] text-[0.95rem] placeholder:text-muted/75 focus:border-auth-focus focus:shadow-[0_0_0_3px_rgba(37,99,235,0.13)]";
 const registerBtn =
   "mt-[5px] w-full cursor-pointer rounded-[9px] bg-brand px-3 py-3 text-base font-semibold text-white transition-[opacity,transform] duration-200 hover:-translate-y-px hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed";
 const registerMuted = `${muted} mt-[5px] mb-0 text-center text-[0.9rem] text-[#647089]`;
-import { card, muted } from "../components/ui.jsx";
 
 const FALLBACK_PROGRAMS = [
   { id: 1, code: "BSIT", name: "Information Technology" },
@@ -21,6 +21,75 @@ const FALLBACK_PROGRAMS = [
   { id: 5, code: "BIT-ELECTRICAL", name: "Electrical" },
   { id: 6, code: "BIT-DRAFTING", name: "Drafting" },
 ];
+
+function RegistrationField({ id, label, hint, className = "", children }) {
+  const [hintOpen, setHintOpen] = useState(false);
+  const hintContainer = useRef(null);
+
+  useEffect(() => {
+    if (!hintOpen) return undefined;
+
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setHintOpen(false);
+    };
+    const closeOnOutsideClick = (event) => {
+      if (!hintContainer.current?.contains(event.target)) setHintOpen(false);
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => {
+      window.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+    };
+  }, [hintOpen]);
+
+  return (
+    <div className={`${registerField} ${className}`}>
+      <div
+        ref={hintContainer}
+        className="relative flex min-h-7 items-center gap-1"
+        onPointerEnter={(event) => {
+          if (hint && event.pointerType === "mouse") setHintOpen(true);
+        }}
+        onPointerLeave={(event) => {
+          if (hint && event.pointerType === "mouse" && !hintContainer.current?.contains(document.activeElement)) {
+            setHintOpen(false);
+          }
+        }}
+        onBlurCapture={(event) => {
+          if (hint && !hintContainer.current?.contains(event.relatedTarget)) setHintOpen(false);
+        }}
+      >
+        <label htmlFor={id}>{label}</label>
+        {hint && (
+          <>
+            <button
+              type="button"
+              aria-label={`Help for ${label}`}
+              aria-describedby={`${id}-hint`}
+              aria-controls={`${id}-hint`}
+              aria-expanded={hintOpen}
+              onFocus={() => setHintOpen(true)}
+              onClick={() => setHintOpen(true)}
+              className="inline-flex size-7 shrink-0 items-center justify-center rounded-none border-0 bg-transparent p-0 text-muted hover:bg-transparent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            >
+              <CircleHelp size={17} aria-hidden="true" />
+            </button>
+            <span
+              id={`${id}-hint`}
+              role="tooltip"
+              className={`absolute left-0 right-0 top-full z-40 mt-1 rounded-lg border border-line bg-card p-3 text-left text-xs font-normal leading-relaxed text-ink shadow-modal transition-opacity duration-150 ${hintOpen ? "visible opacity-100" : "invisible opacity-0"}`}
+            >
+              {hint}
+            </span>
+          </>
+        )}
+      </div>
+      {children}
+    </div>
+  );
+}
 
 export default function Register() {
   const { register } = useAuth();
@@ -75,57 +144,79 @@ export default function Register() {
   };
 
   return (
-    <main className="flex min-h-screen w-full flex-col items-center justify-center bg-brand-deep px-5 py-10 max-sm:px-4 max-sm:py-6">
-      <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="mb-5 h-10 w-auto" />
-      <h1 className="mb-6 text-center text-[clamp(1.7rem,4vw,2.2rem)] text-white max-sm:text-[1.6rem]">
+    <main className="flex min-h-dvh w-full flex-col items-center justify-center bg-brand-deep px-[clamp(0.75rem,4vw,1.25rem)] pt-16 pb-[clamp(1.5rem,5vh,2.5rem)] sm:py-[clamp(1.5rem,5vh,2.5rem)]">
+      <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="mb-4 h-9 w-auto sm:mb-5 sm:h-10" />
+      <h1 className="mb-5 text-center text-[clamp(1.6rem,4vw,2.2rem)] leading-tight text-white sm:mb-6">
         Create your account
       </h1>
+      <p className="mb-5 mt-0 max-w-[34rem] text-center text-sm leading-relaxed text-white/80 sm:mb-6">
+        Build your student profile to find peers and exchange practical skills.
+      </p>
       <form
         onSubmit={submit}
-        className={`${card} flex w-full max-w-[560px] flex-col gap-4 rounded-2xl p-[clamp(1.5rem,4vw,2.5rem)] shadow-register max-sm:p-5`}
+        className={`${card} grid w-full max-w-[560px] grid-cols-1 gap-x-5 gap-y-4 rounded-2xl p-[clamp(1rem,4vw,2.5rem)] shadow-register md:grid-cols-2`}
       >
-        <Error error={error} />
+        <Error error={error} className="md:col-span-2" />
 
-        <Field className={registerField} label="Username">
+        <RegistrationField id="register-username" label="Username">
           <input
+            id="register-username"
             className={registerControl}
             value={form.username}
+            autoComplete="username"
+            minLength={3}
+            maxLength={150}
+            placeholder="Choose a username"
             required
             onChange={set("username")}
           />
-        </Field>
+        </RegistrationField>
 
-        <Field className={registerField} label="Email">
+        <RegistrationField id="register-email" label="Email">
           <input
+            id="register-email"
             className={registerControl}
             type="email"
             value={form.email}
+            autoComplete="email"
+            placeholder="you@example.com"
             required
             onChange={set("email")}
           />
-        </Field>
+        </RegistrationField>
 
-        <Field className={registerField} label="Password (8+ characters)">
+        <RegistrationField id="register-password" label="Password" hint="Common passwords and passwords made only of numbers aren’t accepted.">
           <input
+            id="register-password"
             className={registerControl}
             type="password"
             value={form.password}
+            autoComplete="new-password"
+            minLength={8}
+            placeholder="At least 8 characters"
             required
             onChange={set("password")}
           />
-        </Field>
+        </RegistrationField>
 
-        <Field className={registerField} label="Student ID">
+        <RegistrationField id="register-student-id" label="Student ID" hint="Enter your 7-digit CTU student ID. It must start with 32.">
           <input
+            id="register-student-id"
             className={registerControl}
             value={form.student_id}
+            inputMode="numeric"
+            autoComplete="off"
+            pattern="32[0-9]{5}"
+            maxLength={7}
+            placeholder="e.g. 3240000"
             required
             onChange={set("student_id")}
           />
-        </Field>
+        </RegistrationField>
 
-        <Field className={registerField} label="Program">
+        <RegistrationField id="register-program" label="Program">
           <select
+            id="register-program"
             className={registerControl}
             value={form.program}
             required
@@ -141,32 +232,37 @@ export default function Register() {
               </option>
             ))}
           </select>
-        </Field>
+        </RegistrationField>
 
-        <Field className={registerField} label="Year level (optional)">
+        <RegistrationField id="register-year-level" label="Year level (optional, 1–4)">
           <input
+            id="register-year-level"
             className={registerControl}
             type="number"
             min="1"
-            max="6"
+            max="4"
+            placeholder="e.g. 2"
             value={form.year_level}
             onChange={set("year_level")}
           />
-        </Field>
+        </RegistrationField>
 
-        <Field className={registerField} label="Short bio (optional)">
+        <RegistrationField id="register-bio" label="Short bio (optional, 500 characters max)" className="md:col-span-2">
           <textarea
+            id="register-bio"
             className={registerControl}
             value={form.bio}
             rows={2}
+            maxLength={500}
+            placeholder="What would you like to share or learn?"
             onChange={set("bio")}
           />
-        </Field>
+        </RegistrationField>
 
-        <button type="submit" className={registerBtn} disabled={busy}>
+        <button type="submit" className={`${registerBtn} md:col-span-2`} disabled={busy}>
           {busy ? "Creating..." : "Register"}
         </button>
-        <p className={registerMuted}>
+        <p className={`${registerMuted} md:col-span-2`}>
           Already registered? <Link to="/login">Log in</Link>
         </p>
       </form>

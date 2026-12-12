@@ -42,16 +42,16 @@ export default function Login() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-brand-deep p-6">
-      <div className="grid min-h-[600px] w-full max-w-[1060px] overflow-hidden rounded-[20px] border border-line bg-card shadow-card-lg md:grid-cols-2">
+    <main className="flex min-h-dvh items-start justify-center bg-brand-deep p-[clamp(0.75rem,3vw,1.5rem)] sm:items-center">
+      <div className="grid min-h-0 w-full max-w-[1060px] overflow-hidden rounded-2xl border border-line bg-card shadow-card-lg lg:min-h-[600px] lg:grid-cols-2 sm:rounded-[20px]">
         {/* Left Brand Panel */}
-        <section className="flex flex-col justify-start bg-brand px-10 py-12 text-white max-md:px-7 max-md:py-8">
-          <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="mb-6 h-10 w-auto self-start" />
-          <h1 className="mb-3.5 text-[2rem] leading-[1.2] text-white">Teach one skill, learn another.</h1>
+        <section className="flex flex-col justify-start bg-brand px-[clamp(1.25rem,4vw,2.5rem)] py-[clamp(1.5rem,4vw,3rem)] text-white">
+          <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="mb-5 h-9 w-auto self-start sm:mb-6 sm:h-10" />
+          <h1 className="mb-3.5 text-[clamp(1.6rem,4vw,2rem)] leading-[1.2] text-white">Teach one skill, learn another.</h1>
           <p className="mb-7 text-[0.96rem] leading-[1.6] text-white/[0.88]">
             Connect with peers, trade knowledge, and track your learning sessions in one place.
           </p>
-          <ul className="grid list-none gap-3 p-0 text-[1.2rem] text-white/[0.92] [&>li::before]:mr-1.5 [&>li::before]:font-bold [&>li::before]:content-['✓_']">
+          <ul className="grid list-none gap-2.5 p-0 text-[clamp(0.95rem,2vw,1.1rem)] text-white/[0.92] [&>li::before]:mr-1.5 [&>li::before]:font-bold [&>li::before]:content-['✓_'] sm:gap-3">
             <li>Offer what you know and request what you want to learn</li>
             <li>Match with verified skill partners</li>
             <li>Schedule sessions and earn achievements</li>
@@ -59,7 +59,7 @@ export default function Login() {
         </section>
 
         {/* Right Login Form */}
-        <section className="flex flex-col justify-start px-10 py-12 max-md:px-7 max-md:py-8">
+        <section className="flex flex-col justify-start px-[clamp(1.25rem,4vw,2.5rem)] py-[clamp(1.5rem,4vw,3rem)]">
           <Link
             to="/"
             className="mb-6 inline-flex w-fit items-center rounded-lg border border-line bg-card px-3 py-2 text-sm font-medium text-ink no-underline transition-colors hover:border-accent hover:text-accent"
@@ -67,7 +67,7 @@ export default function Login() {
             Back to home
           </Link>
           <div className="auth-header">
-            <h2 className="mt-0 mb-1.5 text-[2.2rem] text-[#0f172a] dark:text-ink">Welcome to SkillSwap</h2>
+            <h2 className="mt-0 mb-1.5 text-[clamp(1.7rem,4.5vw,2.2rem)] leading-tight text-[#0f172a] dark:text-ink">Welcome to SkillSwap</h2>
             <p className={`${muted} mt-0 mb-6`}>Log in to your account to continue.</p>
           </div>
 

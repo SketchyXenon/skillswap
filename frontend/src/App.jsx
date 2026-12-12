@@ -6,18 +6,16 @@ import {
   Routes,
   useNavigate,
 } from "react-router-dom";
-import { ArrowUp, Bot, Cpu, DraftingCompass, Laptop, Moon, Sun } from "lucide-react";
+import { ArrowUp, Bot, Cpu, DraftingCompass, Laptop, Menu, Moon, Sun, X } from "lucide-react";
 import { api, getToken, setToken } from "./api.js";
 import {
   btn,
   btnDanger,
   btnPrimary,
   btnSecondary,
-  brandBadge,
   cardBox,
   grid,
   muted,
-  tagOk,
 } from "./components/ui.jsx";
 
 // Class strings shared within this file.
@@ -119,11 +117,15 @@ export function ConfirmModal({
 }
 /*landing page na part*/
 function Landing() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const closeMobileMenu = () => setMobileMenuOpen(false);
+
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-brand-deep px-[clamp(1.25rem,5vw,3rem)] py-4 text-white max-sm:px-4 max-sm:py-3">
-        <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="h-10 w-auto" />
-        <nav className="flex gap-6 max-sm:hidden">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-brand-deep px-[clamp(1.25rem,5vw,3rem)] py-4 text-white max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-3 max-lg:px-4 max-lg:py-3">
+        <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="h-10 w-auto max-sm:h-9" />
+        <nav aria-label="Landing page" className="hidden flex-wrap justify-center gap-6 lg:flex">
           <a
             className="text-[0.95rem] text-white/80 no-underline hover:text-white"
             href="#cot-programs"
@@ -143,7 +145,7 @@ function Landing() {
             About
           </a>
         </nav>
-        <div className="flex items-center gap-[0.65rem] max-sm:gap-[0.4rem]">
+        <div className="hidden flex-wrap items-center justify-center gap-[0.65rem] lg:flex">
           <ThemeToggleButton />
           <NavLink to="/login">
             <button
@@ -162,66 +164,93 @@ function Landing() {
             </button>
           </NavLink>
         </div>
+        <button
+          type="button"
+          className="inline-flex size-11 items-center justify-center justify-self-end rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:hidden"
+          aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="landing-mobile-menu"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          {mobileMenuOpen ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+        </button>
+        {mobileMenuOpen && (
+          <div id="landing-mobile-menu" className="col-span-2 flex flex-col gap-4 border-t border-white/15 pt-4 lg:hidden">
+            <nav aria-label="Landing page" className="grid gap-1">
+              {[
+                ["#cot-programs", "COT Programs"],
+                ["#how-it-works", "How It Works"],
+                ["#about", "About"],
+              ].map(([href, label]) => (
+                <a
+                  key={href}
+                  href={href}
+                  onClick={closeMobileMenu}
+                  className="rounded-lg px-3 py-2.5 text-sm font-medium text-white/85 no-underline hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
+            <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
+              <ThemeToggleButton />
+              <NavLink to="/login" onClick={closeMobileMenu}>
+                <button
+                  type="button"
+                  className={`${landingBtn("border-white/30 bg-white/10")} ${landingNavSize}`}
+                >
+                  Log In
+                </button>
+              </NavLink>
+              <NavLink to="/register" onClick={closeMobileMenu}>
+                <button
+                  type="button"
+                  className={`${landingBtn("border-accent bg-accent")} ${landingNavSize}`}
+                >
+                  Get Started
+                </button>
+              </NavLink>
+            </div>
+          </div>
+        )}
       </header>
 
-      <section className="overflow-hidden bg-brand-deep px-6 pt-[clamp(3rem,7vw,5rem)] text-center text-white max-sm:px-4 max-sm:pt-9">
+      <section className="overflow-hidden bg-brand-deep px-[clamp(1rem,4vw,1.5rem)] pt-[clamp(2.5rem,7vw,5rem)] text-center text-white">
         <div className="mx-auto max-w-[720px]">
-          <span
-            className={`${brandBadge} max-sm:px-3 max-sm:py-[0.3rem] max-sm:text-[0.7rem] max-sm:leading-[1.35]`}
-          >
-            CEBU TECHNOLOGICAL UNIVERSITY - DANAO CAMPUS
-          </span>
-          <h1 className="my-3 text-[clamp(2rem,5vw,3.2rem)] leading-[1.15] uppercase tracking-[0.02em] text-white max-sm:text-[1.65rem] max-sm:leading-[1.25]">
+          <p className="mb-5 mt-0 text-sm font-medium tracking-wide text-sky-200">
+            CTU Danao College of Technology
+          </p>
+          <h1 className="my-3 text-[clamp(1.75rem,6vw,3.2rem)] leading-[1.12] uppercase tracking-[0.02em] text-white">
             Teach your trade. Master another.
           </h1>
-          <p className="mx-auto mt-0 mb-8 max-w-[600px] text-[clamp(1rem,2.2vw,1.15rem)] text-white/[0.88] max-sm:mb-6 max-sm:text-[0.92rem]">
-            Connecting BIT Computer Technology, Electrical, Electronics,
-            Drafting, Mechatronics, and IT students for thesis work, projects,
-            and peer tutoring without paid tutors.
+          <p className="mx-auto mt-0 mb-8 max-w-[600px] text-[clamp(0.95rem,2.2vw,1.15rem)] text-white/[0.88]">
+            Connect with COT peers to exchange practical skills, from CAD and
+            electronics to mechatronics, electrical systems, and IT.
           </p>
-          <div className="mb-10 flex flex-wrap justify-center gap-[0.85rem] max-sm:flex-col max-sm:items-stretch [&>a]:max-sm:w-full [&>button]:max-sm:w-full">
-            <NavLink to="/register">
+          <div className="mb-10 flex flex-wrap justify-center gap-3 max-sm:flex-col max-sm:items-stretch">
+            <NavLink to="/register" className="max-sm:w-full sm:w-auto">
               <button
                 type="button"
-                className={`${landingBtn("border-accent bg-accent")} ${landingHeroSize}`}
+                className={`${landingBtn("border-accent bg-accent")} ${landingHeroSize} w-full sm:w-auto`}
               >
                 Create Student Account
               </button>
             </NavLink>
-            <NavLink to="/login">
+            <NavLink to="/login" className="max-sm:w-full sm:w-auto">
               <button
                 type="button"
-                className={`${landingBtn("border-white/30 bg-white/10")} ${landingHeroSize}`}
+                className={`${landingBtn("border-white/30 bg-white/10")} ${landingHeroSize} w-full sm:w-auto`}
               >
                 Log In to Dashboard
               </button>
             </NavLink>
           </div>
 
-          <div className="mb-6 flex flex-wrap justify-center gap-2">
-            <span className="rounded-full border border-white/20 bg-white/10 px-[0.72rem] py-[0.28rem] text-[0.78rem] font-medium text-[#e0f2fe] max-sm:px-[0.6rem] max-sm:py-1 max-sm:text-[0.72rem]">
-              {" "}
-              Drafting &amp; CAD
-            </span>
-            <span className="rounded-full border border-white/20 bg-white/10 px-[0.72rem] py-[0.28rem] text-[0.78rem] font-medium text-[#e0f2fe] max-sm:px-[0.6rem] max-sm:py-1 max-sm:text-[0.72rem]">
-              {" "}
-              Electronics &amp; Sensor Wiring
-            </span>
-            <span className="rounded-full border border-white/20 bg-white/10 px-[0.72rem] py-[0.28rem] text-[0.78rem] font-medium text-[#e0f2fe] max-sm:px-[0.6rem] max-sm:py-1 max-sm:text-[0.72rem]">
-              {" "}
-              Mechatronics &amp; Electrical
-            </span>
-            <span className="rounded-full border border-white/20 bg-white/10 px-[0.72rem] py-[0.28rem] text-[0.78rem] font-medium text-[#e0f2fe] max-sm:px-[0.6rem] max-sm:py-1 max-sm:text-[0.72rem]">
-              {" "}
-              BIT CompTech &amp; IT
-            </span>
-          </div>
         </div>
 
-        <div className="mx-auto max-w-[620px] rounded-t-[14px] border border-b-0 border-white/20 bg-card px-5 py-4 text-left text-ink shadow-mockup max-sm:px-4 max-sm:py-[0.85rem]">
-          <div className="mb-3 flex items-center justify-between border-b border-line pb-3 text-[0.9rem] font-bold">
+        <div className="mx-auto w-full max-w-[620px] rounded-t-[14px] border border-b-0 border-white/20 bg-card px-5 py-4 text-left text-ink shadow-mockup max-sm:px-4 max-sm:py-[0.85rem]">
+          <div className="mb-3 flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3 text-[0.9rem] font-bold">
             <span>Cross-Program Skill Matching</span>
-            <span className={tagOk}>AI Semantic Matching Ready</span>
           </div>
           <p className={`${muted} m-0 text-[0.9rem]`}>
             Need CAD drawings for a Mechatronics thesis or sensor wiring for an
@@ -232,7 +261,7 @@ function Landing() {
 
       <section
         id="cot-programs"
-        className="mx-auto w-full max-w-[1080px] px-6 py-14 text-center max-sm:px-4 max-sm:py-9"
+        className="mx-auto w-full max-w-[1080px] px-[clamp(1rem,4vw,1.5rem)] py-[clamp(2.5rem,7vw,3.5rem)] text-center"
       >
         <h2>Supported CTU COT Programs</h2>
         <p className={muted}>
@@ -267,7 +296,7 @@ function Landing() {
       <div className="border-y border-line bg-card">
         <section
           id="how-it-works"
-          className="mx-auto w-full max-w-[1080px] px-6 py-14 text-center max-sm:px-4 max-sm:py-9"
+          className="mx-auto w-full max-w-[1080px] px-[clamp(1rem,4vw,1.5rem)] py-[clamp(2.5rem,7vw,3.5rem)] text-center"
         >
           <h2>How SkillSwap Works</h2>
           <p className={muted}>
@@ -311,7 +340,7 @@ function Landing() {
 
       <section
         id="about"
-        className="mx-auto w-full max-w-[1080px] px-6 py-14 text-center max-sm:px-4 max-sm:py-9"
+        className="mx-auto w-full max-w-[1080px] px-[clamp(1rem,4vw,1.5rem)] py-[clamp(2.5rem,7vw,3.5rem)] text-center"
       >
         <h2>About SkillSwap</h2>
         <p className={`${muted} mx-auto mt-2 max-w-[680px]`}>
@@ -321,7 +350,7 @@ function Landing() {
         </p>
       </section>
 
-      <footer className="mt-auto border-t border-line p-6 text-center text-[0.9rem] text-muted">
+      <footer className="mt-auto border-t border-line px-4 py-6 text-center text-[clamp(0.78rem,2vw,0.9rem)] text-muted">
         SkillSwap • CTU Danao College of Technology • © 2026
       </footer>
     </div>
