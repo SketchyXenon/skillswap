@@ -418,9 +418,18 @@ function AuthProvider({ children }) {
       setUser(null);
     }
   };
+  const updateUser = async (profile) => {
+    const updatedUser = await api('/auth/me/', {
+      method: 'PATCH',
+      body: profile,
+      confirmed: true,
+    });
+    setUser(updatedUser);
+    return updatedUser;
+  };
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, register, logout }}>
+    <AuthContext.Provider value={{ user, ready, login, register, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../App.jsx";
-import { btnPrimary, cardBox, grid, muted } from "../components/ui.jsx";
+import { btnPrimary, cardBox, Error, grid, muted } from "../components/ui.jsx";
 import "../styles.css";
 
 const FORMAT_LABEL = {
@@ -9,33 +9,56 @@ const FORMAT_LABEL = {
   async: "Async",
 };
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const stringList = (value) =>
+  Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 
 const blankForm = (u) => ({
   headline: u?.headline ?? "",
   bio: u?.bio ?? "",
   location: u?.location ?? "",
   timezone: u?.timezone ?? "",
-  skills_offered: u?.skills_offered ?? [],
-  skills_wanted: u?.skills_wanted ?? [],
-  availability: u?.availability ?? { days: [], format: "video" },
-  socials: u?.socials ?? { linkedin: "", github: "", website: "" },
+  skills_offered: stringList(u?.skills_offered),
+  skills_wanted: stringList(u?.skills_wanted),
+  availability: {
+    days: Array.isArray(u?.availability?.days) ? u.availability.days : [],
+    format: FORMAT_LABEL[u?.availability?.format] ? u.availability.format : "video",
+  },
+  socials: {
+    linkedin: u?.socials?.linkedin ?? "",
+    github: u?.socials?.github ?? "",
+    website: u?.socials?.website ?? "",
+  },
 });
 
+const safeProfileUrl = (value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" ? url.href : "";
+  } catch {
+    return "";
+  }
+};
+
 export default function Profile() {
-  const { user, logout, updateUser } = useAuth();
+  const { user, updateUser } = useAuth();
   const streak = user?.streak;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(() => blankForm(user));
   const [skillDraft, setSkillDraft] = useState({ offered: "", wanted: "" });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+  const [saved, setSaved] = useState(false);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const addSkill = (kind) => {
     const value = skillDraft[kind].trim();
     if (!value) return;
+    const current = form[`skills_${kind}`];
+    if (current.length >= 20 || current.some((skill) => skill.toLowerCase() === value.toLowerCase())) return;
     setForm((f) => ({
       ...f,
-      [`skills_${kind}`]: [...f[`skills_${kind}`], value],
+      [`skills_${kind}`]: [...current, value],
     }));
     setSkillDraft((s) => ({ ...s, [kind]: "" }));
   };
@@ -60,12 +83,23 @@ export default function Profile() {
     setForm(blankForm(user));
     setSkillDraft({ offered: "", wanted: "" });
     setEditing(false);
+    setError(null);
+    setSaved(false);
   };
 
-  const save = () => {
-    // TODO: wire to your real save (API call, or expose updateUser() from useAuth).
-    updateUser?.(form);
-    setEditing(false);
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    setSaved(false);
+    try {
+      await updateUser(form);
+      setEditing(false);
+      setSaved(true);
+    } catch (saveError) {
+      setError(saveError);
+    } finally {
+      setSaving(false);
+    }
   };
 
   // ---------- EDIT MODE ----------
@@ -78,11 +112,12 @@ export default function Profile() {
             <button className="profile-ghost-btn" onClick={cancel}>
               Cancel
             </button>
-            <button className={btnPrimary} onClick={save}>
-              Save changes
+            <button className={btnPrimary} onClick={save} disabled={saving}>
+              {saving ? "Saving…" : "Save changes"}
             </button>
           </div>
         </div>
+        <Error error={error} />
 
         <div className={`${grid} profile-section-grid`}>
           <section className={cardBox}>
@@ -103,20 +138,42 @@ export default function Profile() {
 
           <section className={cardBox}>
             <h3>About me</h3>
-            <label className="profile-label">Headline</label>
+            <label className="profile-label" htmlFor="profile-headline">Headline</label>
             <input
+              id="profile-headline"
               className="profile-input"
               value={form.headline}
+              maxLength={120}
               onChange={set("headline")}
               placeholder="e.g. CS junior learning product design"
             />
-            <label className="profile-label profile-label--mt">Bio</label>
+            <label className="profile-label profile-label--mt" htmlFor="profile-bio">Bio</label>
             <textarea
+              id="profile-bio"
               className="profile-input"
               rows={4}
               value={form.bio}
+              maxLength={500}
               onChange={set("bio")}
               placeholder="A short intro — who you are, what you're working on, what you'd like to swap."
+            />
+            <label className="profile-label profile-label--mt" htmlFor="profile-location">Location</label>
+            <input
+              id="profile-location"
+              className="profile-input"
+              value={form.location}
+              maxLength={120}
+              onChange={set("location")}
+              placeholder="City or general area"
+            />
+            <label className="profile-label profile-label--mt" htmlFor="profile-timezone">Time zone</label>
+            <input
+              id="profile-timezone"
+              className="profile-input"
+              value={form.timezone}
+              maxLength={64}
+              onChange={set("timezone")}
+              placeholder="e.g. Asia/Manila"
             />
           </section>
 
@@ -127,6 +184,7 @@ export default function Profile() {
                 <span key={i} className="profile-tag">
                   {s}
                   <button
+                    type="button"
                     className="profile-tag-remove"
                     onClick={() => removeSkill("offered", i)}
                   >
@@ -144,6 +202,7 @@ export default function Profile() {
               <input
                 className="profile-input"
                 value={skillDraft.offered}
+                maxLength={60}
                 onChange={(e) =>
                   setSkillDraft((s) => ({ ...s, offered: e.target.value }))
                 }
@@ -156,6 +215,7 @@ export default function Profile() {
                 placeholder="Add a skill, press Enter"
               />
               <button
+                type="button"
                 className="profile-ghost-btn"
                 onClick={() => addSkill("offered")}
               >
@@ -171,6 +231,7 @@ export default function Profile() {
                 <span key={i} className="profile-tag">
                   {s}
                   <button
+                    type="button"
                     className="profile-tag-remove"
                     onClick={() => removeSkill("wanted", i)}
                   >
@@ -188,6 +249,7 @@ export default function Profile() {
               <input
                 className="profile-input"
                 value={skillDraft.wanted}
+                maxLength={60}
                 onChange={(e) =>
                   setSkillDraft((s) => ({ ...s, wanted: e.target.value }))
                 }
@@ -200,6 +262,7 @@ export default function Profile() {
                 placeholder="Add a skill, press Enter"
               />
               <button
+                type="button"
                 className="profile-ghost-btn"
                 onClick={() => addSkill("wanted")}
               >
@@ -214,6 +277,7 @@ export default function Profile() {
               {DAYS.map((d) => (
                 <button
                   key={d}
+                  type="button"
                   onClick={() => toggleDay(d)}
                   className={`profile-day ${form.availability.days.includes(d) ? "profile-day--on" : ""}`}
                 >
@@ -240,9 +304,12 @@ export default function Profile() {
 
           <section className={cardBox}>
             <h3>Links</h3>
-            <label className="profile-label">LinkedIn</label>
+            <label className="profile-label" htmlFor="profile-linkedin">LinkedIn</label>
             <input
+              id="profile-linkedin"
               className="profile-input profile-input--mb"
+              type="url"
+              maxLength={300}
               value={form.socials.linkedin}
               onChange={(e) =>
                 setForm((f) => ({
@@ -252,9 +319,12 @@ export default function Profile() {
               }
               placeholder="https://linkedin.com/in/…"
             />
-            <label className="profile-label">GitHub</label>
+            <label className="profile-label" htmlFor="profile-github">GitHub</label>
             <input
+              id="profile-github"
               className="profile-input profile-input--mb"
+              type="url"
+              maxLength={300}
               value={form.socials.github}
               onChange={(e) =>
                 setForm((f) => ({
@@ -264,9 +334,12 @@ export default function Profile() {
               }
               placeholder="https://github.com/…"
             />
-            <label className="profile-label">Website</label>
+            <label className="profile-label" htmlFor="profile-website">Website</label>
             <input
+              id="profile-website"
               className="profile-input"
+              type="url"
+              maxLength={300}
               value={form.socials.website}
               onChange={(e) =>
                 setForm((f) => ({
@@ -291,6 +364,7 @@ export default function Profile() {
           Edit profile
         </button>
       </div>
+      {saved && <p className="profile-success" role="status">Your profile has been updated.</p>}
 
       <div
         className={`${grid} profile-section-grid profile-section-grid--view`}
@@ -376,39 +450,39 @@ export default function Profile() {
 
         <section className={cardBox}>
           <h3>Links</h3>
-          {user.socials && Object.values(user.socials).some(Boolean) ? (
+          {user.socials && Object.values(user.socials).some((value) => safeProfileUrl(value)) ? (
             <ul className="profile-links-list">
-              {user.socials.linkedin && (
+              {safeProfileUrl(user.socials.linkedin) && (
                 <li>
                   <a
                     className="profile-link"
-                    href={user.socials.linkedin}
+                    href={safeProfileUrl(user.socials.linkedin)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                   >
                     LinkedIn
                   </a>
                 </li>
               )}
-              {user.socials.github && (
+              {safeProfileUrl(user.socials.github) && (
                 <li>
                   <a
                     className="profile-link"
-                    href={user.socials.github}
+                    href={safeProfileUrl(user.socials.github)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                   >
                     GitHub
                   </a>
                 </li>
               )}
-              {user.socials.website && (
+              {safeProfileUrl(user.socials.website) && (
                 <li>
                   <a
                     className="profile-link"
-                    href={user.socials.website}
+                    href={safeProfileUrl(user.socials.website)}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                   >
                     Website
                   </a>
