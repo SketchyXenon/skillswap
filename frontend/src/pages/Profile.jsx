@@ -39,9 +39,38 @@ const safeProfileUrl = (value) => {
   }
 };
 
+function getStreakTier(weeks = 0) {
+  if (weeks >= 15) return { level: "relentless", label: "Relentless" };
+  if (weeks >= 7) return { level: "unstoppable", label: "Unstoppable" };
+  if (weeks >= 4) return { level: "heating", label: "Heating Up" };
+  if (weeks >= 1) return { level: "warming", label: "Warming Up" };
+  return { level: "cold", label: "Inactive" };
+}
+
+function FlameIcon({ level }) {
+  return (
+    <svg
+      className={`sp-flame is-${level}`}
+      viewBox="0 0 24 24"
+      width="48"
+      height="48"
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M13.5 2.2c.4 2.5-.8 4.4-2.3 5.9-1.3 1.3-2.2 2.4-2.2 4.1 0 1.4 1 2.6 2.4 2.8-.6-.8-.8-1.9-.3-2.9.5-1 1.5-1.6 2.1-2.5.9 1.1 1.8 2.3 1.8 3.9 0 2.5-2 4.5-4.5 4.5S6 16 6 13.5c0-3.2 2.1-5.6 4.2-7.7 1.3-1.3 2.5-2.4 3.3-3.6z"
+      />
+    </svg>
+  );
+}
+
 export default function Profile() {
   const { user, updateUser } = useAuth();
   const streak = user?.streak;
+  const currentCount = streak?.current_count ?? 0;
+  const longestCount = streak?.longest_count ?? 0;
+  const tier = getStreakTier(currentCount);
+
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState(() => blankForm(user));
   const [skillDraft, setSkillDraft] = useState({ offered: "", wanted: "" });
@@ -389,13 +418,16 @@ export default function Profile() {
         </section>
 
         <section className={cardBox}>
-          <h3>Progress</h3>
-          <p className="profile-streak">
-            {streak?.current_count ?? 0}
-            <span className={muted}> week streak</span>
+          <div className="sp-streak-top">
+            <h3>Progress</h3>
+            <FlameIcon level={tier.level} />
+          </div>
+          <p className="profile-streak sp-streak-val">
+            {currentCount}
+            <span className={muted}> week streak · {tier.label}</span>
           </p>
           <p className={muted}>
-            Longest streak: {streak?.longest_count ?? 0} weeks
+            Longest streak: {longestCount} weeks
           </p>
           <p className={muted}>
             Complete at least one session per week to keep the streak alive.
