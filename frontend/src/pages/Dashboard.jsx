@@ -7,12 +7,12 @@ import {
   Calendar,
   CircleArrowDown,
   CircleArrowUp,
-  Flame,
   Sparkles,
   Trophy,
 } from "lucide-react";
 import { api } from "../api.js";
 import { Error, muted } from "../components/ui.jsx";
+import "../styles.css";
 
 const navy = "bg-brand-deep";
 const panel = "flex flex-col gap-3 rounded-3xl border border-line bg-card p-6";
@@ -28,6 +28,31 @@ const actions = [
   { to: "/matches", title: "See AI matches", text: "Suggested swap partners for you.", Icon: Sparkles, featured: true },
   { to: "/sessions", title: "Check your sessions", text: "Keep your weekly streak alive.", Icon: Calendar },
 ];
+
+function getStreakTier(weeks = 0) {
+  if (weeks >= 15) return { level: "relentless", label: "Relentless" };
+  if (weeks >= 7) return { level: "unstoppable", label: "Unstoppable" };
+  if (weeks >= 4) return { level: "heating", label: "Heating Up" };
+  if (weeks >= 1) return { level: "warming", label: "Warming Up" };
+  return { level: "cold", label: "Inactive" };
+}
+
+function FlameIcon({ level, size = 26 }) {
+  return (
+    <svg
+      className={`sp-flame is-${level}`}
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      aria-hidden="true"
+    >
+      <path
+        fill="currentColor"
+        d="M13.5 2.2c.4 2.5-.8 4.4-2.3 5.9-1.3 1.3-2.2 2.4-2.2 4.1 0 1.4 1 2.6 2.4 2.8-.6-.8-.8-1.9-.3-2.9.5-1 1.5-1.6 2.1-2.5.9 1.1 1.8 2.3 1.8 3.9 0 2.5-2 4.5-4.5 4.5S6 16 6 13.5c0-3.2 2.1-5.6 4.2-7.7 1.3-1.3 2.5-2.4 3.3-3.6z"
+      />
+    </svg>
+  );
+}
 
 export default function Dashboard({ user }) {
   const [streak, setStreak] = useState(null);
@@ -52,7 +77,9 @@ export default function Dashboard({ user }) {
   }, []);
 
   // Last 8 weeks: the most recent N circles are filled, N = current streak (max 8)
-  const filled = Math.min(streak?.current_count ?? 0, 8);
+  const currentCount = streak?.current_count ?? 0;
+  const tier = getStreakTier(currentCount);
+  const filled = Math.min(currentCount, 8);
   const weeks = Array.from({ length: 8 }, (_, i) => i >= 8 - filled);
 
   return (
@@ -69,8 +96,11 @@ export default function Dashboard({ user }) {
         {/* Streak hero */}
         <section className={`${navy} flex flex-col gap-5 rounded-[28px] p-8 text-white`}>
           <div className="flex items-center gap-2 text-[15px] font-bold text-[#60c1e5]">
-            <Flame size={20} aria-hidden="true" />
-            Your streak
+            <FlameIcon level={loading ? "cold" : tier.level} size={26} />
+            <span>Your streak</span>
+            {!loading && (
+              <span className="text-slate-300 font-medium">· {tier.label}</span>
+            )}
           </div>
           <p className="m-0 flex flex-wrap items-baseline gap-3">
             <span className="text-[clamp(3rem,8vw,5.5rem)] font-extrabold leading-none tracking-tighter">
@@ -98,8 +128,8 @@ export default function Dashboard({ user }) {
             <span className="ml-1.5 text-[13px] text-slate-300">Last 8 weeks</span>
           </div>
           <Link to="/sessions" className={pillButton}>
-              Check your sessions
-             <ArrowRight size={18} aria-hidden="true" />
+            Check your sessions
+            <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </section>
 
@@ -133,7 +163,7 @@ export default function Dashboard({ user }) {
               {loading ? "Loading achievements…" : badges.map((b) => b.name).join(", ") || "None yet."}
             </p>
             <Link to="/achievements" className={pillButton}>
-                 See all badges <ArrowRight size={18} aria-hidden="true" />
+              See all badges <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </article>
 
