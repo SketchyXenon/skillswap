@@ -62,6 +62,7 @@ class AuthTests(BaseTestCase):
     def test_register_creates_user_token_and_streak(self):
         response = self.client.post('/api/auth/register/', {
             'username': 'dan', 'email': 'dan@cot.edu', 'password': 'S3cure-pass!',
+            'password_confirm': 'S3cure-pass!',
             'student_id': '3240990', 'program': self.program.id})
         self.assertEqual(response.status_code, 201)
         self.assertIn('token', response.data)
@@ -96,6 +97,7 @@ class AuthTests(BaseTestCase):
         # every self-registered account is a STUDENT.
         response = self.client.post('/api/auth/register/', {
             'username': 'eve', 'email': 'eve@cot.edu', 'password': 'S3cure-pass!',
+            'password_confirm': 'S3cure-pass!',
             'student_id': '3240991', 'program': self.program.id,
             'role': 'ADMIN'})
         self.assertEqual(response.status_code, 201)
@@ -110,6 +112,7 @@ class AuthTests(BaseTestCase):
 
 def register_payload(**overrides):
     payload = {'username': 'val', 'email': 'val@cot.edu', 'password': 'S3cure-pass!',
+               'password_confirm': 'S3cure-pass!',
                'student_id': '3240777', 'program': None}
     payload.update(overrides)
     return payload
@@ -130,6 +133,21 @@ class ValidationTests(BaseTestCase):
 
     def register(self, **overrides):
         return self.client.post('/api/auth/register/', self.payload | overrides)
+
+    def test_password_confirmation_required_and_must_match(self):
+        missing_payload = self.payload | {'username': 'missingconfirm'}
+        missing_payload.pop('password_confirm')
+        missing = self.client.post('/api/auth/register/', missing_payload)
+        self.assertEqual(missing.status_code, 400)
+        self.assertIn('password_confirm', missing.data)
+
+        mismatch = self.register(password_confirm='Different-pass!')
+        self.assertEqual(mismatch.status_code, 400)
+        self.assertIn('Passwords do not match.', str(mismatch.data))
+        self.assertFalse(User.objects.filter(username='val').exists())
+
+        matching = self.register(username='matchingconfirm')
+        self.assertEqual(matching.status_code, 201)
 
     def test_student_id_scheme_enforced(self):
         bad_ids = {

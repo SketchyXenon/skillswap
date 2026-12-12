@@ -36,6 +36,8 @@ class SkillSerializer(serializers.ModelSerializer):
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, style={'input_type': 'password'})
+    password_confirm = serializers.CharField(
+        write_only=True, style={'input_type': 'password'})
     program = ActiveProgramField(
         queryset=Program.objects.filter(is_active=True))
 
@@ -43,7 +45,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         model = User
         # 'role' is deliberately not bindable (BOPLA): self-registration
         # always creates a STUDENT. Role changes are an admin action.
-        fields = ['username', 'email', 'password', 'student_id',
+        fields = ['username', 'email', 'password', 'password_confirm', 'student_id',
                   'program', 'year_level', 'bio']
         extra_kwargs = {
             'username': {'min_length': 3,
@@ -66,6 +68,13 @@ class RegisterSerializer(serializers.ModelSerializer):
     def validate_password(self, value):
         validate_password(value)
         return value
+
+    def validate(self, attrs):
+        if attrs.get('password') != attrs.get('password_confirm'):
+            raise serializers.ValidationError({
+                'password_confirm': 'Passwords do not match.'})
+        attrs.pop('password_confirm')
+        return attrs
 
     def create(self, validated_data):
         return User.objects.create_user(**validated_data)
