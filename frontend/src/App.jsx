@@ -8,7 +8,17 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import { ArrowUp, Bot, Cpu, DraftingCompass, Laptop, Menu, Moon, Sun, X } from "lucide-react";
+import {
+  ArrowUp,
+  Bot,
+  Cpu,
+  DraftingCompass,
+  Laptop,
+  Menu,
+  Moon,
+  Sun,
+  X,
+} from "lucide-react";
 import { api, getToken, setToken } from "./api.js";
 import {
   btn,
@@ -129,8 +139,15 @@ function Landing() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-brand-deep px-[clamp(1.25rem,5vw,3rem)] py-4 text-white max-lg:grid max-lg:grid-cols-[1fr_auto] max-lg:gap-3 max-lg:px-4 max-lg:py-3">
-        <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="h-10 w-auto text-white max-sm:h-9" />
-        <nav aria-label="Landing page" className="hidden flex-wrap justify-center gap-6 lg:flex">
+        <img
+          src="/brand/skillswap-logo.svg"
+          alt="SkillSwap"
+          className="h-10 w-auto text-white max-sm:h-9"
+        />
+        <nav
+          aria-label="Landing page"
+          className="hidden flex-wrap justify-center gap-6 lg:flex"
+        >
           <a
             className="text-[0.95rem] text-white/80 no-underline hover:text-white"
             href="#cot-programs"
@@ -172,15 +189,24 @@ function Landing() {
         <button
           type="button"
           className="inline-flex size-11 items-center justify-center justify-self-end rounded-xl border border-white/20 bg-white/10 text-white hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white lg:hidden"
-          aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+          aria-label={
+            mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"
+          }
           aria-expanded={mobileMenuOpen}
           aria-controls="landing-mobile-menu"
           onClick={() => setMobileMenuOpen((open) => !open)}
         >
-          {mobileMenuOpen ? <X size={21} aria-hidden="true" /> : <Menu size={21} aria-hidden="true" />}
+          {mobileMenuOpen ? (
+            <X size={21} aria-hidden="true" />
+          ) : (
+            <Menu size={21} aria-hidden="true" />
+          )}
         </button>
         {mobileMenuOpen && (
-          <div id="landing-mobile-menu" className="col-span-2 flex flex-col gap-4 border-t border-white/15 pt-4 lg:hidden">
+          <div
+            id="landing-mobile-menu"
+            className="col-span-2 flex flex-col gap-4 border-t border-white/15 pt-4 lg:hidden"
+          >
             <nav aria-label="Landing page" className="grid gap-1">
               {[
                 ["#cot-programs", "COT Programs"],
@@ -250,7 +276,6 @@ function Landing() {
               </button>
             </NavLink>
           </div>
-
         </div>
 
         <div className="mx-auto w-full max-w-[620px] rounded-t-[14px] border border-b-0 border-white/20 bg-card px-5 py-4 text-left text-ink shadow-mockup max-sm:px-4 max-sm:py-[0.85rem]">
@@ -358,8 +383,12 @@ function Landing() {
       <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-line px-4 py-6 text-center text-[clamp(0.78rem,2vw,0.9rem)] text-muted">
         <span>SkillSwap • CTU Danao College of Technology • © 2026</span>
         <nav aria-label="Legal" className="flex gap-4">
-          <NavLink to="/terms" className="text-muted hover:text-accent">Terms</NavLink>
-          <NavLink to="/privacy" className="text-muted hover:text-accent">Privacy</NavLink>
+          <NavLink to="/terms" className="text-muted hover:text-accent">
+            Terms
+          </NavLink>
+          <NavLink to="/privacy" className="text-muted hover:text-accent">
+            Privacy
+          </NavLink>
         </nav>
       </footer>
     </div>
@@ -414,7 +443,7 @@ function AuthProvider({ children }) {
   };
   const logout = async () => {
     try {
-      await api('/auth/logout/', { method: 'POST' });
+      await api("/auth/logout/", { method: "POST" });
     } catch {
       // Clear this browser's session even if the server cannot be reached.
     } finally {
@@ -423,8 +452,8 @@ function AuthProvider({ children }) {
     }
   };
   const updateUser = async (profile) => {
-    const updatedUser = await api('/auth/me/', {
-      method: 'PATCH',
+    const updatedUser = await api("/auth/me/", {
+      method: "PATCH",
       body: profile,
       confirmed: true,
     });
@@ -433,7 +462,9 @@ function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, register, logout, updateUser }}>
+    <AuthContext.Provider
+      value={{ user, ready, login, register, logout, updateUser }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -485,7 +516,7 @@ function Layout({ children }) {
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
           <ThemeToggleButton />
         </div>
-        <Outlet />
+        {children ?? <Outlet />}
       </main>
     </div>
   );
@@ -495,11 +526,11 @@ function HomeRoute() {
   const { ready, user } = useAuth();
   if (!ready) return <GlobalLoader />;
   if (!user) return <Landing />;
- return (
-  <Layout>
-    <Dashboard />
-  </Layout>
-);
+  return (
+    <Layout>
+      <Dashboard />
+    </Layout>
+  );
 }
 
 function Protected({ children }) {
@@ -510,10 +541,20 @@ function Protected({ children }) {
 
 function GlobalLoader() {
   return (
-    <main className="fixed inset-0 z-[3000] flex min-h-dvh items-center justify-center bg-canvas/95 text-ink backdrop-blur-sm" role="status" aria-live="polite" aria-label="Loading SkillSwap">
+    <main
+      className="fixed inset-0 z-[3000] flex min-h-dvh items-center justify-center bg-canvas/95 text-ink backdrop-blur-sm"
+      role="status"
+      aria-live="polite"
+      aria-label="Loading SkillSwap"
+    >
       <div className="flex items-center gap-3 rounded-xl border border-line bg-card px-5 py-4 shadow-card">
-        <span className="size-6 animate-loader rounded-full border-2 border-line border-t-accent" aria-hidden="true" />
-        <span className="text-sm font-medium text-ink">Loading your workspace</span>
+        <span
+          className="size-6 animate-loader rounded-full border-2 border-line border-t-accent"
+          aria-hidden="true"
+        />
+        <span className="text-sm font-medium text-ink">
+          Loading your workspace
+        </span>
       </div>
     </main>
   );
@@ -524,7 +565,9 @@ function RouteTransitionBuffer() {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     if (reduceMotion) return undefined;
     setVisible(true);
     const timeout = window.setTimeout(() => setVisible(false), 500);
@@ -533,7 +576,12 @@ function RouteTransitionBuffer() {
 
   if (!visible) return null;
   return (
-    <div className="route-buffer" role="status" aria-label="Loading page" aria-live="polite">
+    <div
+      className="route-buffer"
+      role="status"
+      aria-label="Loading page"
+      aria-live="polite"
+    >
       <span className="sr-only">Loading page...</span>
     </div>
   );
@@ -545,8 +593,12 @@ function RoleProtected({ role, children }) {
     return (
       <section className="mx-auto max-w-2xl rounded-xl border border-line bg-card p-6">
         <h1>Workspace unavailable</h1>
-        <p className={muted}>Your account does not have access to this workspace.</p>
-        <NavLink to="/" className="font-semibold text-accent">Return to dashboard</NavLink>
+        <p className={muted}>
+          Your account does not have access to this workspace.
+        </p>
+        <NavLink to="/" className="font-semibold text-accent">
+          Return to dashboard
+        </NavLink>
       </section>
     );
   }
@@ -566,7 +618,9 @@ function BackToTop() {
   if (!visible) return null;
 
   const scrollToTop = () => {
-    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
     window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
   };
 
@@ -588,54 +642,66 @@ export default function App() {
     <ThemeProvider>
       <AuthProvider>
         <>
-        <RouteTransitionBuffer />
-        <Routes>
-          <Route path="/" element={<HomeRoute />} />
-          <Route path="/welcome" element={<Landing />} />
-          <Route path="/terms" element={<TermsPage />} />
-          <Route path="/privacy" element={<PrivacyPage />} />
-          <Route
-            path="/login"
-            element={
-              <>
-                <ThemeToggleButton floating />
-                <Login />
-              </>
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <>
-                <ThemeToggleButton floating />
-                <Register />
-              </>
-            }
-          />
-          {<Route element={<Protected><Layout /></Protected>}></Route>}
-         <Route
-            path="*"
-            element={
-              <Layout>
-                <Routes>
-                  <Route path="/offers" element={<Protected><Offers /></Protected>} />
-                  <Route path="/needs" element={<Protected><Needs /></Protected>} />
-                  <Route path="/matches" element={<Protected><Matches /></Protected>} />
-                  <Route path="/requests" element={<Protected><Requests /></Protected>} />
-                  <Route path="/sessions" element={<Protected><Sessions /></Protected>} />
-                  <Route path="/achievements" element={<Protected><Achievements /></Protected>} />
-                  <Route path="/profile" element={<Protected><Profile /></Protected>} />
-                  <Route path="/instructor" element={<Protected><RoleProtected role="INSTRUCTOR"><InstructorWorkspace /></RoleProtected></Protected>} />
-                  <Route path="/admin" element={<Protected><RoleProtected role="ADMIN"><AdminWorkspace /></RoleProtected></Protected>} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-              </Layout>
-            }
-          />
-        </Routes>
-        <BackToTop />
+          <RouteTransitionBuffer />
+          <Routes>
+            <Route path="/" element={<HomeRoute />} />
+            <Route path="/welcome" element={<Landing />} />
+            <Route path="/terms" element={<TermsPage />} />
+            <Route path="/privacy" element={<PrivacyPage />} />
+            <Route
+              path="/login"
+              element={
+                <>
+                  <ThemeToggleButton floating />
+                  <Login />
+                </>
+              }
+            />
+            <Route
+              path="/register"
+              element={
+                <>
+                  <ThemeToggleButton floating />
+                  <Register />
+                </>
+              }
+            />
+            <Route
+              element={
+                <Protected>
+                  <Layout />
+                </Protected>
+              }
+            >
+              <Route path="/offers" element={<Offers />} />
+              <Route path="/needs" element={<Needs />} />
+              <Route path="/matches" element={<Matches />} />
+              <Route path="/requests" element={<Requests />} />
+              <Route path="/sessions" element={<Sessions />} />
+              <Route path="/achievements" element={<Achievements />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route
+                path="/instructor"
+                element={
+                  <RoleProtected role="INSTRUCTOR">
+                    <InstructorWorkspace />
+                  </RoleProtected>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <RoleProtected role="ADMIN">
+                    <AdminWorkspace />
+                  </RoleProtected>
+                }
+              />
+            </Route>
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+          <BackToTop />
         </>
       </AuthProvider>
-    </ThemeProvider>  
+    </ThemeProvider>
   );
 }
