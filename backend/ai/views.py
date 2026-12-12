@@ -62,10 +62,19 @@ class AIStatusView(AIView):
     """Lets the frontend show or hide AI buttons without a failing call."""
 
     def get(self, request):
-        enabled = bool(settings.AI_API_KEY)
-        return Response({'enabled': enabled,
-                         'model': settings.AI_MODEL if enabled else None,
-                         'mock_fallback': bool(settings.AI_MOCK_FALLBACK)})
+        chat_enabled = bool(settings.AI_API_KEY)
+        embedding_enabled = bool(
+            (settings.AI_API_KEY and settings.AI_EMBEDDING_MODEL) or
+            settings.EMBEDDING_API_URL)
+        return Response({
+            # Keep `enabled` for existing clients; it means chat is configured.
+            'enabled': chat_enabled,
+            'chat_enabled': chat_enabled,
+            'model': settings.AI_MODEL if chat_enabled else None,
+            'embedding_enabled': embedding_enabled,
+            'matching_mode': 'provider' if embedding_enabled else 'local',
+            'mock_fallback': bool(settings.AI_MOCK_FALLBACK),
+        })
 
 
 class DescriptionDraftView(AIView):

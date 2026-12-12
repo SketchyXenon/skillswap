@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.contrib.auth.hashers import make_password
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
@@ -83,6 +84,21 @@ class AuthTests(BaseTestCase):
         me = self.client.get('/api/auth/me/')
         self.assertEqual(me.data['username'], 'ana')
         self.assertIn('streak', me.data)
+
+    def test_failed_login_is_generic_and_hashes_missing_username(self):
+        expected = 'That username or password doesn’t look right. Check your details and try again.'
+        with mock.patch('django.contrib.auth.base_user.make_password',
+                        wraps=make_password) as password_hash:
+            missing = self.client.post('/api/auth/token/', {
+                'username': 'unknown-user', 'password': 'wrong-password'})
+        wrong_password = self.client.post('/api/auth/token/', {
+            'username': 'ana', 'password': 'wrong-password'})
+
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(wrong_password.status_code, 400)
+        self.assertIn(expected, str(missing.data))
+        self.assertEqual(str(missing.data), str(wrong_password.data))
+        password_hash.assert_called_once()
 
     def test_register_throttled_after_burst(self):
         # Regression: registration uses the tighter 'auth' scope, so an

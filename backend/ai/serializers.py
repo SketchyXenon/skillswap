@@ -4,7 +4,7 @@ from rest_framework import serializers
 
 from core.models import Skill
 
-NOTES_MAX = 300
+NOTES_MAX = 500
 
 
 class DescriptionDraftSerializer(serializers.Serializer):

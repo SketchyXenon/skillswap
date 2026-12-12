@@ -11,6 +11,10 @@ from .models import (Achievement, Program, Recommendation, Review, Skill,
 
 class ActiveProgramField(serializers.PrimaryKeyRelatedField):
     """Accept stable program codes and legacy numeric IDs at registration."""
+    default_error_messages = {
+        'does_not_exist': 'Choose a program from the list.',
+        'incorrect_type': 'Choose a program from the list.',
+    }
 
     def to_internal_value(self, data):
         queryset = self.get_queryset()
@@ -91,7 +95,10 @@ class UserSerializer(serializers.ModelSerializer):
 
 class SkillOfferSerializer(serializers.ModelSerializer):
     skill = SkillSerializer(read_only=True)
-    skill_id = serializers.PrimaryKeyRelatedField(queryset=Skill.objects.all(), write_only=True, source='skill')
+    skill_id = serializers.PrimaryKeyRelatedField(
+        queryset=Skill.objects.all(), write_only=True, source='skill',
+        error_messages={'does_not_exist': 'Choose a skill from the list.',
+                        'incorrect_type': 'Choose a skill from the list.'})
     user = serializers.StringRelatedField(read_only=True)
 
     class Meta:
@@ -126,7 +133,10 @@ class SkillOfferSerializer(serializers.ModelSerializer):
 
 class SkillNeedSerializer(serializers.ModelSerializer):
     skill = SkillSerializer(read_only=True)
-    skill_id = serializers.PrimaryKeyRelatedField(queryset=Skill.objects.all(), write_only=True, source='skill')
+    skill_id = serializers.PrimaryKeyRelatedField(
+        queryset=Skill.objects.all(), write_only=True, source='skill',
+        error_messages={'does_not_exist': 'Choose a skill from the list.',
+                        'incorrect_type': 'Choose a skill from the list.'})
 
     class Meta:
         model = SkillNeed
@@ -166,9 +176,13 @@ class SwapRequestSerializer(serializers.ModelSerializer):
 
 class SwapRequestCreateSerializer(serializers.ModelSerializer):
     requested_offer_id = serializers.PrimaryKeyRelatedField(
-        queryset=SkillOffer.objects.filter(is_active=True), write_only=True)
+        queryset=SkillOffer.objects.filter(is_active=True), write_only=True,
+        error_messages={'does_not_exist': 'Choose an available offer from the list.',
+                        'incorrect_type': 'Choose an available offer from the list.'})
     offered_offer_id = serializers.PrimaryKeyRelatedField(
-        queryset=SkillOffer.objects.all(), write_only=True)
+        queryset=SkillOffer.objects.all(), write_only=True,
+        error_messages={'does_not_exist': 'Choose one of your offers from the list.',
+                        'incorrect_type': 'Choose one of your offers from the list.'})
 
     class Meta:
         model = SwapRequest
@@ -241,7 +255,7 @@ class SwapSessionSerializer(serializers.ModelSerializer):
         # A reschedule into the past would instantly make the session stale.
         if value <= timezone.now():
             raise serializers.ValidationError(
-                'scheduled_at must be in the future.')
+                'Choose a session date and time in the future.')
         return value
 
 
@@ -249,7 +263,9 @@ class ReviewSerializer(serializers.ModelSerializer):
     reviewer = serializers.StringRelatedField(read_only=True)
     reviewee = serializers.StringRelatedField(read_only=True)
     session = serializers.PrimaryKeyRelatedField(
-        queryset=SwapSession.objects.select_related('swap_request'))
+        queryset=SwapSession.objects.select_related('swap_request'),
+        error_messages={'does_not_exist': 'Choose a valid session.',
+                        'incorrect_type': 'Choose a valid session.'})
 
     class Meta:
         model = Review
@@ -262,7 +278,7 @@ class ReviewSerializer(serializers.ModelSerializer):
 
     def validate_rating(self, value):
         if not 1 <= value <= 5:
-            raise serializers.ValidationError('Rating must be between 1 and 5.')
+            raise serializers.ValidationError('Choose a rating from 1 to 5 stars.')
         return value
 
 

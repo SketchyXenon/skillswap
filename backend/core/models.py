@@ -63,6 +63,7 @@ class User(AbstractUser):
                     MaxValueValidator(YEAR_LEVEL_MAX,
                                       f'Year level cannot exceed {YEAR_LEVEL_MAX}.')])
     bio = models.TextField(blank=True, max_length=BIO_MAX)
+    recommendations_generated_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = 'users'
