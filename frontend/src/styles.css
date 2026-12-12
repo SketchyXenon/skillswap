@@ -255,3 +255,24 @@
     animation: none;
   }
 }
+
+/* Achievement Status */
+.badge-needs-session {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--status-warning-bg);
+  border-radius: 999px;
+  background: var(--status-warning-bg);
+  color: var(--status-warning-ink);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.session-hint {
+  margin-top: 0.65rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.5;
+}

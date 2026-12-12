@@ -1,17 +1,21 @@
+
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../App.jsx";
 import { api } from "../api.js";
 import { Error, Field } from "../components/ui.jsx";
+import { card, muted } from "../components/ui.jsx";
 
 const registerField =
   "flex flex-col gap-[7px] text-[0.9rem] font-semibold text-ink";
+
 const registerControl =
   "w-full rounded-[9px] border-auth-input px-3.5 py-[11px] text-[0.95rem] focus:border-auth-focus focus:shadow-[0_0_0_3px_rgba(37,99,235,0.13)]";
+
 const registerBtn =
   "mt-[5px] w-full cursor-pointer rounded-[9px] bg-brand px-3 py-3 text-base font-semibold text-white transition-[opacity,transform] duration-200 hover:-translate-y-px hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed";
+
 const registerMuted = `${muted} mt-[5px] mb-0 text-center text-[0.9rem] text-[#647089]`;
-import { card, muted } from "../components/ui.jsx";
 
 const FALLBACK_PROGRAMS = [
   { id: 1, code: "BSIT", name: "Information Technology" },
@@ -38,7 +42,9 @@ export default function Register() {
     year_level: "",
     bio: "",
   });
+
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -61,12 +67,27 @@ export default function Register() {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setSuccess("");
+
     try {
       await register({
         ...form,
         year_level: form.year_level ? Number(form.year_level) : null,
       });
-      navigate("/");
+
+      setSuccess(
+        "Account created successfully! Please log in to continue."
+      );
+
+      setTimeout(() => {
+        navigate("/login", {
+          state: {
+            message: "Account created successfully! Please log in to continue.",
+            email: form.email,
+          },
+        });
+      }, 1500);
+
     } catch (err) {
       setError(err);
     } finally {
@@ -80,11 +101,18 @@ export default function Register() {
       <h1 className="mb-6 text-center text-[clamp(1.7rem,4vw,2.2rem)] text-white max-sm:text-[1.6rem]">
         Create your account
       </h1>
+
       <form
         onSubmit={submit}
         className={`${card} flex w-full max-w-[560px] flex-col gap-4 rounded-2xl p-[clamp(1.5rem,4vw,2.5rem)] shadow-register max-sm:p-5`}
       >
         <Error error={error} />
+
+        {success && (
+          <div className="rounded-lg border border-success bg-success px-4 py-3 text-sm font-medium text-success-ink">
+            {success}
+          </div>
+        )}
 
         <Field className={registerField} label="Username">
           <input
@@ -110,6 +138,7 @@ export default function Register() {
             className={registerControl}
             type="password"
             value={form.password}
+            minLength={8}
             required
             onChange={set("password")}
           />
@@ -135,6 +164,7 @@ export default function Register() {
             <option value="">
               {programsLoading ? "Loading programs..." : "Choose a program"}
             </option>
+
             {programs.map((p) => (
               <option key={p.code} value={p.code}>
                 {p.code} - {p.name}
@@ -163,9 +193,14 @@ export default function Register() {
           />
         </Field>
 
-        <button type="submit" className={registerBtn} disabled={busy}>
-          {busy ? "Creating..." : "Register"}
+        <button
+          type="submit"
+          className={registerBtn}
+          disabled={busy || !!success}
+        >
+          {busy ? "Creating..." : success ? "Account Created!" : "Register"}
         </button>
+
         <p className={registerMuted}>
           Already registered? <Link to="/login">Log in</Link>
         </p>
