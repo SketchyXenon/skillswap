@@ -395,9 +395,7 @@ function AuthProvider({ children }) {
     setUser(await api("/auth/me/"));
   };
   const register = async (form) => {
-    const data = await api("/auth/register/", { method: "POST", body: form });
-    setToken(data.token);
-    setUser(data.user);
+    await api("/auth/register/", { method: "POST", body: form });
   };
   const logout = () => {
     setToken(null);

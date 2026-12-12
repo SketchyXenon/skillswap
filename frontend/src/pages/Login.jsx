@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App.jsx'
 import { Error, Field } from '../components/ui.jsx'
 import { authControl, btnPrimaryFull, muted } from '../components/ui.jsx'
@@ -7,7 +7,8 @@ import { authControl, btnPrimaryFull, muted } from '../components/ui.jsx'
 export default function Login() {
   const { login } = useAuth()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ username: '', password: '' })
+  const location = useLocation()
+  const [form, setForm] = useState({ username: location.state?.username ?? '', password: '' })
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [capsLockOn, setCapsLockOn] = useState(false) //caps lock state
@@ -72,6 +73,11 @@ export default function Login() {
           </div>
 
           <form onSubmit={submit} className="grid gap-4">
+            {location.state?.registrationSuccess && (
+              <p className="mb-0 rounded-lg border border-success-ink/20 bg-success px-4 py-3 text-sm font-medium text-success-ink" role="status">
+                Account created. Log in with your username and password.
+              </p>
+            )}
             <Error error={error} />
 
             <Field label="Username">

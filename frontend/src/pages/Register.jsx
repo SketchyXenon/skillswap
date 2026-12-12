@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CircleHelp } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../App.jsx";
@@ -7,10 +7,12 @@ import { card, Error, muted } from "../components/ui.jsx";
 
 const registerField =
   "flex flex-col gap-[7px] text-[0.9rem] font-semibold text-ink";
+
 const registerControl =
   "w-full min-w-0 rounded-[9px] border-auth-input px-3.5 py-[11px] text-[0.95rem] placeholder:text-muted/75 focus:border-auth-focus focus:shadow-[0_0_0_3px_rgba(37,99,235,0.13)]";
 const registerBtn =
   "mt-[5px] w-full cursor-pointer rounded-[9px] bg-brand px-3 py-3 text-base font-semibold text-white transition-[opacity,transform] duration-200 hover:-translate-y-px hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed";
+
 const registerMuted = `${muted} mt-[5px] mb-0 text-center text-[0.9rem] text-[#647089]`;
 
 const FALLBACK_PROGRAMS = [
@@ -102,12 +104,15 @@ export default function Register() {
     username: "",
     email: "",
     password: "",
+    password_confirm: "",
     student_id: "",
     program: "",
     year_level: "",
     bio: "",
   });
+
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -130,17 +135,29 @@ export default function Register() {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setSuccess("");
+
+    if (form.password !== form.password_confirm) {
+      setError(new Error("Passwords do not match."));
+      setBusy(false);
+      return;
+    }
+
     try {
       await register({
         ...form,
         year_level: form.year_level ? Number(form.year_level) : null,
       });
-      navigate("/login", {
-        replace: true,
-        state: { registrationSuccess: true, username: form.username },
-      });
+      setSuccess("Your account was created successfully. Redirecting to log in…");
+      window.setTimeout(() => {
+        navigate("/login", {
+          replace: true,
+          state: { registrationSuccess: true, username: form.username },
+        });
+      }, 900);
     } catch (err) {
       setError(err);
+    } finally {
       setBusy(false);
     }
   };
@@ -158,6 +175,11 @@ export default function Register() {
         onSubmit={submit}
         className={`${card} grid w-full max-w-[560px] grid-cols-1 gap-x-5 gap-y-4 rounded-2xl p-[clamp(1rem,4vw,2.5rem)] shadow-register md:grid-cols-2`}
       >
+        {success && (
+          <p className="mb-0 rounded-lg border border-success-ink/20 bg-success px-4 py-3 text-sm font-medium text-success-ink md:col-span-2" role="status">
+            {success}
+          </p>
+        )}
         <Error error={error} className="md:col-span-2" />
 
         <RegistrationField id="register-username" label="Username">
@@ -201,6 +223,20 @@ export default function Register() {
           />
         </RegistrationField>
 
+        <RegistrationField id="register-password-confirm" label="Confirm password" hint="Enter the same password again to make sure there are no typing mistakes.">
+          <input
+            id="register-password-confirm"
+            className={registerControl}
+            type="password"
+            value={form.password_confirm}
+            autoComplete="new-password"
+            minLength={8}
+            placeholder="Re-enter your password"
+            required
+            onChange={set("password_confirm")}
+          />
+        </RegistrationField>
+
         <RegistrationField id="register-student-id" label="Student ID" hint="Enter your 7-digit CTU student ID. It must start with 32.">
           <input
             id="register-student-id"
@@ -228,6 +264,7 @@ export default function Register() {
             <option value="">
               {programsLoading ? "Loading programs..." : "Choose a program"}
             </option>
+
             {programs.map((p) => (
               <option key={p.code} value={p.code}>
                 {p.code} - {p.name}
