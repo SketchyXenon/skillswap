@@ -449,13 +449,6 @@ function Layout({ children }) {
           </div>
         </div>
         {children}
-        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm text-muted">
-          <span>SkillSwap • CTU Danao College of Technology</span>
-          <nav aria-label="Legal" className="flex gap-4">
-            <NavLink to="/terms" className="text-muted hover:text-accent">Terms</NavLink>
-            <NavLink to="/privacy" className="text-muted hover:text-accent">Privacy</NavLink>
-          </nav>
-        </footer>
       </main>
     </div>
   );

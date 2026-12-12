@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Card, Error, Field } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, Field } from '../components/ui.jsx'
 import { btnDanger, btnPrimary, btnPrimaryFull, controlLg, grid, gridLg, listItem, muted, row, tagDefault, tagInactive } from '../components/ui.jsx'
 
 const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
@@ -12,6 +12,7 @@ export default function Offers() {
   const [form, setForm] = useState({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
   const [error, setError] = useState(null)
   const [showSuccess, setShowSuccess] = useState(false) /*replace the noticetype with modal*/
+  const [confirmAction, setConfirmAction] = useState(null)
 
   const load = useCallback(() => {
     Promise.all([api('/offers/'), api('/offers/?mine=1'), api('/skills/')])
@@ -37,7 +38,7 @@ export default function Offers() {
   const toggleActive = async (offer) => {
     setError(null)
     try {
-      await api(`/offers/${offer.id}/`, { method: 'PATCH', body: { is_active: !offer.is_active } })
+      await api(`/offers/${offer.id}/`, { method: 'PATCH', body: { is_active: !offer.is_active }, confirmed: true })
       load()
     } catch (err) {
       setError(err)
@@ -47,7 +48,7 @@ export default function Offers() {
   const removeOffer = async (offer) => {
     setError(null)
     try {
-      await api(`/offers/${offer.id}/`, { method: 'DELETE' })
+      await api(`/offers/${offer.id}/`, { method: 'DELETE', confirmed: true })
       load()
     } catch (err) {
       setError(err)
@@ -97,8 +98,20 @@ export default function Offers() {
                 <p className={muted}>{o.description}</p>
               </div>
               <div className={`${row} w-full justify-between`}>
-                <button className={btnPrimary} onClick={() => toggleActive(o)}>{o.is_active ? 'Deactivate' : 'Activate'}</button>
-                <button className={btnDanger} onClick={() => removeOffer(o)}>Delete</button>
+                <button className={btnPrimary} onClick={() => setConfirmAction({
+                  title: `${o.is_active ? 'Deactivate' : 'Activate'} this offer?`,
+                  description: o.is_active
+                    ? `${o.skill.name} will stop appearing in matching until you activate it again.`
+                    : `${o.skill.name} will become visible in matching again.`,
+                  confirmText: o.is_active ? 'Deactivate offer' : 'Activate offer',
+                  run: () => toggleActive(o),
+                })}>{o.is_active ? 'Deactivate' : 'Activate'}</button>
+                <button className={btnDanger} onClick={() => setConfirmAction({
+                  title: 'Delete this offer?',
+                  description: `“${o.skill.name}” will be permanently removed from your offers.`,
+                  confirmText: 'Delete offer',
+                  run: () => removeOffer(o),
+                })}>Delete</button>
               </div>
             </div>
           ))}
@@ -132,6 +145,18 @@ export default function Offers() {
           </div>
         </div>
       )}
+      <ConfirmActionDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title}
+        description={confirmAction?.description}
+        confirmText={confirmAction?.confirmText}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const run = confirmAction?.run
+          setConfirmAction(null)
+          run?.()
+        }}
+      />
     </>
   )
 }

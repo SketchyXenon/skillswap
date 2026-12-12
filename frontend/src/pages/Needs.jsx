@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Card, Error, Field } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, Field } from '../components/ui.jsx'
 import { btnDanger, btnPrimary, grid, listItem, muted } from '../components/ui.jsx'
 
 export default function Needs() {
@@ -9,6 +9,7 @@ export default function Needs() {
   const [form, setForm] = useState({ skill_id: '', description: '' })
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
+  const [needToDelete, setNeedToDelete] = useState(null)
 
   const load = useCallback(() => {
     Promise.all([api('/needs/?mine=1'), api('/skills/')])
@@ -34,7 +35,7 @@ export default function Needs() {
   const removeNeed = async (need) => {
     setError(null)
     try {
-      await api(`/needs/${need.id}/`, { method: 'DELETE' })
+      await api(`/needs/${need.id}/`, { method: 'DELETE', confirmed: true })
       load()
     } catch (err) {
       setError(err)
@@ -73,11 +74,23 @@ export default function Needs() {
                 <strong>{n.skill.name}</strong>
                 <p className={muted}>{n.description || 'No description.'}</p>
               </div>
-              <button className={btnDanger} onClick={() => removeNeed(n)}>Delete</button>
+              <button className={btnDanger} onClick={() => setNeedToDelete(n)}>Delete</button>
             </div>
           ))}
         </Card>
       </div>
+      <ConfirmActionDialog
+        open={Boolean(needToDelete)}
+        title="Delete this learning need?"
+        description={needToDelete ? `“${needToDelete.skill.name}” will be removed from your needs and matching profile.` : ''}
+        confirmText="Delete need"
+        onCancel={() => setNeedToDelete(null)}
+        onConfirm={() => {
+          const need = needToDelete
+          setNeedToDelete(null)
+          if (need) removeNeed(need)
+        }}
+      />
     </>
   )
 }

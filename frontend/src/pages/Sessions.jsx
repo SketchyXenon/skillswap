@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Card, Error, Field } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, Field } from '../components/ui.jsx'
 import { btnDanger, btnPrimary, grid, muted, row, tagDefault, tagInactive, tagOk, tagWarning } from '../components/ui.jsx'
 
 export default function Sessions() {
@@ -9,6 +9,7 @@ export default function Sessions() {
   const [review, setReview] = useState({ rating: '5', comment: '' })
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
+  const [confirmAction, setConfirmAction] = useState(null)
 
   const load = useCallback(async () => {
     setError(null)
@@ -26,7 +27,7 @@ export default function Sessions() {
   const patch = async (session, body) => {
     setError(null)
     try {
-      await api(`/sessions/${session.id}/`, { method: 'PATCH', body })
+      await api(`/sessions/${session.id}/`, { method: 'PATCH', body, confirmed: true })
       setNotice('Session updated.')
       load()
     } catch (err) {
@@ -37,7 +38,7 @@ export default function Sessions() {
   const act = async (session, action) => {
     setError(null)
     try {
-      const data = await api(`/sessions/${session.id}/${action}/`, { method: 'POST' })
+      await api(`/sessions/${session.id}/${action}/`, { method: 'POST', confirmed: true })
       setNotice(action === 'done'
         ? 'Session done. Your streak and achievements were updated.'
         : 'Session cancelled.')
@@ -53,6 +54,7 @@ export default function Sessions() {
       await api('/reviews/', {
         method: 'POST',
         body: { session: session.id, rating: Number(review.rating), comment: review.comment },
+        confirmed: true,
       })
       setReviewing(null)
       setReview({ rating: '5', comment: '' })
@@ -79,14 +81,33 @@ export default function Sessions() {
               <p><strong>{s.direction === 'REQUESTER_TEACHES' ? swap.requester : swap.receiver}</strong> teaches {s.direction === 'REQUESTER_TEACHES' ? swap.offered_offer.skill.name : swap.requested_offer.skill.name}</p>
               <p className={muted}>{new Date(s.scheduled_at).toLocaleString()} - {s.duration_mins} mins {s.location ? `at ${s.location}` : ''}</p>
               {s.status === 'SCHEDULED' && (
-                <form className="flex flex-col gap-2" onSubmit={(e) => { e.preventDefault(); patch(s, { scheduled_at: new Date(e.target.elements.when.value).toISOString() }) }}>
+                <form className="flex flex-col gap-2" onSubmit={(e) => {
+                  e.preventDefault()
+                  const scheduledAt = new Date(e.target.elements.when.value).toISOString()
+                  setConfirmAction({
+                    title: 'Save this session time?',
+                    description: `The session will be rescheduled to ${new Date(scheduledAt).toLocaleString()}.`,
+                    confirmText: 'Save new time',
+                    run: () => patch(s, { scheduled_at: scheduledAt }),
+                  })
+                }}>
                   <Field label="Reschedule">
                     <input type="datetime-local" name="when" defaultValue={s.scheduled_at.slice(0, 16)} />
                   </Field>
                   <div className={row}>
                     <button className={btnPrimary} type="submit">Save time</button>
-                    <button type="button" className={btnDanger} onClick={() => act(s, 'cancel')}>Cancel session</button>
-                    <button type="button" className={btnPrimary} onClick={() => act(s, 'done')}>Mark done</button>
+                    <button type="button" className={btnDanger} onClick={() => setConfirmAction({
+                      title: 'Cancel this session?',
+                      description: 'This session will be marked cancelled for both participants. This cannot be undone.',
+                      confirmText: 'Cancel session',
+                      run: () => act(s, 'cancel'),
+                    })}>Cancel session</button>
+                    <button type="button" className={btnPrimary} onClick={() => setConfirmAction({
+                      title: 'Mark this session complete?',
+                      description: 'This records the session as completed and updates both participants’ streaks and achievements.',
+                      confirmText: 'Mark complete',
+                      run: () => act(s, 'done'),
+                    })}>Mark done</button>
                   </div>
                 </form>
               )}
@@ -102,7 +123,12 @@ export default function Sessions() {
                         <textarea rows={2} value={review.comment} onChange={(e) => setReview({ ...review, comment: e.target.value })} />
                       </Field>
                       <div className={row}>
-                        <button className={btnPrimary} onClick={() => submitReview(s)}>Submit review</button>
+                        <button className={btnPrimary} onClick={() => setConfirmAction({
+                          title: 'Submit this review?',
+                          description: 'Your rating and comment will be saved as feedback for your partner.',
+                          confirmText: 'Submit review',
+                          run: () => submitReview(s),
+                        })}>Submit review</button>
                         <button className={btnPrimary} onClick={() => setReviewing(null)}>Close</button>
                       </div>
                     </div>
@@ -113,6 +139,18 @@ export default function Sessions() {
           )
         })}
       </div>
+      <ConfirmActionDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title}
+        description={confirmAction?.description}
+        confirmText={confirmAction?.confirmText}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          const run = confirmAction?.run
+          setConfirmAction(null)
+          run?.()
+        }}
+      />
     </>
   )
 }

@@ -14,9 +14,13 @@ function unpage(data) {
   return Array.isArray(data) ? data : (data.results ?? data);
 }
 
-export async function api(path, { method = "GET", body } = {}) {
+export async function api(path, { method = "GET", body, confirmed = false } = {}) {
   const headers = {};
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const requestBody = confirmed
+    ? { ...(body && typeof body === "object" && !Array.isArray(body) ? body : {}), confirm_action: true }
+    : body;
+  if (requestBody !== undefined) headers["Content-Type"] = "application/json";
+  if (confirmed) headers["X-Confirm-Action"] = "true";
   const token = getToken();
   if (token) headers["Authorization"] = `Token ${token}`;
   const response = await fetch(
@@ -24,7 +28,7 @@ export async function api(path, { method = "GET", body } = {}) {
     {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: requestBody === undefined ? undefined : JSON.stringify(requestBody),
     },
   );
   let data = {};

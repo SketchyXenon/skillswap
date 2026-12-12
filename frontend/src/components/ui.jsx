@@ -1,4 +1,5 @@
 // Small shared building blocks used by several pages.
+import { useEffect, useRef } from 'react'
 
 // Class strings shared by more than one page.
 export const muted = 'text-muted'
@@ -66,5 +67,51 @@ export function Field({ label, className = field, children }) {
       <span>{label}</span>
       {children}
     </label>
+  )
+}
+
+export function ConfirmActionDialog({
+  open,
+  title,
+  description,
+  confirmText = 'Confirm',
+  onConfirm,
+  onCancel,
+}) {
+  const confirmButton = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const previousFocus = document.activeElement
+    confirmButton.current?.focus()
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') onCancel()
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape)
+      previousFocus?.focus?.()
+    }
+  }, [open, onCancel])
+
+  if (!open) return null
+
+  return (
+    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/60 p-4 backdrop-blur-[2px] animate-modal-fade">
+      <section
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-action-title"
+        aria-describedby="confirm-action-description"
+        className="w-full max-w-[440px] rounded-2xl border border-line bg-card p-6 text-ink shadow-modal animate-modal-pop"
+      >
+        <h2 id="confirm-action-title" className="mb-2 mt-0 text-xl font-semibold">{title}</h2>
+        <p id="confirm-action-description" className={`${muted} mb-6 mt-0 leading-relaxed`}>{description}</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className={btnSecondary} onClick={onCancel}>Go back</button>
+          <button type="button" ref={confirmButton} className={btnDanger} onClick={onConfirm}>{confirmText}</button>
+        </div>
+      </section>
+    </div>
   )
 }
