@@ -11,7 +11,6 @@ import {
   Sparkles,
   Trophy,
 } from "lucide-react";
-import { useAuth } from "../App.jsx";
 import { api } from "../api.js";
 import { Error, muted } from "../components/ui.jsx";
 
@@ -31,7 +30,6 @@ const actions = [
 ];
 
 export default function Dashboard() {
-  const { user } = useAuth();
   const [streak, setStreak] = useState(null);
   const [badges, setBadges] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -61,7 +59,7 @@ export default function Dashboard() {
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 text-4xl font-extrabold tracking-tight">
-          Welcome, {user.username}
+          Welcome back
         </h1>
       </header>
 

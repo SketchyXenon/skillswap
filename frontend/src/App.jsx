@@ -442,10 +442,30 @@ function Layout({ children }) {
     <div className="flex min-h-screen bg-canvas text-ink">
       <Sidebar
         footer={
-          <div className="flex flex-col items-start gap-2 border-t border-white/15 pt-4">
+          <div className="flex w-full flex-col gap-3 border-t border-white/15 pt-4">
+            <NavLink
+              to="/profile"
+              title="View your profile"
+              className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-white no-underline hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <span
+                aria-hidden="true"
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-bold text-accent-ink"
+              >
+                {user?.username?.[0]?.toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-semibold">
+                  {user?.username}
+                </span>
+                <span className="block truncate text-xs text-slate-300">
+                  {user?.role?.toLowerCase()}
+                </span>
+              </span>
+            </NavLink>
             <button
               type="button"
-              className={btnPrimary}
+              className={`${btnPrimary} w-full`}
               onClick={async () => {
                 await logout();
                 navigate("/login");
@@ -459,15 +479,6 @@ function Layout({ children }) {
       <main className={`${page} min-w-0 flex-1`}>
         <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
           <ThemeToggleButton />
-          <div className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-1 pr-3.5 text-sm font-semibold text-ink">
-            <span
-              aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-full bg-accent font-bold text-accent-ink"
-            >
-              {user?.username?.[0]?.toUpperCase()}
-            </span>
-            {user?.username}
-          </div>
         </div>
         {children}
       </main>
