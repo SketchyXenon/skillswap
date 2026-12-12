@@ -19,7 +19,7 @@ export default function Profile() {
           <h3>Progress</h3>
           <p className="m-0 text-[clamp(1.8rem,6vw,2.6rem)] font-bold">{streak?.current_count ?? 0}<span className={muted}> week streak</span></p>
           <p className={muted}>Longest streak: {streak?.longest_count ?? 0} weeks</p>
-          <button className={btnPrimary} onClick={logout}>Log out</button>
+          <button className={btnPrimary} onClick={() => { void logout() }}>Log out</button>
         </section>
       </div>
     </>

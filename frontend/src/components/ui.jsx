@@ -15,6 +15,22 @@ export const grid =
 export const gridLg =
   'grid grid-cols-[repeat(auto-fit,minmax(min(440px,100%),1fr))] gap-[clamp(1.25rem,3vw,2rem)]'
 
+export function SkeletonGrid({ count = 3, className = '' }) {
+  return (
+    <div className={`${grid} ${className}`} role="status" aria-busy="true" aria-label="Loading content">
+      <span className="sr-only">Loading content</span>
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className={`${cardBox} animate-pulse motion-reduce:animate-none`} aria-hidden="true">
+          <span className="mb-4 block h-5 w-2/3 rounded bg-line" />
+          <span className="mb-2 block h-3 w-full rounded bg-line/70" />
+          <span className="mb-2 block h-3 w-5/6 rounded bg-line/70" />
+          <span className="mt-5 block h-9 w-28 rounded-lg bg-line/70" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export const row = 'flex flex-wrap items-center gap-2'
 export const listItem = 'flex gap-3 border-b border-line py-2 last:border-b-0'
 
@@ -56,7 +72,14 @@ export function Card({ title, titleClass = '', className = '', children, footer 
 }
 
 export function Error({ error, className = '' }) {
-  return error ? <p className={`${errorAlert} ${className}`}>{error.message}</p> : null
+  if (!error) return null
+  return (
+    <div className={`${errorAlert} ${className}`} role="alert" aria-live="assertive">
+      <p className="mb-1 mt-0 font-semibold">{error.title || 'Unable to complete this action'}</p>
+      <p className="mb-1 mt-0 font-normal">{error.message}</p>
+      {error.nextStep && <p className="mb-0 mt-2 font-normal">{error.nextStep}</p>}
+    </div>
+  )
 }
 
 const field = 'flex flex-col gap-[0.2rem] text-[0.9rem] text-muted dark:text-ink'

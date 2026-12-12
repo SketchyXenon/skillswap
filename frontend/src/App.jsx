@@ -397,14 +397,26 @@ function AuthProvider({ children }) {
       body: { username, password },
     });
     setToken(data.token);
-    setUser(await api("/auth/me/"));
+    try {
+      setUser(await api("/auth/me/"));
+    } catch (error) {
+      setToken(null);
+      setUser(null);
+      throw error;
+    }
   };
   const register = async (form) => {
     await api("/auth/register/", { method: "POST", body: form });
   };
-  const logout = () => {
-    setToken(null);
-    setUser(null);
+  const logout = async () => {
+    try {
+      await api('/auth/logout/', { method: 'POST' });
+    } catch {
+      // Clear this browser's session even if the server cannot be reached.
+    } finally {
+      setToken(null);
+      setUser(null);
+    }
   };
 
   return (
@@ -425,8 +437,8 @@ function Layout({ children }) {
             <button
               type="button"
               className={btnPrimary}
-              onClick={() => {
-                logout();
+              onClick={async () => {
+                await logout();
                 navigate("/login");
               }}
             >

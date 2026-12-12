@@ -1,13 +1,14 @@
 
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Card, Error } from '../components/ui.jsx'
+import { Card, Error, SkeletonGrid } from '../components/ui.jsx'
 import { grid, muted, tagInactive, tagOk } from '../components/ui.jsx'
 
 export default function Achievements() {
   const [badges, setBadges] = useState([])
   const [streak, setStreak] = useState(null)
   const [error, setError] = useState(null)
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
   Promise.all([api('/achievements/'), api('/streak/')])
@@ -16,6 +17,7 @@ export default function Achievements() {
       setStreak(streakData)
     })
     .catch(setError)
+    .finally(() => setLoading(false))
 }, [])
 
 return (
@@ -23,14 +25,17 @@ return (
   <h1>Achievements</h1>
 
   <p className={muted}>
-  Streak: {streak?.current_count ?? 0} current weeks,{' '}
-  {streak?.longest_count ?? 0} best.
+  {loading ? 'Loading progress…' : <>Streak: {streak?.current_count ?? 0} current weeks,{' '}
+  {streak?.longest_count ?? 0} best.</>}
   Complete at least one session per week to keep the streak alive.
   </p>
 
   <Error error={error} />
 
-  <div className={`${grid} mt-4 mb-8`}>
+  {loading && <SkeletonGrid count={3} className="mt-4 mb-8" />}
+  {!loading && !error && badges.length === 0 && <p className={muted}>No achievements are available yet.</p>}
+
+  {!loading && <div className={`${grid} mt-4 mb-8`}>
     {badges.map((badge) => {
       const needsSession = !badge.earned_at &&
       ['SESSION', 'SESSIONS', 'COMPLETED_SESSIONS'].includes(
@@ -68,7 +73,7 @@ return (
             </Card>
           )
         })}
-      </div>
+      </div>}
     </>
   )
 }
