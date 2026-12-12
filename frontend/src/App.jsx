@@ -55,6 +55,7 @@ import Sessions from "./pages/Sessions.jsx";
 import Achievements from "./pages/Achievements.jsx";
 import Profile from "./pages/Profile.jsx";
 import InstructorWorkspace from "./workspaces/instructor/InstructorWorkspace.jsx";
+import InstructorRegister from "./workspaces/instructor/InstructorRegister.jsx";
 import AdminWorkspace from "./workspaces/administrator/AdminWorkspace.jsx";
 import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
 import Sidebar from "./components/Sidebar.jsx";
@@ -531,6 +532,8 @@ function HomeRoute() {
   const { ready, user } = useAuth();
   if (!ready) return <GlobalLoader />;
   if (!user) return <Landing />;
+  if (user.role === "INSTRUCTOR") return <Navigate to="/instructor" replace />;
+  if (user.role === "ADMIN") return <Navigate to="/admin" replace />;
   return (
     <Layout>
       <Dashboard user={user} />
@@ -668,6 +671,17 @@ export default function App() {
                 <>
                   <ThemeToggleButton floating />
                   <Register />
+                </>
+              }
+            />
+            <Route
+              path="/register/instructor"
+              element={
+                <>
+                  <ThemeToggleButton floating />
+                  <main className={page}>
+              <InstructorRegister />
+                  </main>
                 </>
               }
             />
