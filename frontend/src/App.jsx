@@ -122,9 +122,7 @@ function Landing() {
   return (
     <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 bg-brand-deep px-[clamp(1.25rem,5vw,3rem)] py-4 text-white max-sm:px-4 max-sm:py-3">
-        <span className="text-[clamp(1.1rem,3vw,1.4rem)] font-bold text-white">
-          SkillSwap
-        </span>
+        <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="h-10 w-auto" />
         <nav className="flex gap-6 max-sm:hidden">
           <a
             className="text-[0.95rem] text-white/80 no-underline hover:text-white"

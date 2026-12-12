@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../App.jsx'
 import { Error, Field } from '../components/ui.jsx'
-import { authControl, brandBadge, btnPrimaryFull, muted } from '../components/ui.jsx'
+import { authControl, btnPrimaryFull, muted } from '../components/ui.jsx'
 
 export default function Login() {
   const { login } = useAuth()
@@ -46,7 +46,7 @@ export default function Login() {
       <div className="grid min-h-[600px] w-full max-w-[1060px] overflow-hidden rounded-[20px] border border-line bg-card shadow-card-lg md:grid-cols-2">
         {/* Left Brand Panel */}
         <section className="flex flex-col justify-start bg-brand px-10 py-12 text-white max-md:px-7 max-md:py-8">
-          <div className={brandBadge}>SkillSwap</div>
+          <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="mb-6 h-10 w-auto self-start" />
           <h1 className="mb-3.5 text-[2rem] leading-[1.2] text-white">Teach one skill, learn another.</h1>
           <p className="mb-7 text-[0.96rem] leading-[1.6] text-white/[0.88]">
             Connect with peers, trade knowledge, and track your learning sessions in one place.

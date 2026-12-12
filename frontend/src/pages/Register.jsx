@@ -76,6 +76,7 @@ export default function Register() {
 
   return (
     <main className="flex min-h-screen w-full flex-col items-center justify-center bg-brand-deep px-5 py-10 max-sm:px-4 max-sm:py-6">
+      <img src="/brand/skillswap-logo.svg" alt="SkillSwap" className="mb-5 h-10 w-auto" />
       <h1 className="mb-6 text-center text-[clamp(1.7rem,4vw,2.2rem)] text-white max-sm:text-[1.6rem]">
         Create your account
       </h1>
