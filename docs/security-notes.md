@@ -30,6 +30,11 @@ the known gaps. Read this before adding an endpoint.
 - Function level checks are explicit per action: accept and decline are
   receiver only, cancel is requester only, and each validates the current
   status before mutating.
+- Edits and deletes for offers, needs and sessions, review submission, and
+  swap/session state actions require `X-Confirm-Action: true`. The UI asks for confirmation
+  first; the API rejects missing acknowledgements. This guards against
+  accidental submissions, while authentication and object permissions remain
+  the actual security boundary.
 - Mass assignment is prevented by explicit serializer field allowlists: the
   user, status, embedding, similarity_score and earned_at fields are never
   client settable.

@@ -6,6 +6,14 @@ Base URL: /api. All endpoints require a token header unless marked public:
 Authorization: Token <key>
 ```
 
+Edits and deletes for offers, needs and sessions, review submission, and
+swap/session state actions (accept, decline, cancel, done) require an explicit
+acknowledgement: send `X-Confirm-Action: true` or include
+`"confirm_action": true` in the JSON body. The frontend sends the acknowledgement
+only after the user confirms. It does not replace authentication or object-level
+authorization. An offer linked to swap history returns 409 if deletion is blocked;
+deactivate that offer instead.
+
 Get a token at /api/auth/token/ or at registration. List endpoints for
 viewsets are paginated (page=1, page_size=20 default): responses have
 count, next, previous and results. Custom APIViews return plain arrays.
@@ -32,10 +40,10 @@ count, next, previous and results. Custom APIViews return plain arrays.
 |---|---|---|
 | GET /api/offers/ | token | Active offers from everyone. Filters: ?mine=1, ?skill=<id>. |
 | POST /api/offers/ | token | Create your offer. Body: skill_id, description, level (BEGINNER, INTERMEDIATE, ADVANCED), availability. One offer per skill per user. |
-| GET, PATCH, DELETE /api/offers/{id}/ | token | Read, edit or delete. Only the owner can write. PATCH is_active to pause an offer. |
+| GET, PATCH, DELETE /api/offers/{id}/ | token | Read, edit or delete. Only the owner can write. PATCH is_active to pause an offer. PATCH and DELETE require `X-Confirm-Action: true`. |
 | GET /api/needs/?mine=1 | token | Your needs (add ?skill= to filter). |
 | POST /api/needs/ | token | Create a need. Body: skill_id, description. |
-| GET, PATCH, DELETE /api/needs/{id}/ | token | Owner only for writes. |
+| GET, PATCH, DELETE /api/needs/{id}/ | token | Owner only for writes; PATCH and DELETE require `X-Confirm-Action: true`. |
 
 Writing an offer or need generates its embedding automatically.
 
@@ -94,25 +102,25 @@ and reply text are not stored.
 |---|---|---|
 | POST /api/swap-requests/ | token | Body: requested_offer_id (their offer), offered_offer_id (your offer), message. Rules: cannot request your own offer, offered offer must be yours and active, one pending request per target offer. |
 | GET /api/swap-requests/{id}/ | token | Detail, visible only to the requester or receiver. |
-| POST /api/swap-requests/{id}/accept/ | token | Receiver only, PENDING only. Creates two sessions. |
-| POST /api/swap-requests/{id}/decline/ | token | Receiver only, PENDING only. |
-| POST /api/swap-requests/{id}/cancel/ | token | Requester only, PENDING or ACCEPTED with no completed sessions. Cancels scheduled sessions too. |
+| POST /api/swap-requests/{id}/accept/ | token | Receiver only, PENDING only. Creates two sessions. Requires `X-Confirm-Action: true`. |
+| POST /api/swap-requests/{id}/decline/ | token | Receiver only, PENDING only. Requires `X-Confirm-Action: true`. |
+| POST /api/swap-requests/{id}/cancel/ | token | Requester only, PENDING or ACCEPTED with no completed sessions. Cancels scheduled sessions too. Requires `X-Confirm-Action: true`. |
 
 ## Sessions
 
 | Method and path | Auth | Purpose |
 |---|---|---|
 | GET /api/sessions/ | token | Sessions of your swaps. |
-| GET, PATCH /api/sessions/{id}/ | token | Participants only. PATCH only while SCHEDULED: scheduled_at, duration_mins, location. |
-| POST /api/sessions/{id}/done/ | token | Participant. Marks DONE, updates both streaks, awards badges, completes the swap request when both directions are done. |
-| POST /api/sessions/{id}/cancel/ | token | Participant, SCHEDULED only. |
+| GET, PATCH /api/sessions/{id}/ | token | Participants only. PATCH only while SCHEDULED: scheduled_at, duration_mins, location. PATCH requires `X-Confirm-Action: true`. |
+| POST /api/sessions/{id}/done/ | token | Participant. Marks DONE, updates both streaks, awards badges, completes the swap request when both directions are done. Requires `X-Confirm-Action: true`. |
+| POST /api/sessions/{id}/cancel/ | token | Participant, SCHEDULED only. Requires `X-Confirm-Action: true`. |
 
 ## Reviews
 
 | Method and path | Auth | Purpose |
 |---|---|---|
 | GET /api/reviews/?box=written or received | token | Your written or received reviews. |
-| POST /api/reviews/ | token | Body: session, rating (1 to 5), comment. Rules: you took part, session is DONE, reviewee is your partner, one review per session per reviewer. |
+| POST /api/reviews/ | token | Body: session, rating (1 to 5), comment. Rules: you took part, session is DONE, reviewee is your partner, one review per session per reviewer. Requires `X-Confirm-Action: true`. |
 
 ## Gamification
 
