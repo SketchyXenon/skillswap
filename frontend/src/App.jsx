@@ -53,6 +53,7 @@ import Profile from "./pages/Profile.jsx";
 import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import InstructorWorkspace from "./workspaces/instructor/InstructorWorkspace.jsx";
+import InstructorRegister from "./workspaces/instructor/instructorRegister.jsx";
 import AdminWorkspace from "./workspaces/administrator/AdminWorkspace.jsx";
 
 const iconText = {
