@@ -8,8 +8,9 @@ import {
   Calendar,
   Trophy,
   User,
-  GraduationCap,
   ShieldCheck,
+  LayoutDashboard,
+  BookOpen,
 } from 'lucide-react';
 
 const mainNav = [
@@ -23,15 +24,25 @@ const mainNav = [
   { to: '/profile',      label: 'Profile',      Icon: User },
 ];
 
+// Instructors share this sidebar but only see the tools they can use:
+// no Offers, Needs, Matches or Achievements.
+const instructorNav = [
+  { to: '/instructor',          label: 'Dashboard', Icon: LayoutDashboard },
+  { to: '/instructor/requests', label: 'Requests',  Icon: ArrowLeftRight },
+  { to: '/instructor/sessions', label: 'Sessions',  Icon: Calendar },
+  { to: '/instructor/skills',   label: 'Skills',    Icon: BookOpen },
+  { to: '/profile',             label: 'Profile',   Icon: User },
+];
+
 const linkBase =
   'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[14px] font-semibold no-underline transition-colors';
 
 export default function Sidebar({ footer, user }) {
-  const roleNav = user?.role === 'INSTRUCTOR'
-    ? [{ to: '/instructor', label: 'Instructor', Icon: GraduationCap }]
+  const items = user?.role === 'INSTRUCTOR'
+    ? instructorNav
     : user?.role === 'ADMIN'
-      ? [{ to: '/admin', label: 'Admin', Icon: ShieldCheck }]
-      : [];
+      ? [...mainNav, { to: '/admin', label: 'Admin', Icon: ShieldCheck }]
+      : mainNav;
 
   return (
     <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white">
@@ -43,11 +54,11 @@ export default function Sidebar({ footer, user }) {
 
       <nav aria-label="Main">
         <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-          {[...mainNav, ...roleNav].map(({ to, label, Icon }) => (
+          {items.map(({ to, label, Icon }) => (
             <li key={to}>
               <NavLink
                 to={to}
-                end={to === '/'}
+                end
                 className={({ isActive }) =>
                   isActive
                     ? `${linkBase} bg-white text-[#061826] dark:bg-white/15 dark:text-white`
