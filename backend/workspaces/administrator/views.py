@@ -1,7 +1,10 @@
 """Role-gated, paginated record management for application administrators."""
-from django.db.models import Q
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.db.models import BooleanField, ForeignKey, Q
 from django.db.models.deletion import ProtectedError
 from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -36,6 +39,7 @@ class AdminRecordViewSet(RequireExplicitConfirmationMixin,
     search_fields = ()
     ordering_fields = ('id',)
     filter_fields = ()
+    confirmation_actions = RequireExplicitConfirmationMixin.confirmation_actions | {'bulk'}
 
     def get_queryset(self):
         qs = self.queryset.all()
@@ -48,6 +52,20 @@ class AdminRecordViewSet(RequireExplicitConfirmationMixin,
         for field in self.filter_fields:
             value = self.request.query_params.get(field)
             if value is not None:
+                model_field = self.queryset.model._meta.get_field(field.removesuffix('_id'))
+                try:
+                    if isinstance(model_field, BooleanField):
+                        boolean_values = {'true': True, '1': True,
+                                          'false': False, '0': False}
+                        if value.lower() not in boolean_values:
+                            raise DjangoValidationError('Use true or false.')
+                        value = boolean_values[value.lower()]
+                    elif isinstance(model_field, ForeignKey):
+                        value = model_field.target_field.to_python(value)
+                    else:
+                        value = model_field.to_python(value)
+                except (DjangoValidationError, ValueError, TypeError):
+                    raise ValidationError({field: 'Choose a valid filter value.'})
                 qs = qs.filter(**{field: value})
         ordering = self.request.query_params.get('ordering', '-id')
         if ordering.removeprefix('-') in self.ordering_fields:
@@ -55,11 +73,67 @@ class AdminRecordViewSet(RequireExplicitConfirmationMixin,
         return qs
 
     def destroy(self, request, *args, **kwargs):
+        if request.data.get('confirm_delete_id') != str(kwargs.get('pk')):
+            raise ValidationError({
+                'confirm_delete_id': 'Confirm the exact record identifier in the final delete step.'})
         try:
-            return super().destroy(request, *args, **kwargs)
+            with transaction.atomic():
+                if self.queryset.model is User:
+                    list(User.objects.filter(role=User.Role.ADMIN, is_active=True)
+                         .order_by('pk').select_for_update().values_list('pk', flat=True))
+                return super().destroy(request, *args, **kwargs)
         except ProtectedError:
             return Response({'detail': 'This record is linked to existing data and cannot be deleted.'},
                             status=status.HTTP_409_CONFLICT)
+
+    def perform_destroy(self, instance):
+        if isinstance(instance, User):
+            if instance.pk == self.request.user.pk:
+                raise ValidationError({'detail': 'You cannot delete your own administrator account.'})
+            if (instance.role == User.Role.ADMIN and instance.is_active and
+                    not User.objects.filter(role=User.Role.ADMIN, is_active=True)
+                    .exclude(pk=instance.pk).exists()):
+                raise ValidationError({'detail': 'Keep at least one active administrator account.'})
+        instance.delete()
+
+    @action(detail=False, methods=['post'])
+    def bulk(self, request):
+        ids = request.data.get('ids')
+        operation = request.data.get('operation')
+        is_active = request.data.get('is_active')
+        if not isinstance(ids, list) or not ids or len(ids) > 100:
+            raise ValidationError({'ids': 'Choose between 1 and 100 records.'})
+        if any(isinstance(value, bool) or not str(value).isdecimal() for value in ids):
+            raise ValidationError({'ids': 'Every record identifier must be a positive integer.'})
+        normalized_ids = [int(value) for value in ids]
+        if any(value <= 0 for value in normalized_ids) or len(set(normalized_ids)) != len(normalized_ids):
+            raise ValidationError({'ids': 'Identifiers must be positive and unique.'})
+        if operation != 'set_active' or not isinstance(is_active, bool):
+            raise ValidationError({'operation': 'Choose a supported activation change.'})
+        if self.queryset.model not in {User, Program, SkillOffer}:
+            raise ValidationError({'operation': 'Batch activation is unavailable for this record type.'})
+        with transaction.atomic():
+            queryset = self.get_queryset().model.objects.filter(pk__in=normalized_ids)
+            if self.queryset.model is User:
+                # Serialize all bulk administrator-role changes so two requests
+                # cannot concurrently remove the last active administrator.
+                list(User.objects.filter(role=User.Role.ADMIN, is_active=True)
+                     .order_by('pk').select_for_update().values_list('pk', flat=True))
+            records = list(queryset.order_by('pk').select_for_update())
+            if len(records) != len(normalized_ids):
+                raise ValidationError({'ids': 'Some selected records no longer exist. Refresh and try again.'})
+            if self.queryset.model is User:
+                if not is_active and any(record.pk == request.user.pk for record in records):
+                    raise ValidationError({'ids': 'You cannot deactivate your own account.'})
+                active_admins = User.objects.filter(role=User.Role.ADMIN, is_active=True)
+                selected_admins = {record.pk for record in records
+                                   if record.role == User.Role.ADMIN and record.is_active}
+                remaining = active_admins.exclude(pk__in=selected_admins).count()
+                if not is_active and remaining == 0:
+                    raise ValidationError({'ids': 'Keep at least one active administrator account.'})
+            updated = queryset.update(is_active=is_active)
+        return Response({'updated': updated, 'ids': normalized_ids,
+                         'is_active': is_active})
 
 
 class AdminUserViewSet(AdminRecordViewSet):
@@ -69,8 +143,33 @@ class AdminUserViewSet(AdminRecordViewSet):
     ordering_fields = ('id', 'username', 'email', 'role')
     filter_fields = ('role', 'is_active', 'program_id')
 
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            locked_admin_ids = list(User.objects.filter(role=User.Role.ADMIN, is_active=True)
+                                    .order_by('pk').select_for_update()
+                                    .values_list('pk', flat=True))
+            current = User.objects.select_for_update().get(pk=serializer.instance.pk)
+            role = serializer.validated_data.get('role', current.role)
+            is_active = serializer.validated_data.get('is_active', current.is_active)
+            removes_admin = current.role == User.Role.ADMIN and (
+                role != User.Role.ADMIN or is_active is False)
+            if (removes_admin and current.is_active and
+                    not User.objects.filter(role=User.Role.ADMIN, is_active=True)
+                    .exclude(pk=current.pk).exists()):
+                raise ValidationError({'role': 'Keep at least one active administrator account.'})
+            if current.pk == self.request.user.pk and (
+                    role != current.role or is_active is False):
+                raise ValidationError({'detail': 'You cannot change or deactivate your own administrator account.'})
+            serializer.instance = current
+            serializer.save()
 
-class AdminProgramViewSet(AdminRecordViewSet):
+
+class AdminCatalogViewSet(mixins.CreateModelMixin, AdminRecordViewSet):
+    """Catalog rows can be created; workflow records remain update/delete only."""
+    confirmation_actions = AdminRecordViewSet.confirmation_actions | {'create'}
+
+
+class AdminProgramViewSet(AdminCatalogViewSet):
     queryset = Program.objects.all()
     serializer_class = AdminProgramSerializer
     search_fields = ('code', 'name')
@@ -78,7 +177,7 @@ class AdminProgramViewSet(AdminRecordViewSet):
     filter_fields = ('is_active',)
 
 
-class AdminSkillViewSet(AdminRecordViewSet):
+class AdminSkillViewSet(AdminCatalogViewSet):
     queryset = Skill.objects.select_related('program')
     serializer_class = AdminSkillSerializer
     search_fields = ('name', 'category', 'program__code')
@@ -148,7 +247,7 @@ class AdminSessionViewSet(AdminRecordViewSet):
     filter_fields = ('status',)
 
 
-class AdminAchievementViewSet(AdminRecordViewSet):
+class AdminAchievementViewSet(AdminCatalogViewSet):
     queryset = Achievement.objects.all()
     serializer_class = AdminAchievementSerializer
     search_fields = ('code', 'name', 'description')

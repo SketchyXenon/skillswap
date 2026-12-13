@@ -517,6 +517,10 @@ class RecommendationCacheTests(BaseTestCase):
         refresh_recommendations(self.bert)
         Recommendation.objects.filter(user=self.bert).update(
             generated_at=timezone.now() - timedelta(seconds=120))
+        # The user-level timestamp is now the authoritative TTL marker, so age
+        # it alongside cached rows to represent an actually stale cache.
+        User.objects.filter(pk=self.bert.pk).update(
+            recommendations_generated_at=timezone.now() - timedelta(seconds=120))
         self.auth(self.bert)
         self.client.get('/api/recommendations/')  # stale -> refresh
         ages = [(timezone.now() - r.generated_at).total_seconds()

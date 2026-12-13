@@ -1,0 +1,305 @@
+from datetime import timedelta
+from unittest import mock
+
+from django.test import TestCase
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from core.models import (Program, Review, Skill, SkillNeed, SkillOffer,
+                         SwapRequest, SwapSession, User)
+
+
+class AdminRecordEditTests(TestCase):
+    def setUp(self):
+        self.program = Program.objects.create(code='ART', name='Arts')
+        self.other_program = Program.objects.create(code='SCI', name='Science')
+        self.admin = User.objects.create_user(
+            username='admin', email='admin@example.test', password='AdminPass!234',
+            student_id='3240101', role='ADMIN', program=self.program)
+        self.student = User.objects.create_user(
+            username='student', email='student@example.test', password='StudentPass!234',
+            student_id='3240102', program=self.program)
+        self.skill = Skill.objects.create(name='Drawing', program=self.program)
+        self.offer = SkillOffer.objects.create(
+            user=self.student, skill=self.skill,
+            description='I teach practical drawing basics.')
+        self.need = SkillNeed.objects.create(
+            user=self.student, skill=self.skill,
+            description='I want to learn sketching and shading.')
+        self.swap = SwapRequest.objects.create(
+            requester=self.student, receiver=self.admin,
+            offered_offer=self.offer, requested_offer=self.offer,
+            message='Initial request')
+        self.session = SwapSession.objects.create(
+            swap_request=self.swap, direction=SwapSession.Direction.REQUESTER_TEACHES,
+            scheduled_at=timezone.now() + timedelta(days=5))
+        self.review = Review.objects.create(
+            session=self.session, reviewer=self.student, reviewee=self.admin,
+            rating=4, comment='Good lesson')
+        self.client = APIClient()
+        self.client.force_authenticate(self.admin)
+
+    def patch(self, path, data):
+        return self.client.patch(path, data, format='json',
+                                 HTTP_X_CONFIRM_ACTION='true')
+
+    def test_admin_edits_program_and_searches_records(self):
+        response = self.patch(f'/api/admin/programs/{self.program.pk}/',
+                              {'name': 'Fine Arts'})
+        self.assertEqual(response.status_code, 200)
+        self.program.refresh_from_db()
+        self.assertEqual(self.program.name, 'Fine Arts')
+        listing = self.client.get('/api/admin/programs/?search=Fine&ordering=name')
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.data['count'], 1)
+        self.assertEqual(listing.data['results'][0]['name'], 'Fine Arts')
+
+    def test_empty_and_unchanged_patch_payloads_are_rejected(self):
+        cases = [
+            (f'/api/admin/programs/{self.program.pk}/', {}),
+            (f'/api/admin/programs/{self.program.pk}/', {'name': self.program.name}),
+            (f'/api/admin/offers/{self.offer.pk}/', {'description': self.offer.description}),
+            (f'/api/admin/reviews/{self.review.pk}/', {'rating': self.review.rating}),
+            (f'/api/admin/swap-requests/{self.swap.pk}/', {'message': self.swap.message}),
+            (f'/api/admin/users/{self.student.pk}/', {'role': self.student.role}),
+        ]
+        for path, payload in cases:
+            with self.subTest(path=path, payload=payload):
+                response = self.patch(path, payload)
+                self.assertEqual(response.status_code, 400)
+                self.assertIn('No changes detected', str(response.data))
+
+    def test_session_partial_update_validates_merged_schedule_and_duration(self):
+        self.session.duration_mins = 300
+        self.session.save(update_fields=['duration_mins'])
+        invalid_duration = self.patch(f'/api/admin/sessions/{self.session.pk}/', {
+            'location': 'New room'})
+        self.assertEqual(invalid_duration.status_code, 400)
+        self.session.duration_mins = 60
+        self.session.scheduled_at = timezone.now() - timedelta(minutes=1)
+        self.session.save(update_fields=['duration_mins', 'scheduled_at'])
+        invalid_date = self.patch(f'/api/admin/sessions/{self.session.pk}/', {
+            'location': 'Another room'})
+        self.assertEqual(invalid_date.status_code, 400)
+
+    def test_catalog_create_permissions_and_required_relations(self):
+        unconfirmed_program = self.client.post('/api/admin/programs/', {
+            'code': 'MUS', 'name': 'Music'}, format='json')
+        self.assertEqual(unconfirmed_program.status_code, 400)
+        program = self.client.post('/api/admin/programs/', {
+            'code': 'MUS', 'name': 'Music'}, format='json',
+            HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(program.status_code, 201)
+        missing_program = self.client.post('/api/admin/skills/', {
+            'name': 'Piano', 'category': 'Music'}, format='json',
+            HTTP_X_CONFIRM_ACTION='true')
+        created_skill = self.client.post('/api/admin/skills/', {
+            'name': 'Piano', 'category': 'Music', 'program_id': self.program.pk},
+            format='json', HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(missing_program.status_code, 400)
+        self.assertEqual(created_skill.status_code, 201)
+        workflow_create = self.client.post('/api/admin/offers/', {}, format='json')
+        self.assertEqual(workflow_create.status_code, 405)
+
+    def test_bulk_activation_is_confirmed_bounded_and_atomic(self):
+        second_user = User.objects.create_user(
+            username='second', email='second@example.test', password='TestPass!234',
+            student_id='3240191', program=self.program, is_active=False)
+        missing_confirmation = self.client.post('/api/admin/users/bulk/', {
+            'ids': [self.student.pk], 'operation': 'set_active', 'is_active': False},
+            format='json')
+        self.assertEqual(missing_confirmation.status_code, 400)
+        activated = self.client.post('/api/admin/users/bulk/', {
+            'ids': [self.student.pk, second_user.pk],
+            'operation': 'set_active', 'is_active': True}, format='json',
+            HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(activated.status_code, 200)
+        self.assertEqual(activated.data['updated'], 2)
+        self.assertTrue(User.objects.filter(pk__in=[self.student.pk, second_user.pk],
+                                            is_active=True).count() == 2)
+
+    def test_bulk_invalid_missing_duplicate_self_and_last_admin_cases(self):
+        cases = [
+            ({'ids': [], 'operation': 'set_active', 'is_active': False}, 400),
+            ({'ids': [self.student.pk, self.student.pk], 'operation': 'set_active', 'is_active': False}, 400),
+            ({'ids': [999999], 'operation': 'set_active', 'is_active': False}, 400),
+            ({'ids': [self.admin.pk], 'operation': 'set_active', 'is_active': False}, 400),
+            ({'ids': [self.admin.pk], 'operation': 'delete', 'is_active': False}, 400),
+        ]
+        for payload, expected in cases:
+            response = self.client.post('/api/admin/users/bulk/', payload,
+                                        format='json', HTTP_X_CONFIRM_ACTION='true')
+            self.assertEqual(response.status_code, expected)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+    def test_bulk_updates_are_all_or_nothing_when_any_id_is_stale(self):
+        second = User.objects.create_user(
+            username='batch2', email='batch2@example.test', password='TestPass!234',
+            student_id='3240192', program=self.program, is_active=False)
+        response = self.client.post('/api/admin/users/bulk/', {
+            'ids': [self.student.pk, second.pk, 999999],
+            'operation': 'set_active', 'is_active': True}, format='json',
+            HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(response.status_code, 400)
+        self.student.refresh_from_db()
+        second.refresh_from_db()
+        self.assertTrue(self.student.is_active)
+        self.assertFalse(second.is_active)
+
+    def test_bulk_limit_and_role_are_enforced(self):
+        too_many = self.client.post('/api/admin/users/bulk/', {
+            'ids': list(range(1, 102)), 'operation': 'set_active', 'is_active': False},
+            format='json', HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(too_many.status_code, 400)
+        self.client.force_authenticate(self.student)
+        forbidden = self.client.post('/api/admin/users/bulk/', {
+            'ids': [self.student.pk], 'operation': 'set_active', 'is_active': False},
+            format='json', HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(forbidden.status_code, 403)
+
+    def test_repeated_admin_changes_cannot_remove_last_active_admin(self):
+        other_admin = User.objects.create_user(
+            username='race-admin', email='race-admin@example.test', password='AdminPass!234',
+            student_id='3240193', role='ADMIN', program=self.program)
+        first = self.patch(f'/api/admin/users/{other_admin.pk}/', {'is_active': False})
+        stale_second = self.patch(f'/api/admin/users/{self.admin.pk}/', {'is_active': False})
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(stale_second.status_code, 400)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+        self.assertEqual(User.objects.filter(role='ADMIN', is_active=True).count(), 1)
+
+    def test_list_is_paginated_sorted_and_filters_active_users(self):
+        User.objects.create_user(
+            username='inactive', email='inactive@example.test', password='TestPass!234',
+            student_id='3240103', program=self.program, is_active=False)
+        listing = self.client.get('/api/admin/users/?is_active=false&ordering=username')
+        self.assertEqual(listing.status_code, 200)
+        self.assertEqual(listing.data['count'], 1)
+        self.assertEqual(listing.data['results'][0]['username'], 'inactive')
+        for number in range(25):
+            Program.objects.create(code=f'P{number:02}', name=f'Program {number:02}')
+        expected_program_count = Program.objects.count()
+        second_page = self.client.get('/api/admin/programs/?page=2&ordering=code')
+        self.assertEqual(second_page.status_code, 200)
+        self.assertEqual(second_page.data['count'], expected_program_count)
+        self.assertEqual(len(second_page.data['results']), expected_program_count - 20)
+
+    def test_account_edit_and_self_protection(self):
+        response = self.patch(f'/api/admin/users/{self.student.pk}/', {
+            'program_id': self.other_program.pk, 'year_level': 2, 'role': 'INSTRUCTOR'})
+        self.assertEqual(response.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.program, self.other_program)
+        self.assertEqual(self.student.role, 'INSTRUCTOR')
+        blocked = self.patch(f'/api/admin/users/{self.admin.pk}/', {'role': 'STUDENT'})
+        self.assertEqual(blocked.status_code, 400)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.role, 'ADMIN')
+
+    @mock.patch('workspaces.administrator.views._create_embedding', return_value=[0.1, 0.2])
+    def test_offer_and_need_edits_refresh_embeddings(self, embedding):
+        offer = self.patch(f'/api/admin/offers/{self.offer.pk}/', {
+            'description': 'I teach structured drawing and shading exercises.'})
+        need = self.patch(f'/api/admin/needs/{self.need.pk}/', {
+            'description': 'I want to learn portrait drawing and shading techniques.'})
+        self.assertEqual(offer.status_code, 200)
+        self.assertEqual(need.status_code, 200)
+        self.offer.refresh_from_db()
+        self.need.refresh_from_db()
+        self.assertEqual(self.offer.embedding, [0.1, 0.2])
+        self.assertEqual(self.need.embedding, [0.1, 0.2])
+        self.assertEqual(embedding.call_count, 2)
+
+    def test_review_and_request_content_edit_does_not_change_workflow(self):
+        review = self.patch(f'/api/admin/reviews/{self.review.pk}/',
+                            {'rating': 5, 'comment': 'Updated review'})
+        request = self.patch(f'/api/admin/swap-requests/{self.swap.pk}/', {
+            'message': 'Updated note', 'status': 'COMPLETED'})
+        self.assertEqual(review.status_code, 200)
+        self.assertEqual(request.status_code, 200)
+        self.review.refresh_from_db()
+        self.swap.refresh_from_db()
+        self.assertEqual(self.review.rating, 5)
+        self.assertEqual(self.swap.message, 'Updated note')
+        self.assertEqual(self.swap.status, 'PENDING')
+
+    def test_session_reschedule_and_past_time_rejected(self):
+        next_time = timezone.now() + timedelta(days=9)
+        response = self.patch(f'/api/admin/sessions/{self.session.pk}/', {
+            'scheduled_at': next_time.isoformat(), 'duration_mins': 90})
+        self.assertEqual(response.status_code, 200)
+        past = self.patch(f'/api/admin/sessions/{self.session.pk}/', {
+            'scheduled_at': (timezone.now() - timedelta(days=1)).isoformat()})
+        self.assertEqual(past.status_code, 400)
+        self.session.status = SwapSession.Status.DONE
+        self.session.save(update_fields=['status'])
+        completed = self.patch(f'/api/admin/sessions/{self.session.pk}/', {
+            'location': 'Changed'})
+        self.assertEqual(completed.status_code, 400)
+
+    def test_non_admin_and_missing_confirmation_are_rejected(self):
+        self.client.force_authenticate(self.student)
+        denied = self.patch(f'/api/admin/programs/{self.program.pk}/', {'name': 'Nope'})
+        self.assertEqual(denied.status_code, 403)
+        self.client.force_authenticate(self.admin)
+        unconfirmed = self.client.patch(f'/api/admin/programs/{self.program.pk}/',
+                                        {'name': 'Nope'}, format='json')
+        self.assertEqual(unconfirmed.status_code, 400)
+
+    def test_self_deactivation_and_deletion_are_rejected(self):
+        deactivation = self.patch(f'/api/admin/users/{self.admin.pk}/', {'is_active': False})
+        deletion = self.client.delete(f'/api/admin/users/{self.admin.pk}/',
+                                      {'confirm_delete_id': str(self.admin.pk)}, format='json',
+                                      HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(deactivation.status_code, 400)
+        self.assertEqual(deletion.status_code, 400)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.is_active)
+
+    def test_self_is_protected_and_other_admin_can_be_removed_when_actor_remains(self):
+        demotion = self.patch(f'/api/admin/users/{self.admin.pk}/', {'role': 'INSTRUCTOR'})
+        self.assertEqual(demotion.status_code, 400)
+        second_admin = User.objects.create_user(
+            username='admin2', email='admin2@example.test', password='AdminPass!234',
+            student_id='3240104', role='ADMIN', program=self.program)
+        deletion = self.client.delete(f'/api/admin/users/{second_admin.pk}/',
+                                      {'confirm_delete_id': str(second_admin.pk)}, format='json',
+                                      HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(deletion.status_code, 204)
+        self.assertFalse(User.objects.filter(pk=second_admin.pk).exists())
+        self.assertTrue(User.objects.filter(pk=self.admin.pk, is_active=True).exists())
+
+    def test_unknown_boolean_filter_returns_bad_request(self):
+        response = self.client.get('/api/admin/users/?is_active=sometimes')
+        self.assertEqual(response.status_code, 400)
+        malformed_id = self.client.get('/api/admin/users/?program_id=not-a-number')
+        self.assertEqual(malformed_id.status_code, 400)
+
+    def test_invalid_edits_and_unconfirmed_delete_are_rejected(self):
+        invalid_user = self.patch(f'/api/admin/users/{self.student.pk}/', {'year_level': 5})
+        invalid_offer = self.patch(f'/api/admin/offers/{self.offer.pk}/', {'description': 'short'})
+        invalid_need = self.patch(f'/api/admin/needs/{self.need.pk}/', {'description': 'tiny'})
+        self.assertEqual(invalid_user.status_code, 400)
+        self.assertEqual(invalid_offer.status_code, 400)
+        self.assertEqual(invalid_need.status_code, 400)
+        unconfirmed = self.client.delete(f'/api/admin/programs/{self.other_program.pk}/')
+        self.assertEqual(unconfirmed.status_code, 400)
+
+    def test_linked_program_delete_returns_conflict_without_deleting(self):
+        response = self.client.delete(f'/api/admin/programs/{self.program.pk}/', {
+            'confirm_delete_id': str(self.program.pk)}, format='json',
+            HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(response.status_code, 409)
+        self.assertTrue(Program.objects.filter(pk=self.program.pk).exists())
+
+    def test_delete_requires_second_confirmation_for_exact_record(self):
+        missing_identifier = self.client.delete(
+            f'/api/admin/programs/{self.other_program.pk}/',
+            HTTP_X_CONFIRM_ACTION='true')
+        wrong_identifier = self.client.delete(f'/api/admin/programs/{self.other_program.pk}/', {
+            'confirm_delete_id': str(self.program.pk)}, format='json',
+            HTTP_X_CONFIRM_ACTION='true')
+        self.assertEqual(missing_identifier.status_code, 400)
+        self.assertEqual(wrong_identifier.status_code, 400)
