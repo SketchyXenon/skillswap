@@ -3,6 +3,9 @@ from rest_framework.permissions import BasePermission
 ROLE_INSTRUCTOR = 'INSTRUCTOR'
 ROLE_ADMIN = 'ADMIN'
 
+ROLE_INSTRUCTOR = 'INSTRUCTOR'
+ROLE_ADMIN = 'ADMIN'
+
 
 class HasRole(BasePermission):
     """Allow only authenticated users with the role required by a module."""
@@ -14,6 +17,9 @@ class HasRole(BasePermission):
         # A subclass that forgets to set required_role must deny, never allow.
         if self.required_role is None:
             return False
+        # A subclass that forgets to set required_role must deny, never allow.
+        if self.required_role is None:
+            return False
         user = request.user
         return bool(
             user and user.is_authenticated and
@@ -22,6 +28,7 @@ class HasRole(BasePermission):
 
 
 class IsInstructor(HasRole):
+    required_role = ROLE_INSTRUCTOR
     required_role = ROLE_INSTRUCTOR
 
 

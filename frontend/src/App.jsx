@@ -1,9 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import {
   Navigate,
   NavLink,
@@ -504,6 +499,8 @@ function HomeRoute() {
   const { ready, user } = useAuth();
   if (!ready) return <GlobalLoader />;
   if (!user) return <Landing />;
+  if (user.role === "INSTRUCTOR") return <Navigate to="/instructor" replace />;
+  if (user.role === "ADMIN") return <Navigate to="/admin" replace />;
   return (
     <Layout>
       <Dashboard user={user} />
@@ -641,6 +638,17 @@ export default function App() {
                 <>
                   <ThemeToggleButton floating />
                   <Register />
+                </>
+              }
+            />
+            <Route
+              path="/register/instructor"
+              element={
+                <>
+                  <ThemeToggleButton floating />
+                  <main className={page}>
+                    <InstructorRegister />
+                  </main>
                 </>
               }
             />
