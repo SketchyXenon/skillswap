@@ -341,7 +341,7 @@ export default function AdminWorkspace() {
       await api(targetUrl, {
         method: target ? "PATCH" : "POST",
         body,
-        confirmed: Boolean(target),
+        confirmed: true,
       });
       setEditTarget(null);
       setCreateOpen(false);
