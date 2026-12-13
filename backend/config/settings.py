@@ -178,8 +178,6 @@ AI_MAX_OUTPUT_CHARS = int(os.environ.get('AI_MAX_OUTPUT_CHARS', '1500'))
 AI_BREAKER_FAILURES = int(os.environ.get('AI_BREAKER_FAILURES', '3'))
 AI_BREAKER_COOLDOWN = int(os.environ.get('AI_BREAKER_COOLDOWN', '60'))
 
-# Instructor sign-up is gated by this shared invite code. Empty = closed.
-INSTRUCTOR_INVITE_CODE = os.environ.get('INSTRUCTOR_INVITE_CODE', '').strip()
 
 LOGGING = {
     'version': 1,

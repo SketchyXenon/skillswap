@@ -1,5 +1,4 @@
 from django.contrib.auth import get_user_model
-from django.test import override_settings
 from rest_framework.test import APITestCase
 
 from .permissions import ROLE_ADMIN, ROLE_INSTRUCTOR
@@ -45,7 +44,6 @@ class WorkspaceAccessTests(APITestCase):
         self.assertEqual(self.client.get(INSTRUCTOR_URL).status_code, 403)
 
 
-@override_settings(INSTRUCTOR_INVITE_CODE='letmein-123')
 class InstructorRegistrationTests(APITestCase):
     def setUp(self):
         self.program = make_program()
@@ -57,7 +55,6 @@ class InstructorRegistrationTests(APITestCase):
             'password': 'Str0ng-pass-93!',
             'student_id': '3200010',
             'program': self.program.pk,
-            'invite_code': 'letmein-123',
         }
         data.update(overrides)
         return data
@@ -74,13 +71,6 @@ class InstructorRegistrationTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {res.data['token']}")
         self.assertEqual(self.client.get(INSTRUCTOR_URL).status_code, 200)
 
-    def test_wrong_invite_code_is_rejected(self):
-        res = self.client.post(
-            REGISTER_URL, self.payload(invite_code='nope'), format='json')
-        self.assertEqual(res.status_code, 400)
-        self.assertFalse(
-            get_user_model().objects.filter(username='newinstructor').exists())
-
     def test_client_cannot_choose_a_role(self):
         res = self.client.post(
             REGISTER_URL, self.payload(role=ROLE_ADMIN, is_superuser=True),
@@ -90,8 +80,11 @@ class InstructorRegistrationTests(APITestCase):
         self.assertEqual(user.role, ROLE_INSTRUCTOR)
         self.assertFalse(user.is_superuser)
 
-    @override_settings(INSTRUCTOR_INVITE_CODE='')
-    def test_registration_is_closed_without_a_configured_code(self):
+    def test_duplicate_student_id_is_rejected(self):
+        self.client.post(REGISTER_URL, self.payload(), format='json')
         res = self.client.post(
-            REGISTER_URL, self.payload(invite_code=''), format='json')
+            REGISTER_URL,
+            self.payload(username='other', email='other@example.com'),
+            format='json')
         self.assertEqual(res.status_code, 400)
+        self.assertIn('student_id', res.data)
