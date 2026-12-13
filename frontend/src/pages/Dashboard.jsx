@@ -13,7 +13,7 @@ import { Error, muted } from "../components/ui.jsx";
 import "../styles.css";
 
 const btn =
-  "inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] bg-accent px-5 py-2.5 text-[15px] font-bold text-accent-ink no-underline shadow-[0_3px_0_var(--accent-dark)] transition hover:bg-accent-dark";
+  "inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] bg-[#2563eb] px-5 py-2.5 text-[15px] font-bold text-white no-underline shadow-[0_3px_0_#1d4ed8] transition hover:bg-[#1d4ed8]";
 const panel = "rounded-2xl border border-line bg-card shadow-card";
 const bigNumber = "m-0 text-[clamp(2.25rem,5vw,3rem)] font-extrabold leading-none tracking-tight text-ink";
 
@@ -110,7 +110,6 @@ export default function Dashboard({ user }) {
   const doneCount = STEPS.filter((s) => done[s.key]).length;
   const next = STEPS.find((s) => !done[s.key]);
 
-
   const weekDays = useMemo(() => {
     const now = new Date();
     const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
@@ -142,11 +141,11 @@ export default function Dashboard({ user }) {
 
       <div className="mt-7 grid gap-5 lg:grid-cols-[7fr_5fr]">
         <section
-          className="relative flex flex-col gap-5 overflow-hidden rounded-3xl bg-accent p-8 text-accent-ink shadow-card-lg"
+          className="relative flex flex-col gap-5 overflow-hidden rounded-3xl border border-transparent bg-[#2563eb] p-8 text-white shadow-card-lg dark:border-line dark:bg-card dark:shadow-card"
           aria-label="Your next step"
         >
           <svg
-            className="pointer-events-none absolute -bottom-24 -right-16 text-accent-ink opacity-15"
+            className="pointer-events-none absolute -bottom-24 -right-16 text-white opacity-15"
             width="340" height="340" viewBox="0 0 340 340" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"
           >
             <circle cx="170" cy="170" r="60" />
@@ -156,7 +155,7 @@ export default function Dashboard({ user }) {
 
           <div className="relative flex items-center justify-between gap-6">
             <div className="flex flex-col items-start gap-3">
-              <span className="rounded-full bg-accent-ink/20 px-3 py-1 text-sm font-bold">Your next step</span>
+              <span className="rounded-full bg-white/20 px-3 py-1 text-sm font-bold">Your next step</span>
               <h2 className="m-0 text-[clamp(1.6rem,3.2vw,2.1rem)] font-extrabold leading-tight">
                 {loading ? "…" : next ? next.title : "You’re all set"}
               </h2>
@@ -170,7 +169,7 @@ export default function Dashboard({ user }) {
               {!loading && (
                 <Link
                   to={next ? next.to : "/matches"}
-                  className="mt-1.5 inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-accent-ink px-5 py-2.5 text-[15px] font-bold text-accent no-underline shadow-[0_3px_0_rgba(6,24,38,0.35)] transition hover:-translate-y-px"
+                  className="mt-1.5 inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-white px-5 py-2.5 text-[15px] font-bold text-[#1d4ed8] no-underline shadow-[0_3px_0_rgba(6,24,38,0.35)] transition hover:-translate-y-px dark:bg-[#2563eb] dark:text-white dark:shadow-[0_3px_0_#1d4ed8]"
                 >
                   {next ? next.cta : "See AI matches"}
                   <ArrowRight size={18} aria-hidden="true" />
@@ -194,7 +193,7 @@ export default function Dashboard({ user }) {
             </div>
           </div>
 
-          <ol className="relative m-0 flex list-none flex-wrap gap-4 rounded-2xl bg-accent-ink/15 p-[1.1rem_1.25rem]">
+          <ol className="relative m-0 flex list-none flex-wrap gap-4 rounded-2xl bg-white/15 p-[1.1rem_1.25rem] dark:bg-white/5">
             {STEPS.map((step, i) => {
               const isDone = done[step.key];
               const isNext = next?.key === step.key;
@@ -203,8 +202,8 @@ export default function Dashboard({ user }) {
                   <span
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-[17px] font-extrabold ${
                       isDone || isNext
-                        ? "border-accent-ink bg-accent-ink text-accent"
-                        : "border-dashed border-accent-ink/70"
+                        ? "border-white bg-white text-[#2563eb] dark:border-[#2563eb] dark:bg-[#2563eb] dark:text-white"
+                        : "border-dashed border-white/70"
                     }`}
                   >
                     {isDone ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : i + 1}
@@ -213,7 +212,7 @@ export default function Dashboard({ user }) {
                     <span className="text-[15px] font-bold">{step.label}</span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        isNext ? "bg-accent-ink text-accent" : "opacity-90"
+                        isNext ? "bg-white text-[#1d4ed8] dark:bg-[#2563eb] dark:text-white" : "opacity-90"
                       }`}
                     >
                       {isDone ? "Done" : isNext ? "Next" : "Later"}
@@ -343,7 +342,7 @@ export default function Dashboard({ user }) {
                     <span
                       className={`flex h-[50px] w-[50px] items-center justify-center rounded-full text-lg font-bold ${
                         isToday
-                          ? "border-2 border-accent bg-accent text-accent-ink ring-[6px] ring-accent-soft dark:ring-accent/20"
+                          ? "border-2 border-[#2563eb] bg-[#2563eb] text-white ring-[6px] ring-accent-soft dark:ring-[#2563eb]/30"
                           : count > 0
                             ? "border-2 border-accent bg-accent-soft text-accent-dark dark:bg-accent/15 dark:text-accent"
                             : "border-2 border-dashed border-muted bg-card text-ink"
@@ -381,7 +380,7 @@ export default function Dashboard({ user }) {
           <span className="flex-1">
             <span className="flex items-center gap-2 text-[17px] font-bold">
               See AI matches
-              <span className="rounded-full bg-accent px-2.5 py-0.5 text-xs font-extrabold text-accent-ink">AI</span>
+              <span className="rounded-full bg-[#2563eb] px-2.5 py-0.5 text-xs font-extrabold text-white">AI</span>
             </span>
             <span className={`text-[15px] ${muted}`}>Suggested swap partners for you.</span>
           </span>
