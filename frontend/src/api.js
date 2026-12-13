@@ -58,7 +58,7 @@ function errorGuidance(status) {
   return ''
 }
 
-export async function api(path, { method = "GET", body, confirmed = false } = {}) {
+export async function api(path, { method = "GET", body, confirmed = false, raw = false } = {}) {
   const headers = {};
   const requestBody = confirmed
     ? { ...(body && typeof body === "object" && !Array.isArray(body) ? body : {}), confirm_action: true }
@@ -108,6 +108,6 @@ export async function api(path, { method = "GET", body, confirmed = false } = {}
     throw error;
   }
   return response.headers.get("content-type")?.includes("json")
-    ? unpage(data)
+    ? (raw ? data : unpage(data))
     : data;
 }

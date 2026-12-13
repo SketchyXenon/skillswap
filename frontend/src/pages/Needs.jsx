@@ -12,6 +12,7 @@ export default function Needs() {
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
   const [needToDelete, setNeedToDelete] = useState(null)
+  const [confirmPost, setConfirmPost] = useState(false)
   const [draftBusy, setDraftBusy] = useState(false)
   const [draftSource, setDraftSource] = useState('')
   const { status: aiStatus } = useAIStatus()
@@ -25,13 +26,18 @@ export default function Needs() {
 
   useEffect(load, [load])
 
-  const addNeed = async (event) => {
+  const addNeed = (event) => {
     event.preventDefault()
+    setConfirmPost(true)
+  }
+
+  const submitNeed = async () => {
     setError(null)
     try {
       await api('/needs/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) } })
       setForm({ skill_id: '', description: '' })
       setNotice('Need posted. Check Matches to see who can teach it.')
+      setConfirmPost(false)
       load()
     } catch (err) {
       setError(err)
@@ -120,6 +126,14 @@ export default function Needs() {
           ))}
         </Card>
       </div>
+      <ConfirmActionDialog
+        open={confirmPost}
+        title="Post this learning need?"
+        description="Your selected skill and learning goal will be saved to your account and used for matching recommendations."
+        confirmText="Post need"
+        onCancel={() => setConfirmPost(false)}
+        onConfirm={submitNeed}
+      />
       <ConfirmActionDialog
         open={Boolean(needToDelete)}
         title="Delete this learning need?"

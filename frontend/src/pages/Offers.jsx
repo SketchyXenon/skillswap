@@ -28,13 +28,23 @@ export default function Offers() {
 
   useEffect(load, [load])
 
-  const addOffer = async (event) => {
+  const addOffer = (event) => {
     event.preventDefault()
+    setConfirmAction({
+      title: 'Publish this skill offer?',
+      description: 'This offer will appear in browsing and can be used for future matches and swap requests.',
+      confirmText: 'Publish offer',
+      run: publishOffer,
+    })
+  }
+
+  const publishOffer = async () => {
     setError(null)
     try {
       await api('/offers/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) } })
       setForm({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
       setShowSuccess(true)
+      setConfirmAction(null)
       load()
     } catch (err) {
       setError(err)

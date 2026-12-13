@@ -31,6 +31,7 @@ import {
   btnPrimary,
   btnSecondary,
   cardBox,
+  ConfirmActionDialog,
   grid,
   muted,
 } from "./components/ui.jsx";
@@ -40,7 +41,7 @@ const page = "mx-auto max-w-[1080px] p-[clamp(1rem,4vw,2rem)]";
 const themeToggle =
   "inline-flex w-auto items-center gap-[0.35rem] rounded-full border border-line bg-card px-[0.85rem] py-[0.35rem] text-[0.85rem] font-semibold text-ink";
 const landingBtn = (tone) =>
-  `${btn} rounded-[10px] font-semibold text-white hover:border-accent-dark hover:bg-accent-dark ${tone}`;
+  `${btn} rounded-[10px] font-semibold ${tone.includes("bg-accent") ? "text-accent-ink hover:border-accent-dark hover:bg-accent-dark" : "text-white hover:border-white/40 hover:bg-white/20"} ${tone}`;
 const landingNavSize =
   "px-[0.65rem] py-[0.35rem] text-[0.78rem] sm:px-[0.9rem] sm:py-[0.4rem] sm:text-[0.88rem]";
 const landingHeroSize = "px-[1.4rem] py-[0.7rem] text-[0.98rem]";
@@ -56,6 +57,8 @@ import Achievements from "./pages/Achievements.jsx";
 import Profile from "./pages/Profile.jsx";
 import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
 import Sidebar from "./components/Sidebar.jsx";
+import InstructorWorkspace from "./workspaces/instructor/InstructorWorkspace.jsx";
+import AdminWorkspace from "./workspaces/administrator/AdminWorkspace.jsx";
 
 const iconText = {
   display: "inline-flex",
@@ -469,40 +472,30 @@ function AuthProvider({ children }) {
 function Layout({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [confirmLogout, setConfirmLogout] = useState(false);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
-      <Sidebar
-        footer={
-          <div className="flex flex-col items-start gap-2 border-t border-white/15 pt-4">
-            <button
-              type="button"
-              className={btnPrimary}
-              onClick={() => {
-                logout();
-                navigate("/login");
-              }}
-            >
-              Log out
-            </button>
-          </div>
-        }
-      />
+      <Sidebar user={user} onLogout={() => setConfirmLogout(true)} />
       <main className={`${page} min-w-0 flex-1`}>
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-end">
           <ThemeToggleButton />
-          <div className="flex items-center gap-2 rounded-full border border-line bg-card py-1 pl-1 pr-3.5 text-sm font-semibold text-ink">
-            <span
-              aria-hidden="true"
-              className="flex size-8 items-center justify-center rounded-full bg-accent font-bold text-accent-ink"
-            >
-              {user?.username?.[0]?.toUpperCase()}
-            </span>
-            {user?.username}
-          </div>
         </div>
         {children ?? <Outlet />}
       </main>
+      <ConfirmActionDialog
+        open={confirmLogout}
+        title="Log out of SkillSwap?"
+        description="You will need to sign in again to access your workspace."
+        confirmText="Log out"
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }
