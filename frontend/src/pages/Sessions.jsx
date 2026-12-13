@@ -74,7 +74,12 @@ export default function Sessions() {
   const act = async (session, action) => {
     setError(null)
     try {
-      await api(`/sessions/${session.id}/${action}/`, { method: 'POST', confirmed: true })
+      const confirmationPhrase = action === 'cancel' ? 'CANCEL' : action === 'done' ? 'DONE' : undefined
+      await api(`/sessions/${session.id}/${action}/`, {
+        method: 'POST',
+        body: confirmationPhrase ? { confirmation_phrase: confirmationPhrase } : undefined,
+        confirmed: true,
+      })
       setNotice(action === 'done'
         ? 'Session done. Your streak and achievements were updated.'
         : 'Session cancelled.')
@@ -168,13 +173,17 @@ export default function Sessions() {
                     <button type="button" className={btnDanger} onClick={() => setConfirmAction({
                       title: 'Cancel this session?',
                       description: 'Cancel this teaching session for both participants. The other direction stays scheduled. If either session is already complete, cancellation is not allowed. This cannot be undone.',
-                      confirmText: 'Cancel session',
+                      confirmText: 'Continue to final check',
+                      secondConfirmText: 'CANCEL',
+                      finalConfirmText: 'Cancel session',
                       run: () => act(s, 'cancel'),
                     })}>Cancel session</button>
                     <button type="button" className={btnPrimary} onClick={() => setConfirmAction({
                       title: 'Mark this session complete?',
                       description: 'Record this session as completed for both participants. Their streaks and achievements will update, and this record cannot be reversed.',
-                      confirmText: 'Mark complete',
+                      confirmText: 'Continue to final check',
+                      secondConfirmText: 'DONE',
+                      finalConfirmText: 'Mark complete',
                       run: () => act(s, 'done'),
                     })}>Mark done</button>
                   </div>
@@ -213,6 +222,8 @@ export default function Sessions() {
         title={confirmAction?.title}
         description={confirmAction?.description}
         confirmText={confirmAction?.confirmText}
+        secondConfirmText={confirmAction?.secondConfirmText}
+        finalConfirmText={confirmAction?.finalConfirmText}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
           const run = confirmAction?.run

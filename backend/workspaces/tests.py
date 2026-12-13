@@ -19,6 +19,7 @@ def make_program(code='BSIT'):
     if not program.is_active:
         program.is_active = True
         program.save(update_fields=['is_active'])
+        code=code, defaults={'name': 'Test Program'}
     return program
 
 

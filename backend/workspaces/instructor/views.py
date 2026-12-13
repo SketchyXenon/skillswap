@@ -1,12 +1,15 @@
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
+from django.db import IntegrityError, transaction
+from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.exceptions import ValidationError
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
@@ -21,11 +24,15 @@ from .serializers import (InstructorOfferReadSerializer,
                           InstructorSkillSerializer,
                           InstructorSwapRequestSerializer,
                           RequestDecisionSerializer, UserBriefSerializer)
+from core.serializers import duplicate_account_fields
 
 User = get_user_model()
 
 # Lists are capped instead of paginated so the UI always shows the full set.
 LIST_LIMIT = 200
+
+from .serializers import InstructorRegisterSerializer
+from core.serializers import duplicate_account_fields
 
 
 class InstructorWorkspaceView(WorkspaceSkeletonAPIView):
@@ -50,9 +57,16 @@ class InstructorRegisterView(APIView):
     def post(self, request):
         serializer = InstructorRegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with transaction.atomic():
-            user = serializer.save()
-            token, _ = Token.objects.get_or_create(user=user)
+        try:
+            with transaction.atomic():
+                user = serializer.save()
+                token, _ = Token.objects.get_or_create(user=user)
+        except IntegrityError:
+            conflicts = duplicate_account_fields(serializer.Meta.model,
+                                                 serializer.validated_data)
+            if conflicts:
+                raise ValidationError(conflicts)
+            raise
         return Response({
             'token': token.key,
             'user': {

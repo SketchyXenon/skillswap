@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
-import { Card, Error, Field, SkeletonGrid } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
 import { btnPrimary, btnSecondary, grid, muted, tagDefault } from '../components/ui.jsx'
 
 export default function Matches() {
@@ -21,6 +21,7 @@ export default function Matches() {
   const [requestErrors, setRequestErrors] = useState({})
   const [sentIds, setSentIds] = useState([])
   const [notice, setNotice] = useState('')
+  const [pendingRequestId, setPendingRequestId] = useState(null)
 
   const load = useCallback(() => {
     Promise.all([api('/recommendations/'), api('/offers/?mine=1')])
@@ -57,9 +58,15 @@ export default function Matches() {
     setRequestingId((current) => current === offerId ? null : offerId)
   }
 
-  const sendRequest = async (event, requestedOfferId) => {
+  const sendRequest = (event, requestedOfferId) => {
     event.preventDefault()
     if (sendingId) return
+    setPendingRequestId(requestedOfferId)
+  }
+
+  const performSendRequest = async () => {
+    const requestedOfferId = pendingRequestId
+    if (!requestedOfferId || sendingId) return
     setSendingId(requestedOfferId)
     setRequestErrors((current) => ({ ...current, [requestedOfferId]: null }))
     try {
@@ -70,9 +77,11 @@ export default function Matches() {
           requested_offer_id: requestedOfferId,
           message: requestForm.message,
         },
+        confirmed: true,
       })
       setSentIds((current) => [...current, requestedOfferId])
       setRequestingId(null)
+      setPendingRequestId(null)
       setNotice('Swap request sent. Check the Sent tab on the Requests page.')
     } catch (err) {
       setRequestErrors((current) => ({ ...current, [requestedOfferId]: err }))
@@ -165,6 +174,14 @@ export default function Matches() {
           </Card>
         ))}
       </div>
+      <ConfirmActionDialog
+        open={Boolean(pendingRequestId)}
+        title="Send this swap request?"
+        description="Your selected offer and message will be sent to the other member. They can accept or decline from Swap requests."
+        confirmText="Send request"
+        onCancel={() => setPendingRequestId(null)}
+        onConfirm={performSendRequest}
+      />
     </>
   )
 }

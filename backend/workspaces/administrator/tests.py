@@ -58,6 +58,7 @@ class AdminRecordEditTests(TestCase):
         cases = [
             (f'/api/admin/programs/{self.program.pk}/', {}),
             (f'/api/admin/programs/{self.program.pk}/', {'name': self.program.name}),
+            (f'/api/admin/skills/{self.skill.pk}/', {'program_id': self.program.pk}),
             (f'/api/admin/offers/{self.offer.pk}/', {'description': self.offer.description}),
             (f'/api/admin/reviews/{self.review.pk}/', {'rating': self.review.rating}),
             (f'/api/admin/swap-requests/{self.swap.pk}/', {'message': self.swap.message}),
@@ -68,6 +69,20 @@ class AdminRecordEditTests(TestCase):
                 response = self.patch(path, payload)
                 self.assertEqual(response.status_code, 400)
                 self.assertIn('No changes detected', str(response.data))
+
+    def test_catalog_update_merges_against_latest_locked_record(self):
+        from workspaces.administrator.serializers import AdminProgramSerializer
+        from workspaces.administrator.views import AdminProgramViewSet
+
+        stale_program = Program.objects.get(pk=self.program.pk)
+        serializer = AdminProgramSerializer(
+            stale_program, data={'name': 'Updated Arts'}, partial=True)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        Program.objects.filter(pk=self.program.pk).update(is_active=False)
+        AdminProgramViewSet().perform_update(serializer)
+        self.program.refresh_from_db()
+        self.assertEqual(self.program.name, 'Updated Arts')
+        self.assertFalse(self.program.is_active)
 
     def test_session_partial_update_validates_merged_schedule_and_duration(self):
         self.session.duration_mins = 300
@@ -81,6 +96,20 @@ class AdminRecordEditTests(TestCase):
         invalid_date = self.patch(f'/api/admin/sessions/{self.session.pk}/', {
             'location': 'Another room'})
         self.assertEqual(invalid_date.status_code, 400)
+
+    def test_session_edit_rechecks_state_after_locking(self):
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+        from workspaces.administrator.serializers import AdminSessionSerializer
+        from workspaces.administrator.views import AdminSessionViewSet
+
+        stale = SwapSession.objects.get(pk=self.session.pk)
+        serializer = AdminSessionSerializer(
+            stale, data={'location': 'Updated room'}, partial=True)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        SwapSession.objects.filter(pk=self.session.pk).update(
+            status=SwapSession.Status.DONE)
+        with self.assertRaisesMessage(DRFValidationError, 'Only scheduled sessions'):
+            AdminSessionViewSet().perform_update(serializer)
 
     def test_catalog_create_permissions_and_required_relations(self):
         unconfirmed_program = self.client.post('/api/admin/programs/', {

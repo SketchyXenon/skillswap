@@ -30,7 +30,12 @@ export default function Requests() {
   const act = async (request, action) => {
     setError(null)
     try {
-      await api(`/swap-requests/${request.id}/${action}/`, { method: 'POST', confirmed: true })
+      const confirmationPhrase = action === 'decline' ? 'DECLINE' : action === 'cancel' ? 'CANCEL' : undefined
+      await api(`/swap-requests/${request.id}/${action}/`, {
+        method: 'POST',
+        body: confirmationPhrase ? { confirmation_phrase: confirmationPhrase } : undefined,
+        confirmed: true,
+      })
       const successMessages = {
         accept: 'Request accepted. Two sessions were created; review their times on the Sessions page.',
         decline: 'Request declined. It can no longer be accepted.',
@@ -77,7 +82,9 @@ export default function Requests() {
                   <button className={btnDanger} onClick={() => setConfirmAction({
                     title: 'Decline this swap request?',
                     description: 'This permanently declines the request. The requester cannot accept it afterward; they would need to send a new request to try again.',
-                    confirmText: 'Decline request',
+                    confirmText: 'Continue to final check',
+                    secondConfirmText: 'DECLINE',
+                    finalConfirmText: 'Decline request',
                     run: () => act(r, 'decline'),
                   })}>Decline</button>
                 </>}
@@ -85,7 +92,9 @@ export default function Requests() {
                   <button className={btnDanger} onClick={() => setConfirmAction({
                     title: 'Cancel this swap request?',
                     description: 'This cancels the request and any sessions that are still scheduled for both participants. Completed work cannot be cancelled, and this change cannot be undone.',
-                    confirmText: 'Cancel request',
+                    confirmText: 'Continue to final check',
+                    secondConfirmText: 'CANCEL',
+                    finalConfirmText: 'Cancel request',
                     run: () => act(r, 'cancel'),
                   })}>Cancel</button>}
               </div>
@@ -98,6 +107,8 @@ export default function Requests() {
         title={confirmAction?.title}
         description={confirmAction?.description}
         confirmText={confirmAction?.confirmText}
+        secondConfirmText={confirmAction?.secondConfirmText}
+        finalConfirmText={confirmAction?.finalConfirmText}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
           const run = confirmAction?.run

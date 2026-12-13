@@ -13,6 +13,35 @@ from .models import (Achievement, Program, Recommendation, Review, Skill,
                      User, YEAR_LEVEL_MAX)
 
 
+def duplicate_account_fields(model, values):
+    """Return fields that lost a concurrent account-creation uniqueness race."""
+    conflicts = {}
+    messages = {
+        'username': 'That username is already taken.',
+        'email': 'An account with that email is already registered.',
+        'student_id': 'That student ID is already registered.',
+    }
+    for field, message in messages.items():
+        value = values.get(field)
+        if value and model._default_manager.filter(**{field: value}).exists():
+            conflicts[field] = message
+    return conflicts
+
+
+class RejectUnchangedUpdateSerializer(serializers.ModelSerializer):
+    """Reject update requests that contain no effective writable changes."""
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if self.instance is not None:
+            changed = any(getattr(self.instance, field, None) != value
+                          for field, value in attrs.items())
+            if not changed:
+                raise serializers.ValidationError({
+                    'detail': 'No changes detected. Update at least one field before saving.'})
+        return attrs
+
+
 class ActiveProgramField(serializers.PrimaryKeyRelatedField):
     """Accept stable program codes and legacy numeric IDs at registration."""
     default_error_messages = {
@@ -88,7 +117,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         return User.objects.create_user(**validated_data)
 
 
-class UserSerializer(serializers.ModelSerializer):
+class UserSerializer(RejectUnchangedUpdateSerializer):
     program = ProgramSerializer(read_only=True)
     skills_offered = serializers.ListField(
         child=serializers.CharField(max_length=60, allow_blank=False), max_length=20)
@@ -157,7 +186,7 @@ class UserSerializer(serializers.ModelSerializer):
         return cleaned
 
 
-class SkillOfferSerializer(serializers.ModelSerializer):
+class SkillOfferSerializer(RejectUnchangedUpdateSerializer):
     skill = SkillSerializer(read_only=True)
     skill_id = serializers.PrimaryKeyRelatedField(
         queryset=Skill.objects.all(), write_only=True, source='skill',
@@ -185,6 +214,7 @@ class SkillOfferSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         user = self.context['request'].user
         skill = attrs.get('skill') or self.instance.skill
         duplicate = SkillOffer.objects.filter(user=user, skill=skill)
@@ -195,7 +225,7 @@ class SkillOfferSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class SkillNeedSerializer(serializers.ModelSerializer):
+class SkillNeedSerializer(RejectUnchangedUpdateSerializer):
     skill = SkillSerializer(read_only=True)
     skill_id = serializers.PrimaryKeyRelatedField(
         queryset=Skill.objects.all(), write_only=True, source='skill',
@@ -216,6 +246,7 @@ class SkillNeedSerializer(serializers.ModelSerializer):
         }
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         user = self.context['request'].user
         skill = attrs.get('skill') or self.instance.skill
         duplicate = SkillNeed.objects.filter(user=user, skill=skill)
@@ -277,10 +308,30 @@ class SwapRequestCreateSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         requester = self.context['request'].user
         requested_offer = validated_data['requested_offer_id']
+        offered_offer = validated_data['offered_offer_id']
         with transaction.atomic():
             # Serializing creations per requester closes the race between the
             # serializer's early duplicate check and the insert.
             User.objects.select_for_update().get(pk=requester.pk)
+            # Validation happens before this transaction. Re-read both offers
+            # under locks so a concurrent deactivation or deletion cannot let
+            # a request target an offer that is no longer available.
+            locked_offers = {
+                offer.pk: offer for offer in
+                SkillOffer.objects.select_for_update().filter(
+                    pk__in={requested_offer.pk, offered_offer.pk}).order_by('pk')
+            }
+            requested_offer = locked_offers.get(requested_offer.pk)
+            offered_offer = locked_offers.get(offered_offer.pk)
+            if requested_offer is None or not requested_offer.is_active:
+                raise serializers.ValidationError({
+                    'requested_offer_id': 'Choose an available offer from the list.'})
+            if offered_offer is None or offered_offer.user_id != requester.pk:
+                raise serializers.ValidationError({
+                    'offered_offer_id': 'Choose one of your offers from the list.'})
+            if not offered_offer.is_active:
+                raise serializers.ValidationError({
+                    'offered_offer_id': 'That offer is not active.'})
             pending_exists = SwapRequest.objects.filter(
                 requester=requester,
                 requested_offer=requested_offer,
@@ -293,12 +344,12 @@ class SwapRequestCreateSerializer(serializers.ModelSerializer):
             return SwapRequest.objects.create(
                 requester=requester,
                 receiver=requested_offer.user,
-                offered_offer=validated_data['offered_offer_id'],
+                offered_offer=offered_offer,
                 requested_offer=requested_offer,
                 message=validated_data.get('message', ''))
 
 
-class SwapSessionSerializer(serializers.ModelSerializer):
+class SwapSessionSerializer(RejectUnchangedUpdateSerializer):
     direction = serializers.CharField(read_only=True)
     swap_request = SwapRequestSerializer(read_only=True)
 
