@@ -56,7 +56,9 @@ class User(AbstractUser):
         max_length=7, unique=True, validators=[STUDENT_ID_VALIDATOR],
         error_messages={'unique': 'That student ID is already registered.'})
     role = models.CharField(max_length=12, choices=Role.choices, default=Role.STUDENT)
-    program = models.ForeignKey(Program, on_delete=models.PROTECT, related_name='users')
+    program = models.ForeignKey(
+    Program, on_delete=models.PROTECT, related_name='users',
+    null=True, blank=True)
     year_level = models.PositiveSmallIntegerField(
         null=True, blank=True,
         validators=[MinValueValidator(1, 'Year level must be at least 1.'),

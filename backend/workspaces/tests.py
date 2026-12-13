@@ -11,8 +11,15 @@ REGISTER_URL = '/api/instructor/register/'
 def make_program(code='BSIT'):
     # core.User requires a program (users.program_id is NOT NULL), so build
     # one from whatever model the FK points at.
+    # get_or_create: your migrations may already seed programs such as BSIT,
+    # and Program.code is unique.
     Program = get_user_model()._meta.get_field('program').related_model
-    return Program.objects.create(code=code, name='Test Program')
+    program, _ = Program.objects.get_or_create(
+        code=code, defaults={'name': 'Test Program', 'is_active': True})
+    if not program.is_active:
+        program.is_active = True
+        program.save(update_fields=['is_active'])
+    return program
 
 
 class WorkspaceAccessTests(APITestCase):
