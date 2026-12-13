@@ -20,7 +20,7 @@ class InstructorWorkspaceView(WorkspaceSkeletonAPIView):
 
 
 class InstructorRegisterView(APIView):
-    """POST /api/instructor/register/ - invite-code gated instructor sign-up.
+    """POST /api/instructor/register/ - open instructor sign-up.
 
     Same tight throttle scope as student registration and token login.
     authentication_classes is empty so a stale browser session cookie can

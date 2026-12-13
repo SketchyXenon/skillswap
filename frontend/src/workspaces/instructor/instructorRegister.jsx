@@ -16,7 +16,6 @@ const EMPTY = {
   confirm: "",
   student_id: "",
   program: "",
-  invite_code: "",
 };
 
 // Pull { field: "message" } out of a DRF 400 response.
@@ -98,7 +97,7 @@ export default function InstructorRegister() {
     <section className="mx-auto max-w-md">
       <p className="m-0 text-xs font-semibold uppercase tracking-wide text-accent">Instructor</p>
       <h1 className="mt-1">Create an instructor account</h1>
-      <p className={muted}>You need the invite code from your administrator.</p>
+      <p className={muted}>Register to support students and share resources.</p>
 
       <form onSubmit={onSubmit} className={`${cardBox} mt-6 space-y-4`} noValidate>
         {errors._form && (
@@ -140,11 +139,6 @@ export default function InstructorRegister() {
         <Field label="Confirm password" name="confirm" error={errors.confirm}>
           <input id="confirm" type="password" className={inputClass} value={form.confirm}
             onChange={set("confirm")} autoComplete="new-password" required />
-        </Field>
-
-        <Field label="Invite code" name="invite_code" error={errors.invite_code}>
-          <input id="invite_code" className={inputClass} value={form.invite_code}
-            onChange={set("invite_code")} autoComplete="off" required />
         </Field>
 
         <button
