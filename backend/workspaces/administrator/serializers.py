@@ -1,0 +1,172 @@
+"""Explicitly allowlisted serializers for administrator record management."""
+from django.utils import timezone
+from rest_framework import serializers
+
+from core.models import (Achievement, Program, Review, Skill, SkillNeed,
+                         SkillOffer, SwapRequest, SwapSession, User,
+                         YEAR_LEVEL_MAX)
+from core.serializers import ProgramSerializer, SkillSerializer
+
+
+class RejectUnchangedUpdateMixin:
+    """Reject PATCH/PUT payloads that produce no persisted field changes."""
+
+    def reject_unchanged(self, attrs):
+        if self.instance is not None:
+            changed = any(getattr(self.instance, field, None) != value
+                          for field, value in attrs.items())
+            if not changed:
+                raise serializers.ValidationError(
+                    {'detail': 'No changes detected. Update at least one field before saving.'})
+        return attrs
+
+    def validate(self, attrs):
+        return self.reject_unchanged(super().validate(attrs))
+
+
+class AdminProgramSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    class Meta:
+        model = Program
+        fields = ['id', 'code', 'name', 'is_active']
+
+
+class AdminSkillSerializer(serializers.ModelSerializer):
+    program = ProgramSerializer(read_only=True)
+    program_id = serializers.PrimaryKeyRelatedField(
+        source='program', queryset=Program.objects.all(), write_only=True)
+
+    class Meta:
+        model = Skill
+        fields = ['id', 'name', 'category', 'program', 'program_id']
+
+
+class AdminUserSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    role = serializers.ChoiceField(choices=User.Role.choices, required=False)
+    program = ProgramSerializer(read_only=True)
+    program_id = serializers.PrimaryKeyRelatedField(
+        source='program', queryset=Program.objects.all(), write_only=True,
+        required=False)
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'email', 'student_id', 'role', 'is_active',
+                  'program', 'program_id', 'year_level']
+        read_only_fields = ['id', 'username', 'email', 'student_id']
+
+    def validate_year_level(self, value):
+        if value is not None and not 1 <= value <= YEAR_LEVEL_MAX:
+            raise serializers.ValidationError(
+                f'Year level must be between 1 and {YEAR_LEVEL_MAX}.')
+        return value
+
+    def validate(self, attrs):
+        instance = self.instance
+        if instance and instance.pk == self.context['request'].user.pk:
+            if attrs.get('role', instance.role) != instance.role:
+                raise serializers.ValidationError(
+                    {'role': 'You cannot change your own administrator role.'})
+            if attrs.get('is_active', instance.is_active) is False:
+                raise serializers.ValidationError(
+                    {'is_active': 'You cannot deactivate your own account.'})
+        if instance and instance.role == User.Role.ADMIN and instance.is_active:
+            removing_admin = (attrs.get('role', instance.role) != User.Role.ADMIN or
+                              attrs.get('is_active', instance.is_active) is False)
+            if removing_admin and not User.objects.filter(
+                    role=User.Role.ADMIN, is_active=True).exclude(pk=instance.pk).exists():
+                raise serializers.ValidationError(
+                    {'role': 'Keep at least one active administrator account.'})
+        return self.reject_unchanged(attrs)
+
+
+class AdminOfferSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    user = serializers.StringRelatedField(read_only=True)
+    skill = SkillSerializer(read_only=True)
+
+    class Meta:
+        model = SkillOffer
+        fields = ['id', 'user', 'skill', 'description', 'level', 'availability', 'is_active']
+        read_only_fields = ['id', 'user', 'skill']
+        extra_kwargs = {
+            'description': {'min_length': 10, 'max_length': 500},
+            'availability': {'max_length': 120},
+        }
+
+
+class AdminNeedSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    user = serializers.StringRelatedField(read_only=True)
+    skill = SkillSerializer(read_only=True)
+
+    class Meta:
+        model = SkillNeed
+        fields = ['id', 'user', 'skill', 'description']
+        read_only_fields = ['id', 'user', 'skill']
+        extra_kwargs = {'description': {'max_length': 500}}
+
+    def validate_description(self, value):
+        if value and len(value.strip()) < 10:
+            raise serializers.ValidationError(
+                'Describe the learning goal in at least 10 characters, or leave it empty.')
+        return value
+
+
+class AdminReviewSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    reviewer = serializers.StringRelatedField(read_only=True)
+    reviewee = serializers.StringRelatedField(read_only=True)
+
+    class Meta:
+        model = Review
+        fields = ['id', 'reviewer', 'reviewee', 'rating', 'comment', 'created_at']
+        read_only_fields = ['id', 'reviewer', 'reviewee', 'created_at']
+        extra_kwargs = {'comment': {'max_length': 500}}
+
+
+class AdminSwapRequestSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    requester = serializers.StringRelatedField(read_only=True)
+    receiver = serializers.StringRelatedField(read_only=True)
+    offered_skill = serializers.CharField(source='offered_offer.skill.name', read_only=True)
+    requested_skill = serializers.CharField(source='requested_offer.skill.name', read_only=True)
+
+    class Meta:
+        model = SwapRequest
+        fields = ['id', 'requester', 'receiver', 'offered_skill', 'requested_skill',
+                  'message', 'status', 'created_at']
+        read_only_fields = [field for field in fields if field != 'message']
+        extra_kwargs = {'message': {'max_length': 300}}
+
+
+class AdminSessionSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    requester = serializers.CharField(source='swap_request.requester', read_only=True)
+    receiver = serializers.CharField(source='swap_request.receiver', read_only=True)
+    swap_status = serializers.CharField(source='swap_request.status', read_only=True)
+
+    class Meta:
+        model = SwapSession
+        fields = ['id', 'requester', 'receiver', 'swap_status', 'direction',
+                  'scheduled_at', 'duration_mins', 'location', 'status']
+        read_only_fields = ['id', 'requester', 'receiver', 'swap_status',
+                            'direction', 'status']
+        extra_kwargs = {'location': {'max_length': 120}}
+
+    def validate_scheduled_at(self, value):
+        if value <= timezone.now():
+            raise serializers.ValidationError('Choose a session date and time in the future.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance and self.instance.status != SwapSession.Status.SCHEDULED:
+            raise serializers.ValidationError('Only scheduled sessions can be edited.')
+        scheduled_at = attrs.get('scheduled_at', getattr(self.instance, 'scheduled_at', None))
+        if scheduled_at is not None and scheduled_at <= timezone.now():
+            raise serializers.ValidationError(
+                {'scheduled_at': 'Choose a session date and time in the future.'})
+        duration = attrs.get('duration_mins', getattr(self.instance, 'duration_mins', None))
+        if duration is not None and not 15 <= duration <= 240:
+            raise serializers.ValidationError(
+                {'duration_mins': 'Duration must be between 15 and 240 minutes.'})
+        return self.reject_unchanged(attrs)
+
+
+class AdminAchievementSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    class Meta:
+        model = Achievement
+        fields = ['id', 'code', 'name', 'description', 'criteria', 'threshold']

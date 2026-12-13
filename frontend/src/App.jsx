@@ -1,9 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import {
   Navigate,
   NavLink,
@@ -31,6 +26,7 @@ import {
   btnPrimary,
   btnSecondary,
   cardBox,
+  ConfirmActionDialog,
   grid,
   muted,
 } from "./components/ui.jsx";
@@ -40,7 +36,7 @@ const page = "mx-auto max-w-[1080px] p-[clamp(1rem,4vw,2rem)]";
 const themeToggle =
   "inline-flex w-auto items-center gap-[0.35rem] rounded-full border border-line bg-card px-[0.85rem] py-[0.35rem] text-[0.85rem] font-semibold text-ink";
 const landingBtn = (tone) =>
-  `${btn} rounded-[10px] font-semibold text-white hover:border-accent-dark hover:bg-accent-dark ${tone}`;
+  `${btn} rounded-[10px] font-semibold ${tone.includes("bg-accent") ? "text-accent-ink hover:border-accent-dark hover:bg-accent-dark" : "text-white hover:border-white/40 hover:bg-white/20"} ${tone}`;
 const landingNavSize =
   "px-[0.65rem] py-[0.35rem] text-[0.78rem] sm:px-[0.9rem] sm:py-[0.4rem] sm:text-[0.88rem]";
 const landingHeroSize = "px-[1.4rem] py-[0.7rem] text-[0.98rem]";
@@ -54,14 +50,14 @@ import Requests from "./pages/Requests.jsx";
 import Sessions from "./pages/Sessions.jsx";
 import Achievements from "./pages/Achievements.jsx";
 import Profile from "./pages/Profile.jsx";
+import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
+import Sidebar from "./components/Sidebar.jsx";
 import InstructorWorkspace from "./workspaces/instructor/InstructorWorkspace.jsx";
 import InstructorRegister from "./workspaces/instructor/instructorRegister.jsx";
 import InstructorRequests from "./workspaces/instructor/InstructorRequests.jsx";
 import InstructorSessions from "./workspaces/instructor/InstructorSessions.jsx";
 import InstructorSkills from "./workspaces/instructor/InstructorSkills.jsx";
 import AdminWorkspace from "./workspaces/administrator/AdminWorkspace.jsx";
-import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
-import Sidebar from "./components/Sidebar.jsx";
 
 const iconText = {
   display: "inline-flex",
@@ -439,13 +435,7 @@ function AuthProvider({ children }) {
       body: { username, password },
     });
     setToken(data.token);
-    try {
-      setUser(await api("/auth/me/"));
-    } catch (error) {
-      setToken(null);
-      setUser(null);
-      throw error;
-    }
+    setUser(await api("/auth/me/"));
   };
   const register = async (form) => {
     await api("/auth/register/", { method: "POST", body: form });
@@ -481,52 +471,30 @@ function AuthProvider({ children }) {
 function Layout({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [confirmLogout, setConfirmLogout] = useState(false);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate("/login");
+  };
 
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
-      <Sidebar
-        user={user}
-        footer={
-          <div className="flex w-full flex-col gap-3 border-t border-white/15 pt-4">
-            <NavLink
-              to="/profile"
-              title="View your profile"
-              className="flex min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-white no-underline hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            >
-              <span
-                aria-hidden="true"
-                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent font-bold text-accent-ink"
-              >
-                {user?.username?.[0]?.toUpperCase()}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold">
-                  {user?.username}
-                </span>
-                <span className="block truncate text-xs text-slate-300">
-                  {user?.role?.toLowerCase()}
-                </span>
-              </span>
-            </NavLink>
-            <button
-              type="button"
-              className={`${btnPrimary} w-full`}
-              onClick={async () => {
-                await logout();
-                navigate("/login");
-              }}
-            >
-              Log out
-            </button>
-          </div>
-        }
-      />
+      <Sidebar user={user} onLogout={() => setConfirmLogout(true)} />
       <main className={`${page} min-w-0 flex-1`}>
-        <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-end">
           <ThemeToggleButton />
         </div>
         {children ?? <Outlet />}
       </main>
+      <ConfirmActionDialog
+        open={confirmLogout}
+        title="Log out of SkillSwap?"
+        description="You will need to sign in again to access your workspace."
+        confirmText="Log out"
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }
@@ -683,7 +651,7 @@ export default function App() {
                 <>
                   <ThemeToggleButton floating />
                   <main className={page}>
-              <InstructorRegister />
+                    <InstructorRegister />
                   </main>
                 </>
               }

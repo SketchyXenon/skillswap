@@ -49,14 +49,14 @@ export const authControl =
 
 // `btn` holds only what every button shares; each variant adds its own colors, shape and hover.
 export const btn = 'cursor-pointer disabled:opacity-60 disabled:cursor-wait'
-const btnStandard = `${btn} rounded-lg border px-[0.9rem] py-[0.45rem] font-medium hover:border-accent-dark hover:bg-accent-dark`
-export const btnPrimary = `${btnStandard} border-accent bg-accent text-accent-ink`
-export const btnDanger = `${btnStandard} border-danger bg-danger`
-export const btnSecondary = `${btnStandard} border-line bg-card text-ink`
-export const btnTab = `${btnStandard} border-line bg-card text-muted`
-export const btnTabActive = `${btnStandard} border-accent bg-accent text-accent-ink`
+const btnStandard = `${btn} inline-flex items-center justify-center rounded-lg border px-[0.9rem] py-[0.45rem] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent`
+export const btnPrimary = `${btnStandard} border-accent bg-accent text-accent-ink hover:border-accent-dark hover:bg-accent-dark`
+export const btnDanger = `${btnStandard} border-danger bg-danger text-white hover:brightness-95 dark:text-slate-950`
+export const btnSecondary = `${btnStandard} border-line bg-card text-ink hover:bg-canvas`
+export const btnTab = `${btnStandard} border-line bg-card text-muted hover:bg-canvas hover:text-ink`
+export const btnTabActive = `${btnStandard} border-accent bg-accent text-accent-ink hover:border-accent-dark hover:bg-accent-dark`
 export const btnPrimaryFull =
-  'mt-1 w-full cursor-pointer rounded-[10px] bg-accent px-3 py-3 text-[0.98rem] font-semibold text-white hover:bg-accent-dark disabled:cursor-not-allowed disabled:opacity-65'
+  'mt-1 w-full cursor-pointer rounded-[10px] bg-accent px-3 py-3 text-[0.98rem] font-semibold text-accent-ink hover:bg-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-65'
 
 const errorAlert =
   'mb-4 rounded-lg border border-solid border-error-ink bg-error px-4 py-3 font-medium text-error-ink'

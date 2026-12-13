@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../App.jsx";
-import { btnPrimary, cardBox, Error, grid, muted } from "../components/ui.jsx";
+import { btnPrimary, cardBox, ConfirmActionDialog, Error, grid, muted } from "../components/ui.jsx";
 import "../styles.css";
 
 const FORMAT_LABEL = {
@@ -52,8 +52,8 @@ function FlameIcon({ level }) {
     <svg
       className={`sp-flame is-${level}`}
       viewBox="0 0 24 24"
-      width="48"
-      height="48"
+      width="28"
+      height="28"
       aria-hidden="true"
     >
       <path
@@ -67,7 +67,7 @@ function FlameIcon({ level }) {
 export default function Profile() {
   const { user, updateUser } = useAuth();
   const streak = user?.streak;
-  const currentCount = 15;
+  const currentCount = streak?.current_count ?? 0;
   const longestCount = streak?.longest_count ?? 0;
   const tier = getStreakTier(currentCount);
 
@@ -77,6 +77,7 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
@@ -116,12 +117,15 @@ export default function Profile() {
     setSaved(false);
   };
 
-  const save = async () => {
+  const save = () => setConfirmSave(true);
+
+  const performSave = async () => {
     setSaving(true);
     setError(null);
     setSaved(false);
     try {
       await updateUser(form);
+      setConfirmSave(false);
       setEditing(false);
       setSaved(true);
     } catch (saveError) {
@@ -135,6 +139,14 @@ export default function Profile() {
   if (editing) {
     return (
       <>
+        <ConfirmActionDialog
+          open={confirmSave}
+          title="Save profile changes?"
+          description="Your profile details and availability will be updated for other members and matching features."
+          confirmText="Save changes"
+          onCancel={() => setConfirmSave(false)}
+          onConfirm={performSave}
+        />
         <div className="profile-toolbar">
           <h1>Edit profile</h1>
           <div className="profile-actions">
@@ -417,7 +429,7 @@ export default function Profile() {
           )}
         </section>
 
-        <section className={cardBox}>
+        <section className={`${cardBox} sp-streak-card is-${tier.level}`}>
           <div className="sp-streak-top">
             <h3>Progress</h3>
             <FlameIcon level={tier.level} />

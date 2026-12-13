@@ -1,79 +1,121 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom'
 import {
-  House,
-  HandHelping,
-  Search,
-  Sparkles,
-  ArrowLeftRight,
-  Calendar,
-  Trophy,
-  User,
-  ShieldCheck,
-  LayoutDashboard,
-  BookOpen,
-} from 'lucide-react';
+  House, HandHelping, Search, Sparkles, ArrowLeftRight, Calendar,
+  Trophy, UserRound, UsersRound, BookOpen, Layers3,
+  MessageSquareText, Star, CalendarClock, Award, LogOut, LayoutDashboard,
+} from 'lucide-react'
 
-const mainNav = [
-  { to: '/',             label: 'Dashboard',    Icon: House },
-  { to: '/offers',       label: 'Offers',       Icon: HandHelping },
-  { to: '/needs',        label: 'Needs',        Icon: Search },
-  { to: '/matches',      label: 'Matches',      Icon: Sparkles },
-  { to: '/requests',     label: 'Requests',     Icon: ArrowLeftRight },
-  { to: '/sessions',     label: 'Sessions',     Icon: Calendar },
+const appNav = [
+  { to: '/', label: 'Dashboard', Icon: House },
+  { to: '/offers', label: 'Offers', Icon: HandHelping },
+  { to: '/needs', label: 'Needs', Icon: Search },
+  { to: '/matches', label: 'Matches', Icon: Sparkles },
+  { to: '/requests', label: 'Requests', Icon: ArrowLeftRight },
+  { to: '/sessions', label: 'Sessions', Icon: Calendar },
   { to: '/achievements', label: 'Achievements', Icon: Trophy },
-  { to: '/profile',      label: 'Profile',      Icon: User },
-];
+  { to: '/profile', label: 'Profile', Icon: UserRound },
+]
 
 // Instructors share this sidebar but only see the tools they can use:
 // no Offers, Needs, Matches or Achievements.
 const instructorNav = [
-  { to: '/instructor',          label: 'Dashboard', Icon: LayoutDashboard },
-  { to: '/instructor/requests', label: 'Requests',  Icon: ArrowLeftRight },
-  { to: '/instructor/sessions', label: 'Sessions',  Icon: Calendar },
-  { to: '/instructor/skills',   label: 'Skills',    Icon: BookOpen },
-  { to: '/profile',             label: 'Profile',   Icon: User },
-];
+  { to: '/instructor', label: 'Dashboard', Icon: LayoutDashboard },
+  { to: '/instructor/requests', label: 'Requests', Icon: ArrowLeftRight },
+  { to: '/instructor/sessions', label: 'Sessions', Icon: Calendar },
+  { to: '/instructor/skills', label: 'Skills', Icon: BookOpen },
+  { to: '/profile', label: 'Profile', Icon: UserRound },
+]
 
-const linkBase =
-  'flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[14px] font-semibold no-underline transition-colors';
+const adminNav = [
+  { section: 'users', label: 'Accounts', Icon: UsersRound },
+  { section: 'programs', label: 'Programs', Icon: BookOpen },
+  { section: 'skills', label: 'Skills', Icon: Layers3 },
+  { section: 'offers', label: 'Offers', Icon: HandHelping },
+  { section: 'needs', label: 'Learning needs', Icon: Search },
+  { section: 'reviews', label: 'Reviews', Icon: Star },
+  { section: 'swap-requests', label: 'Swap requests', Icon: MessageSquareText },
+  { section: 'sessions', label: 'Sessions', Icon: CalendarClock },
+  { section: 'achievements', label: 'Achievements', Icon: Award },
+]
 
-export default function Sidebar({ footer, user }) {
-  const items = user?.role === 'INSTRUCTOR'
-    ? instructorNav
-    : user?.role === 'ADMIN'
-      ? [...mainNav, { to: '/admin', label: 'Admin', Icon: ShieldCheck }]
-      : mainNav;
+const linkBase = 'group flex min-h-10 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white max-sm:justify-center max-sm:px-2'
+
+function activeClasses(active) {
+  return active
+    ? `${linkBase} bg-white text-[#061826] shadow-sm`
+    : `${linkBase} text-slate-300 hover:bg-white/10 hover:text-white`
+}
+
+export default function Sidebar({ user, onLogout }) {
+  const location = useLocation()
+  const isAdmin = user?.role === 'ADMIN'
+  const selectedSection = new URLSearchParams(location.search).get('section')
+  const currentAdminSection = adminNav.some(({ section }) => section === selectedSection)
+    ? selectedSection
+    : 'users'
+  const initials = user?.username?.trim()?.slice(0, 1)?.toUpperCase() || 'U'
+  const appItems = user?.role === 'INSTRUCTOR' ? instructorNav : appNav
 
   return (
-    <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white">
-      <img
-        src="/brand/skillswap-logo.svg"
-        alt="SkillSwap"
-        className="my-1 h-10 w-full object-contain object-left px-1 text-white"
-      />
+    <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white max-sm:w-20 max-sm:px-2">
+      <NavLink to={isAdmin ? '/admin?section=overview' : '/'} aria-label={isAdmin ? 'SkillSwap admin dashboard' : 'SkillSwap home'} className="mb-1 flex min-h-10 items-center px-1 no-underline">
+        <img src="/brand/skillswap-logo.svg" alt="" className="h-9 w-full object-contain object-left max-sm:hidden" />
+        <img src="/brand/skillswap-mark.svg" alt="" className="hidden size-9 max-sm:block" />
+      </NavLink>
 
-      <nav aria-label="Main">
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-          {items.map(({ to, label, Icon }) => (
+      <nav aria-label={isAdmin ? 'Administration navigation' : 'Main navigation'} className="min-h-0 flex-1 overflow-y-auto">
+        {isAdmin ? <>
+          <p className="mb-2 mt-1 px-3 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-slate-400 max-sm:sr-only">Workspace</p>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            <li>
+              <NavLink to="/admin?section=overview" title="Dashboard" aria-label="Dashboard" className={({ isActive }) => activeClasses(isActive && !selectedSection || isActive && selectedSection === 'overview')}>
+                <House size={18} aria-hidden="true" /><span className="max-sm:hidden">Dashboard</span>
+              </NavLink>
+            </li>
+          </ul>
+          <p className="mb-2 mt-5 px-3 text-[0.68rem] font-bold uppercase tracking-[0.12em] text-slate-400 max-sm:sr-only">Admin tools</p>
+          <ul className="m-0 flex list-none flex-col gap-1 p-0">
+            {adminNav.map(({ section, label, Icon }) => {
+              const active = location.pathname === '/admin' && currentAdminSection === section
+              return <li key={section}>
+                <NavLink
+                  to={`/admin?section=${section}`}
+                  title={label}
+                  aria-label={label}
+                  aria-current={active ? 'page' : undefined}
+                  className={activeClasses(active)}
+                >
+                  <Icon size={18} aria-hidden="true" />
+                  <span className="truncate max-sm:hidden">{label}</span>
+                </NavLink>
+              </li>
+            })}
+          </ul>
+        </> : <ul className="m-0 flex list-none flex-col gap-1 p-0">
+          {appItems.map(({ to, label, Icon }) => (
             <li key={to}>
-              <NavLink
-                to={to}
-                end
-                className={({ isActive }) =>
-                  isActive
-                    ? `${linkBase} bg-white text-[#061826] dark:bg-white/15 dark:text-white`
-                    : `${linkBase} text-slate-300 hover:bg-white/10 hover:text-white`
-                }
-              >
-                <Icon size={18} aria-hidden="true" />
-                <span>{label}</span>
+              <NavLink to={to} end title={label} aria-label={label} className={({ isActive }) => activeClasses(isActive)}>
+                <Icon size={18} aria-hidden="true" /><span className="max-sm:hidden">{label}</span>
               </NavLink>
             </li>
           ))}
-        </ul>
+        </ul>}
       </nav>
 
-      <div className="mt-auto">{footer}</div>
+      <div className="border-t border-white/15 pt-3">
+        <div className="mb-3 flex min-w-0 items-center gap-2.5 rounded-xl bg-white/10 p-2.5 max-sm:flex-col max-sm:gap-1 max-sm:px-1 max-sm:py-1.5" title={user?.username || 'Signed in'}>
+          {user?.avatar_url ? <img src={user.avatar_url} alt="" className="size-9 shrink-0 rounded-full object-cover ring-2 ring-white/30" /> : (
+            <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-accent-ink ring-2 ring-white/30">{initials}</span>
+          )}
+          <span className="min-w-0 max-sm:w-full">
+            <span className="block truncate text-sm font-semibold text-white max-sm:whitespace-normal max-sm:break-all max-sm:text-center max-sm:text-[0.6rem] max-sm:leading-tight">{user?.username || 'Account'}</span>
+            <span className="mt-0.5 block text-[0.68rem] font-medium capitalize text-slate-300 max-sm:hidden">{user?.role?.toLowerCase() || 'member'}</span>
+          </span>
+        </div>
+        <button type="button" onClick={onLogout} title="Log out" className="flex min-h-10 w-full items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/10 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+          <LogOut size={17} aria-hidden="true" /><span className="max-sm:hidden">Log out</span>
+        </button>
+      </div>
     </aside>
-  );
+  )
 }
