@@ -66,7 +66,7 @@ export default function Offers() {
   const publishOffer = async () => {
     setError(null)
     try {
-      await api('/offers/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) } })
+      await api('/offers/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) }, confirmed: true })
       setForm({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
       setShowSuccess(true)
       setConfirmAction(null)
@@ -112,7 +112,11 @@ export default function Offers() {
   const removeOffer = async (offer) => {
     setError(null)
     try {
-      await api(`/offers/${offer.id}/`, { method: 'DELETE', confirmed: true })
+      await api(`/offers/${offer.id}/`, {
+        method: 'DELETE',
+        body: { confirm_delete_id: String(offer.id) },
+        confirmed: true,
+      })
       load()
     } catch (err) {
       setError(err)
@@ -208,7 +212,9 @@ export default function Offers() {
                 <button type="button" className={btnRemove} onClick={() => setConfirmAction({
                   title: 'Delete this offer?',
                   description: `Permanently remove “${o.skill.name}” from your offers. If it is linked to swap history, deletion will be blocked; deactivate it instead.`,
-                  confirmText: 'Delete offer',
+                  confirmText: 'Continue to final check',
+                  secondConfirmText: 'DELETE',
+                  finalConfirmText: 'Delete permanently',
                   run: () => removeOffer(o),
                 })}>
                   <Trash2 size={16} aria-hidden="true" />
@@ -296,6 +302,8 @@ export default function Offers() {
         title={confirmAction?.title}
         description={confirmAction?.description}
         confirmText={confirmAction?.confirmText}
+        secondConfirmText={confirmAction?.secondConfirmText}
+        finalConfirmText={confirmAction?.finalConfirmText}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
           const run = confirmAction?.run

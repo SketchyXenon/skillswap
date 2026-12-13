@@ -1,5 +1,5 @@
 // Small shared building blocks used by several pages.
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 // Class strings shared by more than one page.
 export const muted = 'text-muted'
@@ -98,24 +98,37 @@ export function ConfirmActionDialog({
   title,
   description,
   confirmText = 'Confirm',
+  secondConfirmText = '',
+  finalConfirmText = 'Confirm permanently',
   onConfirm,
   onCancel,
 }) {
   const confirmButton = useRef(null)
+  const finalConfirmInput = useRef(null)
+  const onCancelRef = useRef(onCancel)
+  const [finalStep, setFinalStep] = useState(false)
+  const [typedConfirmation, setTypedConfirmation] = useState('')
+  onCancelRef.current = onCancel
 
   useEffect(() => {
     if (!open) return undefined
+    setFinalStep(false)
+    setTypedConfirmation('')
     const previousFocus = document.activeElement
     confirmButton.current?.focus()
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') onCancel()
+      if (event.key === 'Escape') onCancelRef.current?.()
     }
     document.addEventListener('keydown', closeOnEscape)
     return () => {
       document.removeEventListener('keydown', closeOnEscape)
       previousFocus?.focus?.()
     }
-  }, [open, onCancel])
+  }, [open, title])
+
+  useEffect(() => {
+    if (open && finalStep) finalConfirmInput.current?.focus()
+  }, [open, finalStep])
 
   if (!open) return null
 
@@ -130,9 +143,36 @@ export function ConfirmActionDialog({
       >
         <h2 id="confirm-action-title" className="mb-2 mt-0 text-xl font-semibold">{title}</h2>
         <p id="confirm-action-description" className={`${muted} mb-6 mt-0 leading-relaxed`}>{description}</p>
+        {finalStep && secondConfirmText && (
+          <label className="mb-5 block text-sm font-semibold text-ink">
+            <span>Type {secondConfirmText} to confirm</span>
+            <input
+              ref={finalConfirmInput}
+              autoComplete="off"
+              className="mt-2 w-full rounded-lg border border-line bg-canvas px-3 py-2 text-ink focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+              value={typedConfirmation}
+              onChange={(event) => setTypedConfirmation(event.target.value)}
+            />
+          </label>
+        )}
         <div className="flex flex-wrap justify-end gap-2">
           <button type="button" className={btnSecondary} onClick={onCancel}>Go back</button>
-          <button type="button" ref={confirmButton} className={btnDanger} onClick={onConfirm}>{confirmText}</button>
+          <button
+            type="button"
+            ref={confirmButton}
+            className={btnDanger}
+            disabled={Boolean(secondConfirmText && finalStep && typedConfirmation !== secondConfirmText)}
+            onClick={() => {
+              if (secondConfirmText && !finalStep) {
+                setFinalStep(true)
+                return
+              }
+              if (secondConfirmText && typedConfirmation !== secondConfirmText) return
+              onConfirm()
+            }}
+          >
+            {secondConfirmText ? (finalStep ? finalConfirmText : confirmText) : confirmText}
+          </button>
         </div>
       </section>
     </div>

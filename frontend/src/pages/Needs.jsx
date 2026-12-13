@@ -38,6 +38,7 @@ export default function Needs() {
   const [notice, setNotice] = useState('')
   const [needToDelete, setNeedToDelete] = useState(null)
   const [confirmPost, setConfirmPost] = useState(false)
+  const [pendingRequestId, setPendingRequestId] = useState(null)
   const [draftBusy, setDraftBusy] = useState(false)
   const [draftSource, setDraftSource] = useState('')
   const { status: aiStatus } = useAIStatus()
@@ -65,7 +66,7 @@ export default function Needs() {
   const submitNeed = async () => {
     setError(null)
     try {
-      await api('/needs/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) } })
+      await api('/needs/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) }, confirmed: true })
       setForm({ skill_id: '', description: '' })
       setNotice('Need posted. Check Matches to see who can teach it.')
       setConfirmPost(false)
@@ -97,7 +98,11 @@ export default function Needs() {
   const removeNeed = async (need) => {
     setError(null)
     try {
-      await api(`/needs/${need.id}/`, { method: 'DELETE', confirmed: true })
+      await api(`/needs/${need.id}/`, {
+        method: 'DELETE',
+        body: { confirm_delete_id: String(need.id) },
+        confirmed: true,
+      })
       load()
     } catch (err) {
       setError(err)
@@ -110,9 +115,15 @@ export default function Needs() {
     setRequestingId((current) => current === offerId ? null : offerId)
   }
 
-  const sendRequest = async (event, requestedOfferId) => {
+  const sendRequest = (event, requestedOfferId) => {
     event.preventDefault()
     if (sendingId) return
+    setPendingRequestId(requestedOfferId)
+  }
+
+  const performSendRequest = async () => {
+    const requestedOfferId = pendingRequestId
+    if (!requestedOfferId || sendingId) return
     setSendingId(requestedOfferId)
     setRequestErrors((current) => ({ ...current, [requestedOfferId]: null }))
     try {
@@ -123,9 +134,11 @@ export default function Needs() {
           requested_offer_id: requestedOfferId,
           message: requestForm.message,
         },
+        confirmed: true,
       })
       setSentIds((current) => [...current, requestedOfferId])
       setRequestingId(null)
+      setPendingRequestId(null)
     } catch (err) {
       setRequestErrors((current) => ({ ...current, [requestedOfferId]: err }))
     } finally {
@@ -321,10 +334,20 @@ export default function Needs() {
         onConfirm={submitNeed}
       />
       <ConfirmActionDialog
+        open={Boolean(pendingRequestId)}
+        title="Send this swap request?"
+        description="This sends your selected offer and message to the other member. They can accept or decline it from Swap requests."
+        confirmText="Send request"
+        onCancel={() => setPendingRequestId(null)}
+        onConfirm={performSendRequest}
+      />
+      <ConfirmActionDialog
         open={Boolean(needToDelete)}
         title="Delete this learning need?"
         description={needToDelete ? `Remove “${needToDelete.skill.name}” from your learning needs. This does not cancel any existing swap request or session.` : ''}
-        confirmText="Delete need"
+        confirmText="Continue to final check"
+        secondConfirmText="DELETE"
+        finalConfirmText="Delete permanently"
         onCancel={() => setNeedToDelete(null)}
         onConfirm={() => {
           const need = needToDelete
