@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Sparkles } from 'lucide-react'
+import { Search, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../api.js'
 import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
 import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
-import { btnDanger, btnPrimary, controlLg, listItem, muted, row } from '../components/ui.jsx'
+import { controlLg, listItem, muted, row } from '../components/ui.jsx'
 
 const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
 const LEVEL_LABEL = { BEGINNER: 'Beginner', INTERMEDIATE: 'Intermediate', ADVANCED: 'Advanced' }
 
-// Theme tokens only (accent, ink, muted, line, card, canvas) so light/dark mode keep working.
 const fieldBase = 'min-h-[46px] w-full rounded-[10px] border-[1.5px] border-muted px-3.5 py-2.5 text-base focus:border-accent focus:ring-4 focus:ring-accent/25'
 const btnRaised = 'inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-[10px] border-accent bg-accent px-5 text-[1.05rem] font-bold text-accent-ink shadow-[0_3px_0_var(--accent-dark),0_6px_12px_rgba(37,99,235,0.25)] hover:bg-accent-dark hover:border-accent-dark'
+const btnRaisedSmall = 'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-4 text-[0.92rem] font-bold'
+const btnToggle = `${btnRaisedSmall} border-accent bg-accent text-accent-ink shadow-[0_3px_0_var(--accent-dark),0_6px_12px_rgba(37,99,235,0.25)] hover:border-accent-dark hover:bg-accent-dark`
+const btnRemove = `${btnRaisedSmall} border-danger bg-danger text-white shadow-[0_3px_0_#8f2a20,0_6px_12px_rgba(192,57,43,0.25)] hover:brightness-90`
 const chipBase = 'min-h-10 cursor-pointer rounded-full border-[1.5px] px-4 text-sm font-semibold'
 
 function LevelBadge({ level }) {
@@ -21,7 +23,7 @@ function LevelBadge({ level }) {
   )
 }
 
-// "cely (3240003)" -> { name: "cely", id: "3240003" }
+// add student ID beside their names
 function splitUser(user = '') {
   const m = /^(.*?)\s*\((.+)\)$/.exec(user)
   return m ? { name: m[1], id: m[2] } : { name: user.replace(/\s*\(\s*\)\s*$/, ''), id: '' }
@@ -34,7 +36,7 @@ export default function Offers() {
   const [skills, setSkills] = useState([])
   const [form, setForm] = useState({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
   const [error, setError] = useState(null)
-  const [showSuccess, setShowSuccess] = useState(false) /*replace the noticetype with modal*/
+  const [showSuccess, setShowSuccess] = useState(false) 
   const [confirmAction, setConfirmAction] = useState(null)
   const [query, setQuery] = useState('')
   const [levelFilter, setLevelFilter] = useState('ALL')
@@ -185,7 +187,7 @@ export default function Offers() {
                 <p className={muted}>{o.description}</p>
               </div>
               <div className={`${row} w-full justify-between`}>
-                <button className={btnPrimary} onClick={() => setConfirmAction({
+                <button type="button" className={btnToggle} onClick={() => setConfirmAction({
                   title: `${o.is_active ? 'Deactivate' : 'Activate'} this offer?`,
                   description: o.is_active
                     ? `Deactivate “${o.skill.name}” to hide it from browsing and new matches. You can reactivate it later; existing swap history stays unchanged.`
@@ -193,12 +195,15 @@ export default function Offers() {
                   confirmText: o.is_active ? 'Deactivate offer' : 'Activate offer',
                   run: () => toggleActive(o),
                 })}>{o.is_active ? 'Deactivate' : 'Activate'}</button>
-                <button className={btnDanger} onClick={() => setConfirmAction({
+                <button type="button" className={btnRemove} onClick={() => setConfirmAction({
                   title: 'Delete this offer?',
                   description: `Permanently remove “${o.skill.name}” from your offers. If it is linked to swap history, deletion will be blocked; deactivate it instead.`,
                   confirmText: 'Delete offer',
                   run: () => removeOffer(o),
-                })}>Delete</button>
+                })}>
+                  <Trash2 size={16} aria-hidden="true" />
+                  Delete
+                </button>
               </div>
             </div>
           ))}
@@ -209,9 +214,10 @@ export default function Offers() {
 
       <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
         <h2 className="m-0">Browse offers from other students</h2>
-        <div className="w-full sm:w-72">
+        <div className="relative w-full sm:w-72">
           <label htmlFor="offer-search" className="sr-only">Search offers</label>
-          <input id="offer-search" type="search" className={fieldBase} placeholder="Search skills"
+          <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
+          <input id="offer-search" type="search" className={`${fieldBase} !pl-10`} placeholder="Search skills"
             value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
