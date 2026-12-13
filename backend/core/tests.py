@@ -12,7 +12,7 @@ from django.contrib.auth.hashers import make_password
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
 from core.models import (Achievement, Program, Recommendation, Review, Skill,
                          SkillNeed, SkillOffer, Streak, SwapRequest,
@@ -84,6 +84,30 @@ class AuthTests(BaseTestCase):
         me = self.client.get('/api/auth/me/')
         self.assertEqual(me.data['username'], 'ana')
         self.assertIn('streak', me.data)
+
+    def test_profile_update_rejects_empty_and_unchanged_payloads(self):
+        self.auth(self.ana)
+        empty = self.client.patch('/api/auth/me/', {}, format='json')
+        unchanged = self.client.patch('/api/auth/me/', {
+            'bio': self.ana.bio}, format='json')
+        self.assertEqual(empty.status_code, 400)
+        self.assertEqual(unchanged.status_code, 400)
+        self.assertIn('No changes detected', str(empty.data))
+
+    def test_profile_patch_reloads_stale_user_before_saving(self):
+        from core.views import MeView
+
+        stale_user = User.objects.get(pk=self.ana.pk)
+        User.objects.filter(pk=self.ana.pk).update(location='Updated concurrently')
+        request = APIRequestFactory().patch(
+            '/api/auth/me/', {'bio': 'A newer profile bio'}, format='json',
+            HTTP_X_CONFIRM_ACTION='true')
+        force_authenticate(request, user=stale_user)
+        response = MeView.as_view()(request)
+        self.assertEqual(response.status_code, 200)
+        self.ana.refresh_from_db()
+        self.assertEqual(self.ana.bio, 'A newer profile bio')
+        self.assertEqual(self.ana.location, 'Updated concurrently')
 
     def test_failed_login_is_generic_and_hashes_missing_username(self):
         expected = 'That username or password doesn’t look right. Check your details and try again.'
@@ -337,10 +361,85 @@ class OfferTests(BaseTestCase):
         self.ana_offer.save(update_fields=['is_active'])
         self.auth(self.ana)
 
-        response = self.client.delete(f'/api/offers/{self.ana_offer.id}/')
+        response = self.client.delete(f'/api/offers/{self.ana_offer.id}/', {
+            'confirm_delete_id': str(self.ana_offer.id)}, format='json')
 
         self.assertEqual(response.status_code, 204)
         self.assertFalse(SkillOffer.objects.filter(id=self.ana_offer.id).exists())
+
+    def test_delete_offer_requires_exact_second_confirmation(self):
+        self.auth(self.ana)
+        missing_id = self.client.delete(f'/api/offers/{self.ana_offer.id}/')
+        wrong_id = self.client.delete(f'/api/offers/{self.ana_offer.id}/', {
+            'confirm_delete_id': str(self.bert_offer.id)}, format='json')
+        self.assertEqual(missing_id.status_code, 400)
+        self.assertEqual(wrong_id.status_code, 400)
+        self.assertTrue(SkillOffer.objects.filter(pk=self.ana_offer.pk).exists())
+
+    def test_offer_update_rejects_empty_and_unchanged_payloads(self):
+        self.auth(self.ana)
+        empty = self.client.patch(f'/api/offers/{self.ana_offer.id}/', {}, format='json')
+        unchanged = self.client.patch(f'/api/offers/{self.ana_offer.id}/', {
+            'description': self.ana_offer.description}, format='json')
+        self.assertEqual(empty.status_code, 400)
+        self.assertEqual(unchanged.status_code, 400)
+        self.assertIn('No changes detected', str(empty.data))
+
+    def test_need_update_rejects_empty_and_unchanged_payloads(self):
+        need = SkillNeed.objects.create(
+            user=self.ana, skill=self.python,
+            description='I want to learn Python for data analysis.')
+        self.auth(self.ana)
+        empty = self.client.patch(f'/api/needs/{need.id}/', {}, format='json')
+        unchanged = self.client.patch(f'/api/needs/{need.id}/', {
+            'description': need.description}, format='json')
+        self.assertEqual(empty.status_code, 400)
+        self.assertEqual(unchanged.status_code, 400)
+
+    def test_concurrent_duplicate_offer_insert_returns_validation_error(self):
+        from core.serializers import SkillOfferSerializer
+        from core.views import SkillOfferViewSet
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+
+        context = {'request': mock.Mock(user=self.ana)}
+        first = SkillOfferSerializer(data={
+            'skill_id': self.guitar.id,
+            'description': 'Teach guitar chords and rhythm basics.'}, context=context)
+        second = SkillOfferSerializer(data={
+            'skill_id': self.guitar.id,
+            'description': 'Teach guitar chords and rhythm basics.'}, context=context)
+        self.assertTrue(first.is_valid(), first.errors)
+        self.assertTrue(second.is_valid(), second.errors)
+        view = SkillOfferViewSet()
+        view.request = mock.Mock(user=self.ana)
+        with mock.patch('core.views._create_embedding', return_value=[0.1, 0.2]):
+            view.perform_create(first)
+            with self.assertRaisesMessage(
+                    DRFValidationError, 'You already have an offer for this skill.'):
+                view.perform_create(second)
+
+    @mock.patch('core.views._create_embedding', return_value=[0.1, 0.2])
+    def test_offer_content_update_rejects_stale_skill_change(self, embedding):
+        from core.serializers import SkillOfferSerializer
+        from core.views import ConcurrentRecordChange
+        from core.views import SkillOfferViewSet
+
+        stale_offer = SkillOffer.objects.get(pk=self.ana_offer.pk)
+        original_description = stale_offer.description
+        serializer = SkillOfferSerializer(
+            stale_offer,
+            data={'description': 'Updated description with enough detail.'},
+            partial=True,
+            context={'request': mock.Mock(user=self.ana)},
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        SkillOffer.objects.filter(pk=self.ana_offer.pk).update(skill=self.guitar)
+        with self.assertRaises(ConcurrentRecordChange):
+            SkillOfferViewSet().perform_update(serializer)
+        self.ana_offer.refresh_from_db()
+        self.assertEqual(self.ana_offer.skill, self.guitar)
+        self.assertEqual(self.ana_offer.description, original_description)
+        embedding.assert_not_called()
 
     def test_patch_without_content_change_skips_embedding(self):
         # Regression: embedding is only recomputed when the text actually
@@ -362,6 +461,40 @@ class OfferTests(BaseTestCase):
 
 
 class SwapFlowTests(BaseTestCase):
+    def test_swap_create_rechecks_offer_activity_after_validation(self):
+        from core.serializers import SwapRequestCreateSerializer
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+
+        context = {'request': mock.Mock(user=self.ana)}
+        payload = {
+            'requested_offer_id': self.bert_offer.pk,
+            'offered_offer_id': self.ana_offer.pk,
+            'message': 'Let us swap',
+        }
+        requested = SwapRequestCreateSerializer(data=payload, context=context)
+        self.assertTrue(requested.is_valid(), requested.errors)
+        SkillOffer.objects.filter(pk=self.bert_offer.pk).update(is_active=False)
+        with self.assertRaisesMessage(DRFValidationError, 'Choose an available offer'):
+            requested.save()
+
+        SkillOffer.objects.filter(pk=self.bert_offer.pk).update(is_active=True)
+        offered = SwapRequestCreateSerializer(data=payload, context=context)
+        self.assertTrue(offered.is_valid(), offered.errors)
+        SkillOffer.objects.filter(pk=self.ana_offer.pk).update(is_active=False)
+        with self.assertRaisesMessage(DRFValidationError, 'That offer is not active'):
+            offered.save()
+
+    def test_decline_requires_server_validated_final_phrase(self):
+        response = self.create_swap()
+        self.auth(self.bert)
+        path = f'/api/swap-requests/{response.data["id"]}/decline/'
+        missing = self.client.post(path)
+        wrong = self.client.post(path, {'confirmation_phrase': 'CANCEL'})
+        confirmed = self.client.post(path, {'confirmation_phrase': 'DECLINE'})
+        self.assertEqual(missing.status_code, 400)
+        self.assertEqual(wrong.status_code, 400)
+        self.assertEqual(confirmed.status_code, 200)
+
     def test_full_swap_flow(self):
         response = self.create_swap()
         self.assertEqual(response.status_code, 201)
@@ -379,7 +512,8 @@ class SwapFlowTests(BaseTestCase):
                           SwapSession.Direction.RECEIVER_TEACHES})
         # both sessions done completes the swap
         for session in sessions:
-            done = self.client.post(f'/api/sessions/{session.id}/done/')
+            done = self.client.post(f'/api/sessions/{session.id}/done/', {
+                'confirmation_phrase': 'DONE'})
             self.assertEqual(done.status_code, 200)
         swap = SwapRequest.objects.get(id=swap_id)
         self.assertEqual(swap.status, SwapRequest.Status.COMPLETED)
@@ -388,13 +522,16 @@ class SwapFlowTests(BaseTestCase):
         response = self.create_swap()
         swap_id = response.data['id']
         self.auth(self.bert)
-        self.assertEqual(self.client.post(f'/api/swap-requests/{swap_id}/decline/').status_code, 200)
+        self.assertEqual(self.client.post(f'/api/swap-requests/{swap_id}/decline/', {
+            'confirmation_phrase': 'DECLINE'}).status_code, 200)
         response = self.create_swap()  # requester is ana again
         self.auth(self.cely)  # a stranger may not cancel; the filtered queryset hides it
-        self.assertIn(self.client.post(f'/api/swap-requests/{response.data["id"]}/cancel/').status_code,
+        self.assertIn(self.client.post(f'/api/swap-requests/{response.data["id"]}/cancel/', {
+            'confirmation_phrase': 'CANCEL'}).status_code,
                       (403, 404))
         self.auth(self.ana)
-        self.assertEqual(self.client.post(f'/api/swap-requests/{response.data["id"]}/cancel/').status_code,
+        self.assertEqual(self.client.post(f'/api/swap-requests/{response.data["id"]}/cancel/', {
+            'confirmation_phrase': 'CANCEL'}).status_code,
                          200)
 
     def test_stranger_cannot_see_swap(self):
@@ -411,7 +548,8 @@ class SwapFlowTests(BaseTestCase):
         response = self.create_swap()
         swap_id = response.data['id']
         self.auth(self.bert)
-        self.client.post(f'/api/swap-requests/{swap_id}/decline/')
+        self.client.post(f'/api/swap-requests/{swap_id}/decline/', {
+            'confirmation_phrase': 'DECLINE'})
         self.assertEqual(
             self.client.post(f'/api/swap-requests/{swap_id}/accept/').status_code,
             400)
@@ -434,8 +572,10 @@ class SwapFlowTests(BaseTestCase):
         session = SwapSession.objects.filter(swap_request_id=swap_id).first()
         self.auth(self.ana)
         self.assertEqual(self.client.post(
-            f'/api/sessions/{session.id}/done/').status_code, 200)
-        response = self.client.post(f'/api/swap-requests/{swap_id}/cancel/')
+            f'/api/sessions/{session.id}/done/', {
+                'confirmation_phrase': 'DONE'}).status_code, 200)
+        response = self.client.post(f'/api/swap-requests/{swap_id}/cancel/', {
+            'confirmation_phrase': 'CANCEL'})
         self.assertEqual(response.status_code, 400)
         self.assertEqual(SwapRequest.objects.get(pk=swap_id).status,
                          SwapRequest.Status.ACCEPTED)
@@ -446,7 +586,8 @@ class SwapFlowTests(BaseTestCase):
             status=SwapSession.Status.SCHEDULED).first()
         self.assertIsNotNone(remaining)
         self.assertEqual(self.client.post(
-            f'/api/sessions/{remaining.id}/cancel/').status_code, 400)
+            f'/api/sessions/{remaining.id}/cancel/', {
+                'confirmation_phrase': 'CANCEL'}).status_code, 400)
         self.assertEqual(SwapSession.objects.get(pk=remaining.pk).status,
                          SwapSession.Status.SCHEDULED)
 
@@ -567,6 +708,39 @@ class SessionReviewTests(BaseTestCase):
                                     {'session': self.session.id, 'rating': 5})
         self.assertEqual(response.status_code, 400)
 
+    def test_session_update_rejects_empty_and_unchanged_payloads(self):
+        swap = SwapRequest.objects.create(
+            requester=self.ana, receiver=self.bert,
+            offered_offer=self.ana_offer, requested_offer=self.bert_offer,
+            status=SwapRequest.Status.ACCEPTED)
+        session = SwapSession.objects.create(
+            swap_request=swap,
+            direction=SwapSession.Direction.REQUESTER_TEACHES,
+            scheduled_at=timezone.now() + timedelta(days=4),
+            duration_mins=60)
+        self.auth(self.ana)
+        empty = self.client.patch(f'/api/sessions/{session.id}/', {}, format='json')
+        unchanged = self.client.patch(f'/api/sessions/{session.id}/', {
+            'duration_mins': session.duration_mins}, format='json')
+        self.assertEqual(empty.status_code, 400)
+        self.assertEqual(unchanged.status_code, 400)
+
+    def test_reschedule_rechecks_session_state_after_locking(self):
+        from core.serializers import SwapSessionSerializer
+        from core.views import SwapSessionViewSet
+        from rest_framework.exceptions import ValidationError as DRFValidationError
+
+        stale = SwapSession.objects.get(pk=self.session.pk)
+        serializer = SwapSessionSerializer(
+            stale,
+            data={'scheduled_at': (timezone.now() + timedelta(days=3)).isoformat()},
+            partial=True)
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        SwapSession.objects.filter(pk=self.session.pk).update(
+            status=SwapSession.Status.DONE)
+        with self.assertRaisesMessage(DRFValidationError, 'Only scheduled sessions'):
+            SwapSessionViewSet().perform_update(serializer)
+
     def test_review_rules_and_five_star_award(self):
         Achievement.objects.get_or_create(code='five-star-1', defaults={
             'name': 'Star', 'description': 'One five star review',
@@ -640,11 +814,13 @@ class StreakAchievementTests(BaseTestCase):
             swap_request=swap, direction=SwapSession.Direction.RECEIVER_TEACHES,
             scheduled_at=timezone.now())
         self.auth(self.ana)
-        response = self.client.post(f'/api/sessions/{session.id}/done/')
+        response = self.client.post(f'/api/sessions/{session.id}/done/', {
+            'confirmation_phrase': 'DONE'})
         self.assertEqual(response.status_code, 200)
         self.assertFalse(self.ana.user_achievements.filter(
             achievement__code='first-swap').exists())
-        response = self.client.post(f'/api/sessions/{other_session.id}/done/')
+        response = self.client.post(f'/api/sessions/{other_session.id}/done/', {
+            'confirmation_phrase': 'DONE'})
         self.assertEqual(response.status_code, 200)
         self.assertTrue(self.ana.user_achievements.filter(
             achievement__code='first-swap').exists())

@@ -12,14 +12,15 @@ from rest_framework import mixins, serializers, status, viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.authtoken.views import ObtainAuthToken
 from rest_framework.decorators import action
-from rest_framework.exceptions import APIException, ValidationError
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import (Achievement, Program, Recommendation, Review, Skill,
-                     SkillNeed, SkillOffer, Streak, SwapRequest, SwapSession)
+                     SkillNeed, SkillOffer, Streak, SwapRequest, SwapSession,
+                     User)
 from .permissions import IsOwnerOrReadOnly, IsSwapParty
 from .serializers import (AchievementSerializer, ProgramSerializer,
                           RecommendationSerializer, RegisterSerializer,
@@ -27,6 +28,7 @@ from .serializers import (AchievementSerializer, ProgramSerializer,
                           SkillOfferSerializer, SkillSerializer,
                           StreakSerializer, SwapRequestCreateSerializer,
                           SwapRequestSerializer, SwapSessionSerializer,
+                          duplicate_account_fields,
                           UserSerializer)
 from .services.achievements import evaluate_achievements
 from .services.embeddings import embed_text
@@ -42,6 +44,73 @@ class EmbeddingUnavailable(APIException):
     default_code = 'embedding_unavailable'
 
 
+class ConcurrentRecordChange(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = 'This record changed while you were editing it. Reload it and try again.'
+    default_code = 'concurrent_record_change'
+
+
+def locked_listing_update(serializer, model, embedding_factory=None):
+    """Apply listing changes without lost updates or holding locks over AI calls."""
+    if embedding_factory is None:
+        embedding_factory = _create_embedding
+    original = serializer.instance
+    original_skill_id = original.skill_id
+    original_description = original.description
+    data = serializer.validated_data
+    content_was_submitted = 'skill' in data or 'description' in data
+
+    with transaction.atomic():
+        try:
+            current = model.objects.select_for_update().get(pk=original.pk)
+        except model.DoesNotExist:
+            raise NotFound('This listing no longer exists.')
+        if content_was_submitted and (
+                current.skill_id != original_skill_id or
+                current.description != original_description):
+            raise ConcurrentRecordChange()
+        skill = data.get('skill', current.skill)
+        description = data.get('description', current.description)
+        needs_embedding = (skill != current.skill or
+                           description != current.description)
+        if not needs_embedding:
+            serializer.instance = current
+            try:
+                serializer.save()
+            except IntegrityError:
+                _raise_listing_duplicate_if_present(model, current.user_id, data,
+                                                    current.pk)
+                raise
+            return
+        snapshot_skill_id = current.skill_id
+        snapshot_description = current.description
+
+    embedding = embedding_factory(skill, description)
+    try:
+        with transaction.atomic():
+            try:
+                current = model.objects.select_for_update().get(pk=original.pk)
+            except model.DoesNotExist:
+                raise NotFound('This listing no longer exists.')
+            if (current.skill_id != snapshot_skill_id or
+                    current.description != snapshot_description):
+                raise ConcurrentRecordChange()
+            serializer.instance = current
+            serializer.save(embedding=embedding)
+    except IntegrityError:
+        _raise_listing_duplicate_if_present(model, current.user_id, data, current.pk)
+        raise
+
+
+def _raise_listing_duplicate_if_present(model, owner_id, data, instance_id):
+    skill = data.get('skill')
+    if not skill:
+        return
+    if model.objects.filter(user_id=owner_id, skill=skill).exclude(pk=instance_id).exists():
+        label = 'offer' if model is SkillOffer else 'need'
+        raise ValidationError({'skill_id': f'You already have a {label} for this skill.'})
+
+
 class RequireExplicitConfirmationMixin:
     """Require an explicit client acknowledgement for risky state changes.
 
@@ -50,11 +119,17 @@ class RequireExplicitConfirmationMixin:
     mandatory checks.
     """
     confirmation_actions = frozenset({'accept', 'decline', 'cancel', 'done'})
+    confirmation_phrases = {
+        'decline': 'DECLINE',
+        'cancel': 'CANCEL',
+        'done': 'DONE',
+    }
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         requires_confirmation = (
             request.method in {'PUT', 'PATCH', 'DELETE'} or
+            (request.method == 'POST' and getattr(self, 'action', None) == 'create') or
             getattr(self, 'action', None) in self.confirmation_actions
         )
         confirmation_header = request.headers.get('X-Confirm-Action', '').lower()
@@ -62,6 +137,16 @@ class RequireExplicitConfirmationMixin:
         if requires_confirmation and confirmation_header != 'true' and not confirmation_body:
             raise ValidationError({
                 'detail': 'Confirm this change in the app before submitting it.'})
+        if request.method == 'DELETE':
+            expected_id = str(getattr(self, 'kwargs', {}).get('pk', ''))
+            if not expected_id or str(request.data.get('confirm_delete_id', '')) != expected_id:
+                raise ValidationError({
+                    'confirm_delete_id': 'Confirm the exact record identifier in the final delete step.'})
+        expected_phrase = self.confirmation_phrases.get(getattr(self, 'action', None))
+        if request.method == 'POST' and expected_phrase:
+            if request.data.get('confirmation_phrase') != expected_phrase:
+                raise ValidationError({
+                    'confirmation_phrase': f'Type {expected_phrase} in the final confirmation step.'})
 
 
 class RegisterView(APIView):
@@ -75,10 +160,17 @@ class RegisterView(APIView):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         # Streak and token belong to the user: create all three or none.
-        with transaction.atomic():
-            user = serializer.save()
-            Streak.objects.get_or_create(user=user)
-            token, _ = Token.objects.get_or_create(user=user)
+        try:
+            with transaction.atomic():
+                user = serializer.save()
+                Streak.objects.get_or_create(user=user)
+                token, _ = Token.objects.get_or_create(user=user)
+        except IntegrityError:
+            conflicts = duplicate_account_fields(serializer.Meta.model,
+                                                 serializer.validated_data)
+            if conflicts:
+                raise ValidationError(conflicts)
+            raise
         return Response({'token': token.key,
                          'user': UserSerializer(user).data},
                         status=status.HTTP_201_CREATED)
@@ -127,12 +219,22 @@ class MeView(RequireExplicitConfirmationMixin, APIView):
         return Response(data)
 
     def patch(self, request):
-        serializer = UserSerializer(
-            request.user, data=request.data, partial=True,
-            context={'request': request},
-        )
-        serializer.is_valid(raise_exception=True)
-        user = serializer.save()
+        try:
+            with transaction.atomic():
+                # Reload under a row lock so concurrent profile PATCH requests
+                # merge against the latest row instead of saving stale columns.
+                current = type(request.user).objects.select_for_update().get(pk=request.user.pk)
+                serializer = UserSerializer(
+                    current, data=request.data, partial=True,
+                    context={'request': request},
+                )
+                serializer.is_valid(raise_exception=True)
+                user = serializer.save()
+        except IntegrityError:
+            conflicts = duplicate_account_fields(type(request.user), request.data)
+            if conflicts:
+                raise ValidationError(conflicts)
+            raise
         data = UserSerializer(user).data
         streak, _ = Streak.objects.get_or_create(user=user)
         data['streak'] = StreakSerializer(streak).data
@@ -207,14 +309,19 @@ class SkillOfferViewSet(RequireExplicitConfirmationMixin, viewsets.ModelViewSet)
     def perform_create(self, serializer):
         # Embedding is computed from validated data before saving: one write
         # instead of save-then-update, and the row is never without a vector.
-        serializer.save(
-            user=self.request.user,
-            embedding=_create_embedding(
-                serializer.validated_data['skill'],
-                serializer.validated_data.get('description', '')))
+        skill = serializer.validated_data['skill']
+        embedding = _create_embedding(
+            skill, serializer.validated_data.get('description', ''))
+        try:
+            with transaction.atomic():
+                serializer.save(user=self.request.user, embedding=embedding)
+        except IntegrityError:
+            if SkillOffer.objects.filter(user=self.request.user, skill=skill).exists():
+                raise ValidationError({'skill_id': 'You already have an offer for this skill.'})
+            raise
 
     def perform_update(self, serializer):
-        serializer.save(**_reembed(serializer))
+        locked_listing_update(serializer, SkillOffer)
 
     def destroy(self, request, *args, **kwargs):
         offer = self.get_object()
@@ -241,14 +348,19 @@ class SkillNeedViewSet(RequireExplicitConfirmationMixin, viewsets.ModelViewSet):
         return qs.order_by('-id')
 
     def perform_create(self, serializer):
-        serializer.save(
-            user=self.request.user,
-            embedding=_create_embedding(
-                serializer.validated_data['skill'],
-                serializer.validated_data.get('description', '')))
+        skill = serializer.validated_data['skill']
+        embedding = _create_embedding(
+            skill, serializer.validated_data.get('description', ''))
+        try:
+            with transaction.atomic():
+                serializer.save(user=self.request.user, embedding=embedding)
+        except IntegrityError:
+            if SkillNeed.objects.filter(user=self.request.user, skill=skill).exists():
+                raise ValidationError({'skill_id': 'You already have a need for this skill.'})
+            raise
 
     def perform_update(self, serializer):
-        serializer.save(**_reembed(serializer))
+        locked_listing_update(serializer, SkillNeed)
 
 
 class SwapRequestViewSet(RequireExplicitConfirmationMixin,
@@ -369,6 +481,16 @@ class SwapSessionViewSet(RequireExplicitConfirmationMixin,
             session = SwapSession.objects.select_for_update().get(pk=session.pk)
             if session.status != SwapSession.Status.SCHEDULED:
                 raise ValidationError('Only scheduled sessions can be rescheduled.')
+            scheduled_at = serializer.validated_data.get(
+                'scheduled_at', session.scheduled_at)
+            if scheduled_at <= timezone.now():
+                raise ValidationError({
+                    'scheduled_at': 'Choose a session date and time in the future.'})
+            duration = serializer.validated_data.get(
+                'duration_mins', session.duration_mins)
+            if not 15 <= duration <= 240:
+                raise ValidationError({
+                    'duration_mins': 'Duration must be between 15 and 240 minutes.'})
             serializer.instance = session
             serializer.save()
 
@@ -397,7 +519,7 @@ class SwapSessionViewSet(RequireExplicitConfirmationMixin,
                     status=SwapRequest.Status.COMPLETED)
                 swap.status = SwapRequest.Status.COMPLETED
             awarded = {}
-            for participant in session.participants():
+            for participant in sorted(session.participants(), key=lambda member: member.pk):
                 update_streak_for_completed_session(participant)
                 awarded[participant.username] = [
                     a.name for a in evaluate_achievements(participant)]
@@ -468,7 +590,13 @@ class RecommendationsView(APIView):
         if recommendations_stale(request.user):
             from ai.client import AIError
             try:
-                refresh_recommendations(request.user)
+                # A per-user row lock plus the second freshness check prevents
+                # simultaneous requests from all recomputing the same cache.
+                with transaction.atomic():
+                    locked_user = User.objects.select_for_update().get(
+                        pk=request.user.pk)
+                    if recommendations_stale(locked_user):
+                        refresh_recommendations(locked_user)
             except AIError as exc:
                 logger.warning('Recommendation embedding failed: %s',
                                type(exc).__name__)

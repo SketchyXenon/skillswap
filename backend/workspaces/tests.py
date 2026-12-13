@@ -12,7 +12,9 @@ def make_program(code='BSIT'):
     # core.User requires a program (users.program_id is NOT NULL), so build
     # one from whatever model the FK points at.
     Program = get_user_model()._meta.get_field('program').related_model
-    return Program.objects.create(code=code, name='Test Program')
+    program, _ = Program.objects.get_or_create(
+        code=code, defaults={'name': 'Test Program'})
+    return program
 
 
 class WorkspaceAccessTests(APITestCase):

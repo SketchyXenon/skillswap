@@ -1,8 +1,10 @@
 """Role-gated, paginated record management for application administrators."""
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.core.exceptions import (FieldDoesNotExist,
+                                    ValidationError as DjangoValidationError)
+from django.db import IntegrityError, transaction
 from django.db.models import BooleanField, ForeignKey, Q
 from django.db.models.deletion import ProtectedError
+from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -12,13 +14,33 @@ from rest_framework.views import APIView
 
 from core.models import (Achievement, Program, Review, Skill, SkillNeed,
                          SkillOffer, SwapRequest, SwapSession, User)
-from core.views import RequireExplicitConfirmationMixin, _create_embedding
+from core.views import (RequireExplicitConfirmationMixin, _create_embedding,
+                        locked_listing_update)
 from workspaces.permissions import IsApplicationAdmin
 from .serializers import (AdminAchievementSerializer, AdminNeedSerializer,
                           AdminOfferSerializer, AdminProgramSerializer,
                           AdminReviewSerializer, AdminSessionSerializer,
                           AdminSkillSerializer, AdminSwapRequestSerializer,
                           AdminUserSerializer)
+
+
+def _unique_field_conflicts(serializer):
+    model = serializer.Meta.model
+    instance = serializer.instance
+    conflicts = {}
+    for name, value in serializer.validated_data.items():
+        try:
+            field = model._meta.get_field(name)
+        except FieldDoesNotExist:
+            continue
+        if not field.unique or value is None:
+            continue
+        matches = model.objects.filter(**{name: value})
+        if instance is not None:
+            matches = matches.exclude(pk=instance.pk)
+        if matches.exists():
+            conflicts[name] = 'A record with this value already exists.'
+    return conflicts
 
 
 class AdminWorkspaceView(APIView):
@@ -40,6 +62,22 @@ class AdminRecordViewSet(RequireExplicitConfirmationMixin,
     ordering_fields = ('id',)
     filter_fields = ()
     confirmation_actions = RequireExplicitConfirmationMixin.confirmation_actions | {'bulk'}
+
+    def perform_update(self, serializer):
+        # UpdateModelMixin fetched an unlocked instance before validation.
+        # Reload under a row lock before applying the validated partial fields
+        # so separate concurrent edits do not overwrite each other.
+        try:
+            with transaction.atomic():
+                current = self.queryset.model.objects.select_for_update().get(
+                    pk=serializer.instance.pk)
+                serializer.instance = current
+                serializer.save()
+        except IntegrityError:
+            conflicts = _unique_field_conflicts(serializer)
+            if conflicts:
+                raise ValidationError(conflicts)
+            raise
 
     def get_queryset(self):
         qs = self.queryset.all()
@@ -168,6 +206,16 @@ class AdminCatalogViewSet(mixins.CreateModelMixin, AdminRecordViewSet):
     """Catalog rows can be created; workflow records remain update/delete only."""
     confirmation_actions = AdminRecordViewSet.confirmation_actions | {'create'}
 
+    def perform_create(self, serializer):
+        try:
+            with transaction.atomic():
+                serializer.save()
+        except IntegrityError:
+            conflicts = _unique_field_conflicts(serializer)
+            if conflicts:
+                raise ValidationError(conflicts)
+            raise
+
 
 class AdminProgramViewSet(AdminCatalogViewSet):
     queryset = Program.objects.all()
@@ -193,14 +241,8 @@ class AdminOfferViewSet(AdminRecordViewSet):
     filter_fields = ('level', 'is_active')
 
     def perform_update(self, serializer):
-        offer = serializer.instance
-        data = serializer.validated_data
-        skill = data.get('skill', offer.skill)
-        description = data.get('description', offer.description)
-        extra = {}
-        if skill != offer.skill or description != offer.description:
-            extra['embedding'] = _create_embedding(skill, description)
-        serializer.save(**extra)
+        locked_listing_update(serializer, SkillOffer,
+                              embedding_factory=_create_embedding)
 
 
 class AdminNeedViewSet(AdminRecordViewSet):
@@ -211,14 +253,8 @@ class AdminNeedViewSet(AdminRecordViewSet):
     filter_fields = ('skill_id',)
 
     def perform_update(self, serializer):
-        need = serializer.instance
-        data = serializer.validated_data
-        skill = data.get('skill', need.skill)
-        description = data.get('description', need.description)
-        extra = {}
-        if skill != need.skill or description != need.description:
-            extra['embedding'] = _create_embedding(skill, description)
-        serializer.save(**extra)
+        locked_listing_update(serializer, SkillNeed,
+                              embedding_factory=_create_embedding)
 
 
 class AdminReviewViewSet(AdminRecordViewSet):
@@ -245,6 +281,25 @@ class AdminSessionViewSet(AdminRecordViewSet):
                      'swap_request__receiver__username', 'location')
     ordering_fields = ('id', 'scheduled_at', 'status')
     filter_fields = ('status',)
+
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            session = SwapSession.objects.select_for_update().get(
+                pk=serializer.instance.pk)
+            if session.status != SwapSession.Status.SCHEDULED:
+                raise ValidationError('Only scheduled sessions can be edited.')
+            scheduled_at = serializer.validated_data.get(
+                'scheduled_at', session.scheduled_at)
+            if scheduled_at <= timezone.now():
+                raise ValidationError({
+                    'scheduled_at': 'Choose a session date and time in the future.'})
+            duration = serializer.validated_data.get(
+                'duration_mins', session.duration_mins)
+            if not 15 <= duration <= 240:
+                raise ValidationError({
+                    'duration_mins': 'Duration must be between 15 and 240 minutes.'})
+            serializer.instance = session
+            serializer.save()
 
 
 class AdminAchievementViewSet(AdminCatalogViewSet):

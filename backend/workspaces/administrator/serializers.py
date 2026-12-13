@@ -30,7 +30,7 @@ class AdminProgramSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerial
         fields = ['id', 'code', 'name', 'is_active']
 
 
-class AdminSkillSerializer(serializers.ModelSerializer):
+class AdminSkillSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
     program = ProgramSerializer(read_only=True)
     program_id = serializers.PrimaryKeyRelatedField(
         source='program', queryset=Program.objects.all(), write_only=True)
