@@ -20,10 +20,10 @@ admin.site.register(Streak)
 
 @admin.register(User)
 class SkillSwapUserAdmin(UserAdmin):
-    list_display = ('username', 'email', 'student_id', 'role', 'program')
+    list_display = ('username', 'email', 'student_id', 'staff_id', 'role', 'program')
     fieldsets = UserAdmin.fieldsets + (
-        ('SkillSwap', {'fields': ('student_id', 'role', 'program', 'year_level', 'bio')}),
+        ('SkillSwap', {'fields': ('student_id', 'staff_id', 'role', 'program', 'year_level', 'bio')}),
     )
     add_fieldsets = UserAdmin.add_fieldsets + (
-        ('SkillSwap', {'fields': ('email', 'student_id', 'role', 'program')}),
+        ('SkillSwap', {'fields': ('email', 'student_id', 'staff_id', 'role', 'program')}),
     )

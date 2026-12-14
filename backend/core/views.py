@@ -1,8 +1,11 @@
 """API views. Every endpoint is authenticated; object access is re-checked."""
 import logging
 from datetime import timedelta
+from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib.auth import authenticate
+from django.core.mail import send_mail
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
 from django.db.models import Q
@@ -18,12 +21,14 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from .models import (Achievement, Program, Recommendation, Review, Skill,
+from .models import (Achievement, PasswordResetToken, Program, Recommendation, Review, Skill,
                      SkillNeed, SkillOffer, Streak, SwapRequest, SwapSession,
                      User)
 from .permissions import IsOwnerOrReadOnly, IsSwapParty
 from .serializers import (AchievementSerializer, ProgramSerializer,
                           RecommendationSerializer, RegisterSerializer,
+                          PasswordResetConfirmSerializer,
+                          PasswordResetRequestSerializer,
                           ReviewSerializer, SkillNeedSerializer,
                           SkillOfferSerializer, SkillSerializer,
                           StreakSerializer, SwapRequestCreateSerializer,
@@ -33,6 +38,7 @@ from .serializers import (AchievementSerializer, ProgramSerializer,
 from .services.achievements import evaluate_achievements
 from .services.embeddings import embed_text
 from .services.matching import recommendations_stale, refresh_recommendations
+from .services.password_reset import generate_reset_token
 from .services.streaks import update_streak_for_completed_session
 
 logger = logging.getLogger(__name__)
@@ -202,6 +208,75 @@ class LoginView(ObtainAuthToken):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'auth'
     serializer_class = LoginSerializer
+
+
+class PasswordResetRequestView(APIView):
+    """Send reset links without revealing whether an email is registered."""
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset'
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email']
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+
+        if user is not None:
+            raw_token, token_hash = generate_reset_token()
+            expires_at = timezone.now() + timedelta(
+                seconds=settings.PASSWORD_RESET_TIMEOUT)
+            with transaction.atomic():
+                locked_user = User.objects.select_for_update().get(pk=user.pk)
+                PasswordResetToken.objects.filter(user=locked_user).delete()
+                PasswordResetToken.objects.create(
+                    user=locked_user,
+                    token_hash=token_hash,
+                    expires_at=expires_at,
+                )
+
+            reset_url = (
+                f"{settings.FRONTEND_URL.rstrip('/')}/reset-password?"
+                f"{urlencode({'token': raw_token})}")
+            timeout_minutes = max(
+                1, (settings.PASSWORD_RESET_TIMEOUT + 59) // 60)
+            body = (
+                f"A password reset was requested for your SkillSwap account.\n\n"
+                f"Set a new password using this link (valid for {timeout_minutes} minutes):\n"
+                f"{reset_url}\n\n"
+                "If you did not request this, you can ignore this email.")
+            try:
+                send_mail(
+                    'Reset your SkillSwap password', body,
+                    settings.DEFAULT_FROM_EMAIL, [user.email],
+                    fail_silently=False)
+            except Exception:
+                # Do not leave a valid token that was never delivered.
+                PasswordResetToken.objects.filter(token_hash=token_hash).delete()
+                logger.exception('Password reset email delivery failed')
+
+        return Response(
+            {'detail': 'If an account with that email exists, a password reset link has been sent.'},
+            status=status.HTTP_200_OK,
+            headers={'Cache-Control': 'no-store'},
+        )
+
+
+class PasswordResetConfirmView(APIView):
+    """Validate a single-use reset token and update the account password."""
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_reset'
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response(
+            {'detail': 'Your password has been reset. Sign in with your new password.'},
+            status=status.HTTP_200_OK,
+            headers={'Cache-Control': 'no-store'},
+        )
 
 
 class LogoutView(APIView):

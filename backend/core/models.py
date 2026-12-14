@@ -5,7 +5,7 @@ Arrows run parent to child; the child holds the foreign key.
 Strict validation lives here at the model level so every write path
 (registration API, admin, seed command, shell) is held to the same rules.
 """
-from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.validators import (MaxValueValidator, MinValueValidator,
                                     RegexValidator)
 from django.db import models
@@ -26,6 +26,18 @@ SESSION_MAX_MINS = 240
 YEAR_LEVEL_MAX = 4
 
 
+class RoleAwareUserManager(UserManager):
+    """Translate legacy staff identity input to the role-specific field."""
+
+    def _create_user(self, username, email, password, **extra_fields):
+        role = extra_fields.get('role', 'STUDENT')
+        if role in {'INSTRUCTOR', 'ADMIN'} and extra_fields.get('student_id'):
+            if not extra_fields.get('staff_id'):
+                extra_fields['staff_id'] = extra_fields['student_id']
+            extra_fields['student_id'] = None
+        return super()._create_user(username, email, password, **extra_fields)
+
+
 class Program(models.Model):
     code = models.CharField(max_length=20, unique=True)
     name = models.CharField(max_length=100)
@@ -44,6 +56,8 @@ class User(AbstractUser):
         INSTRUCTOR = 'INSTRUCTOR'
         ADMIN = 'ADMIN'
 
+    REQUIRED_FIELDS = ['email', 'student_id']
+
     # Unique messages live on the model fields: DRF copies them into the
     # auto UniqueValidators, so API and admin show the same precise wording.
     username = models.CharField(
@@ -53,8 +67,10 @@ class User(AbstractUser):
         unique=True,
         error_messages={'unique': 'An account with that email is already registered.'})
     student_id = models.CharField(
-        max_length=7, unique=True, validators=[STUDENT_ID_VALIDATOR],
+        max_length=7, unique=True, null=True, blank=True,
+        validators=[STUDENT_ID_VALIDATOR],
         error_messages={'unique': 'That student ID is already registered.'})
+    staff_id = models.CharField(max_length=20, unique=True, null=True, blank=True)
     role = models.CharField(max_length=12, choices=Role.choices, default=Role.STUDENT)
     program = models.ForeignKey(
     Program, on_delete=models.PROTECT, related_name='users',
@@ -76,11 +92,39 @@ class User(AbstractUser):
     socials = models.JSONField(default=dict, blank=True)
     recommendations_generated_at = models.DateTimeField(null=True, blank=True)
 
+    objects = RoleAwareUserManager()
+
     class Meta:
         db_table = 'users'
+        constraints = [models.CheckConstraint(
+            condition=(
+                models.Q(role='STUDENT', staff_id__isnull=True,
+                         student_id__isnull=False) |
+                models.Q(role__in=['INSTRUCTOR', 'ADMIN'],
+                         staff_id__isnull=False, student_id__isnull=True)),
+            name='user_role_identity_id_consistent',
+        )]
 
     def __str__(self):
         return f"{self.username} ({self.student_id})"
+
+
+class PasswordResetToken(models.Model):
+    """Single-use password reset credential; the raw token is never stored."""
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='password_reset_tokens')
+    token_hash = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'password_reset_tokens'
+        indexes = [models.Index(fields=['user', 'expires_at'])]
+
+    def __str__(self):
+        return f"Password reset for user {self.user_id}"
 
 
 class Skill(models.Model):

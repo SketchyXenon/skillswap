@@ -88,8 +88,11 @@ class Command(BaseCommand):
                 username=username,
                 defaults={'email': email, 'student_id': student_id, 'bio': bio,
                           'program': programs['BSIT'], 'year_level': 2})
+            user.role = User.Role.STUDENT
+            user.student_id = user.student_id or student_id
+            user.staff_id = None
             user.set_password(password)
-            user.save(update_fields=['password'])
+            user.save(update_fields=['role', 'student_id', 'staff_id', 'password'])
             if created:
                 # Same invariant as the register API: every user has a streak.
                 Streak.objects.get_or_create(user=user)
@@ -100,15 +103,18 @@ class Command(BaseCommand):
                 SkillNeed.objects.get_or_create(user=user, skill=skills[learns], defaults={
                     'description': f'I want to learn {learns} from scratch.'})
 
-        for username, email, student_id, role, bio in DEMO_ROLE_USERS:
+        for username, email, staff_id, role, bio in DEMO_ROLE_USERS:
             user, _ = User.objects.get_or_create(
                 username=username,
-                defaults={'email': email, 'student_id': student_id,
+                defaults={'email': email, 'staff_id': staff_id,
+                          'student_id': None,
                           'bio': bio, 'program': programs['BSIT'],
                           'role': role})
             user.role = role
+            user.staff_id = user.staff_id or user.student_id or staff_id
+            user.student_id = None
             user.set_password(password)
-            user.save(update_fields=['role', 'password'])
+            user.save(update_fields=['role', 'student_id', 'staff_id', 'password'])
             Streak.objects.get_or_create(user=user)
         self.stdout.write(self.style.SUCCESS(
             'Seeded programs, skills, badges, student demos, and instructor/admin '

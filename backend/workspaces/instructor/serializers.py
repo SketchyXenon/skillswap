@@ -12,8 +12,7 @@ User = get_user_model()
 class InstructorRegisterSerializer(serializers.ModelSerializer):
     """Open instructor sign-up.
 
-    The instructor ID is stored in the User.student_id column (same
-    7-digit school scheme). The role is fixed on the server: it is not a
+    The instructor ID is stored in the User.staff_id column. The role is fixed on the server: it is not a
     field, so a client cannot ask for ADMIN or any other role.
     """
 
@@ -21,7 +20,7 @@ class InstructorRegisterSerializer(serializers.ModelSerializer):
         write_only=True, trim_whitespace=False, style={'input_type': 'password'})
     instructor_id = serializers.RegexField(
         regex=r'^32\d{5}$',
-        source='student_id',
+        source='staff_id',
         max_length=7,
         error_messages={
             'invalid': 'Instructor ID must be exactly 7 digits starting with 32, '
