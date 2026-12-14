@@ -10,6 +10,7 @@ import {
   Error,
   Field,
   SkeletonGrid,
+  Toast,
   muted,
 } from "../components/ui.jsx";
 
@@ -287,6 +288,7 @@ export default function Matches() {
         <button
           type="button"
           className={featured ? btnWhite : btnSolid}
+          aria-expanded={requestingId === offer.id}
           disabled={sent}
           onClick={() => openRequestForm(offer.id)}
         >
@@ -295,6 +297,7 @@ export default function Matches() {
         <button
           type="button"
           className={featured ? btnGhostWhite : btnOutline}
+          aria-expanded={expandedId === offer.id}
           disabled={explainDisabled}
           onClick={() => explainMatch(offer.id)}
         >
@@ -415,14 +418,7 @@ export default function Matches() {
       </p>
       <AIStatusNotice matching />
       <Error error={error} />
-      {notice && (
-        <p
-          className="my-4 rounded-xl border border-accent/40 bg-accent-soft px-4 py-3 font-medium text-accent-dark dark:bg-accent/15 dark:text-accent"
-          role="status"
-        >
-          {notice}
-        </p>
-      )}
+      <Toast message={notice} onDismiss={() => setNotice("")} />
       {loading && <SkeletonGrid count={3} className="mt-4 mb-8" />}
       {!loading && !error && matches.length === 0 && (
         <p className={muted}>
@@ -456,7 +452,15 @@ export default function Matches() {
         title="Send this swap request?"
         description="Your selected offer and message will be sent to the other member. They can accept or decline from Swap requests."
         confirmText="Send request"
-        onCancel={() => setPendingRequestId(null)}
+        inlineError={pendingRequestId ? requestErrors[pendingRequestId]?.message : ""}
+        confirmDisabled={Boolean(sendingId)}
+        cancelDisabled={Boolean(sendingId)}
+        onCancel={() => {
+          if (pendingRequestId) {
+            setRequestErrors((current) => ({ ...current, [pendingRequestId]: null }));
+          }
+          setPendingRequestId(null);
+        }}
         onConfirm={performSendRequest}
       />
     </>
