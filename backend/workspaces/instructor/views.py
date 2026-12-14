@@ -2,6 +2,8 @@ from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from datetime import timedelta
+from django.utils import timezone
 from django.utils import timezone
 from rest_framework import generics, status
 from django.db import IntegrityError, transaction
@@ -142,6 +144,18 @@ class InstructorRequestDecisionView(APIView):
                     status=status.HTTP_409_CONFLICT)
             swap.status = decision
             swap.save(update_fields=['status'])
+            if decision == SwapRequest.Status.ACCEPTED:
+                starts_at = timezone.now() + timedelta(days=7)
+                SwapSession.objects.bulk_create([
+                    SwapSession(
+                        swap_request=swap,
+                        direction=SwapSession.Direction.REQUESTER_TEACHES,
+                        scheduled_at=starts_at),
+                    SwapSession(
+                        swap_request=swap,
+                        direction=SwapSession.Direction.RECEIVER_TEACHES,
+                        scheduled_at=starts_at),
+                ])
         swap = SwapRequest.objects.select_related(
             'requester__program', 'receiver__program',
             'offered_offer__skill', 'requested_offer__skill').get(pk=pk)

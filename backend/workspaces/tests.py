@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from rest_framework.test import APITestCase
 
+from core.models import Program, Skill, SkillOffer, SwapRequest, SwapSession
+
 from .permissions import ROLE_ADMIN, ROLE_INSTRUCTOR
 
 INSTRUCTOR_URL = '/api/instructor/'
@@ -52,6 +54,65 @@ class WorkspaceAccessTests(APITestCase):
         self.assertEqual(self.client.get(INSTRUCTOR_URL).status_code, 403)
 
 
+class InstructorRequestDecisionTests(APITestCase):
+    def setUp(self):
+        self.program = make_program('SWAP')
+        User = get_user_model()
+        self.instructor = User.objects.create_user(
+            username='swap-instructor', email='swap-instructor@example.test',
+            student_id='3290001', password='Pass12345!',
+            role=ROLE_INSTRUCTOR, program=self.program)
+        self.requester = User.objects.create_user(
+            username='swap-student-a', email='swap-a@example.test',
+            student_id='3290002', password='Pass12345!',
+            role='STUDENT', program=self.program)
+        self.receiver = User.objects.create_user(
+            username='swap-student-b', email='swap-b@example.test',
+            student_id='3290003', password='Pass12345!',
+            role='STUDENT', program=self.program)
+        skill_a = Skill.objects.create(name='Swap Skill A', program=self.program)
+        skill_b = Skill.objects.create(name='Swap Skill B', program=self.program)
+        offer_a = SkillOffer.objects.create(
+            user=self.requester, skill=skill_a, description='I teach skill A.')
+        offer_b = SkillOffer.objects.create(
+            user=self.receiver, skill=skill_b, description='I teach skill B.')
+        self.swap = SwapRequest.objects.create(
+            requester=self.requester, receiver=self.receiver,
+            offered_offer=offer_a, requested_offer=offer_b)
+        self.url = f'{INSTRUCTOR_URL}requests/{self.swap.pk}/decision/'
+
+    def test_instructor_accept_creates_both_sessions_once(self):
+        self.client.force_authenticate(self.instructor)
+        response = self.client.post(self.url, {'decision': 'ACCEPTED'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['status'], SwapRequest.Status.ACCEPTED)
+        self.assertEqual(SwapSession.objects.filter(swap_request=self.swap).count(), 2)
+        self.assertSetEqual(
+            set(SwapSession.objects.filter(swap_request=self.swap)
+                .values_list('direction', flat=True)),
+            {SwapSession.Direction.REQUESTER_TEACHES,
+             SwapSession.Direction.RECEIVER_TEACHES})
+
+        repeated = self.client.post(self.url, {'decision': 'ACCEPTED'}, format='json')
+        self.assertEqual(repeated.status_code, 409)
+        self.assertEqual(SwapSession.objects.filter(swap_request=self.swap).count(), 2)
+
+    def test_instructor_decline_does_not_create_sessions(self):
+        self.client.force_authenticate(self.instructor)
+        response = self.client.post(self.url, {'decision': 'DECLINED'}, format='json')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['status'], SwapRequest.Status.DECLINED)
+        self.assertFalse(SwapSession.objects.filter(swap_request=self.swap).exists())
+
+    def test_decision_validates_input_and_requires_instructor(self):
+        response = self.client.post(self.url, {'decision': 'COMPLETED'}, format='json')
+        self.assertIn(response.status_code, (401, 403))
+        self.client.force_authenticate(self.instructor)
+        invalid = self.client.post(self.url, {'decision': 'COMPLETED'}, format='json')
+        self.assertEqual(invalid.status_code, 400)
+        self.assertFalse(SwapSession.objects.filter(swap_request=self.swap).exists())
+
+
 class InstructorRegistrationTests(APITestCase):
     def setUp(self):
         self.program = make_program()
@@ -61,7 +122,7 @@ class InstructorRegistrationTests(APITestCase):
             'username': 'newinstructor',
             'email': 'newinstructor@example.com',
             'password': 'Str0ng-pass-93!',
-            'student_id': '3200010',
+            'instructor_id': '3200010',
             'program': self.program.pk,
         }
         data.update(overrides)
@@ -95,4 +156,4 @@ class InstructorRegistrationTests(APITestCase):
             self.payload(username='other', email='other@example.com'),
             format='json')
         self.assertEqual(res.status_code, 400)
-        self.assertIn('student_id', res.data)
+        self.assertIn('instructor_id', res.data)
