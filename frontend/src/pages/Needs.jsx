@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Search, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../api.js'
 import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
-import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid, Toast } from '../components/ui.jsx'
 import { btnPrimary, card, controlLg, listItem, muted, row } from '../components/ui.jsx'
 
 const fieldBase = 'min-h-[46px] w-full rounded-[10px] border-[1.5px] border-muted px-3.5 py-2.5 text-base focus:border-accent focus:ring-4 focus:ring-accent/25'
@@ -103,6 +103,7 @@ export default function Needs() {
         body: { confirm_delete_id: String(need.id) },
         confirmed: true,
       })
+      setNotice('Learning need deleted. It has been removed from your matching preferences.')
       load()
     } catch (err) {
       setError(err)
@@ -171,7 +172,7 @@ export default function Needs() {
       <p className={`${muted} mt-1`}>Tell us what you want to learn, and see who can teach you.</p>
       <AIStatusNotice />
       <Error error={error} />
-      {notice && <p role="status" className={muted}>{notice}</p>}
+      <Toast message={notice} onDismiss={() => setNotice('')} />
 
       <div className="mt-6 mb-10 grid items-start gap-6 lg:grid-cols-[1.15fr_1fr]">
         <section className={`${card} overflow-hidden rounded-[10px]`}>
@@ -330,6 +331,7 @@ export default function Needs() {
         title="Post this learning need?"
         description="Your selected skill and learning goal will be saved to your account and used for matching recommendations."
         confirmText="Post need"
+        tone="primary"
         onCancel={() => setConfirmPost(false)}
         onConfirm={submitNeed}
       />
@@ -338,6 +340,7 @@ export default function Needs() {
         title="Send this swap request?"
         description="This sends your selected offer and message to the other member. They can accept or decline it from Swap requests."
         confirmText="Send request"
+        tone="primary"
         onCancel={() => setPendingRequestId(null)}
         onConfirm={performSendRequest}
       />
@@ -348,6 +351,7 @@ export default function Needs() {
         confirmText="Continue to final check"
         secondConfirmText="DELETE"
         finalConfirmText="Delete permanently"
+        tone="danger"
         onCancel={() => setNeedToDelete(null)}
         onConfirm={() => {
           const need = needToDelete

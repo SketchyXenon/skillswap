@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
-import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid, Toast } from '../components/ui.jsx'
 import { btnDanger, btnPrimary, btnSecondary, grid, muted, row, tagDefault, tagInactive, tagOk, tagWarning } from '../components/ui.jsx'
 
 function toLocalDateTimeValue(timestamp) {
@@ -112,7 +112,7 @@ export default function Sessions() {
       <p className={muted}>Each accepted swap creates two sessions, one per direction. Completing a session updates your streak.</p>
       <AIStatusNotice />
       <Error error={error} />
-      {notice && <p className={muted}>{notice}</p>}
+      <Toast message={notice} onDismiss={() => setNotice('')} />
       {loading && <SkeletonGrid count={3} className="mt-4 mb-8" />}
       {!loading && !error && sessions.length === 0 && <p className={muted}>No sessions yet. Accept a swap request first.</p>}
       <div className={`${grid} mt-4 mb-8`}>
@@ -162,6 +162,7 @@ export default function Sessions() {
                     title: 'Save this session time?',
                     description: `Move this session to ${new Date(scheduledAt).toLocaleString()}. Both participants will see the updated time.`,
                     confirmText: 'Save new time',
+                    tone: 'primary',
                     run: () => patch(s, { scheduled_at: scheduledAt }),
                   })
                 }}>
@@ -174,6 +175,7 @@ export default function Sessions() {
                       title: 'Cancel this session?',
                       description: 'Cancel this teaching session for both participants. The other direction stays scheduled. If either session is already complete, cancellation is not allowed. This cannot be undone.',
                       confirmText: 'Continue to final check',
+                      tone: 'danger',
                       secondConfirmText: 'CANCEL',
                       finalConfirmText: 'Cancel session',
                       run: () => act(s, 'cancel'),
@@ -182,6 +184,7 @@ export default function Sessions() {
                       title: 'Mark this session complete?',
                       description: 'Record this session as completed for both participants. Their streaks and achievements will update, and this record cannot be reversed.',
                       confirmText: 'Continue to final check',
+                      tone: 'primary',
                       secondConfirmText: 'DONE',
                       finalConfirmText: 'Mark complete',
                       run: () => act(s, 'done'),
@@ -222,6 +225,7 @@ export default function Sessions() {
         title={confirmAction?.title}
         description={confirmAction?.description}
         confirmText={confirmAction?.confirmText}
+        tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
         onCancel={() => setConfirmAction(null)}

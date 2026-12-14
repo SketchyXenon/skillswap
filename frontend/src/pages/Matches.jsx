@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
-import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid, Toast } from '../components/ui.jsx'
 import { btnPrimary, btnSecondary, grid, muted, tagDefault } from '../components/ui.jsx'
 
 export default function Matches() {
@@ -97,7 +97,7 @@ export default function Matches() {
       <AIStatusNotice matching />
       <p className={`${muted} text-sm`}>The similarity score compares listing text. It is not a probability that a swap will succeed.</p>
       <Error error={error} />
-      {notice && <p className={muted}>{notice}</p>}
+      <Toast message={notice} onDismiss={() => setNotice('')} />
       {loading && <SkeletonGrid count={3} className="mt-4 mb-8" />}
       {!loading && !error && matches.length === 0 && <p className={muted}>No matches yet. Post a need, then reload this page.</p>}
       <div className={`${grid} mt-4 mb-8`}>
@@ -179,6 +179,7 @@ export default function Matches() {
         title="Send this swap request?"
         description="Your selected offer and message will be sent to the other member. They can accept or decline from Swap requests."
         confirmText="Send request"
+        tone="primary"
         onCancel={() => setPendingRequestId(null)}
         onConfirm={performSendRequest}
       />

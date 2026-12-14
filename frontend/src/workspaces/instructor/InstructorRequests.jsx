@@ -5,6 +5,7 @@ import {
   ConfirmActionDialog,
   Error as ErrorAlert,
   SkeletonGrid,
+  Toast,
   btnPrimary,
   cardBox,
   muted,
@@ -113,6 +114,7 @@ export default function InstructorRequests() {
   const [tab, setTab] = useState("PENDING");
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState(null);
+  const [notice, setNotice] = useState("");
   const [declining, setDeclining] = useState(null);
 
   const requests = data ?? [];
@@ -133,6 +135,7 @@ export default function InstructorRequests() {
         body: { decision },
       });
       setData((list) => (list ?? []).map((r) => (r.id === updated.id ? updated : r)));
+      setNotice(decision === "ACCEPTED" ? "Swap accepted. The sessions are ready to review." : "Swap request declined.");
     } catch (requestError) {
       setActionError(requestError);
     } finally {
@@ -150,6 +153,7 @@ export default function InstructorRequests() {
 
       <CountTabs tabs={TABS} value={tab} onChange={setTab} counts={counts} />
       <ErrorAlert error={error || actionError} />
+      <Toast message={notice} onDismiss={() => setNotice("")} />
 
       {loading ? (
         <SkeletonGrid count={3} />
@@ -180,6 +184,7 @@ export default function InstructorRequests() {
             : ""
         }
         confirmText="Decline swap"
+        tone="danger"
         onCancel={() => setDeclining(null)}
         onConfirm={() => decide(declining, "DECLINED")}
       />

@@ -22,7 +22,6 @@ import {
 import { api, getToken, setToken } from "./api.js";
 import {
   btn,
-  btnDanger,
   btnPrimary,
   btnSecondary,
   cardBox,
@@ -119,20 +118,14 @@ export function ConfirmModal({
 }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade">
-      <div className="w-full max-w-[420px] rounded-[14px] border border-line bg-card p-6 text-ink shadow-[0_20px_45px_rgba(0,0,0,0.3)]">
-        <h3>{title}</h3>
-        <p className={muted}>{description}</p>
-        <div className="modal-actions">
-          <button type="button" className={btnSecondary} onClick={onCancel}>
-            Keep Item
-          </button>
-          <button type="button" className={btnDanger} onClick={onConfirm}>
-            {confirmText}
-          </button>
-        </div>
-      </div>
-    </div>
+    <ConfirmActionDialog
+      open={open}
+      title={title}
+      description={description}
+      confirmText={confirmText}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+    />
   );
 }
 /*landing page na part*/
@@ -492,6 +485,7 @@ function Layout({ children }) {
         title="Log out of SkillSwap?"
         description="You will need to sign in again to access your workspace."
         confirmText="Log out"
+        tone="primary"
         onCancel={() => setConfirmLogout(false)}
         onConfirm={handleLogout}
       />

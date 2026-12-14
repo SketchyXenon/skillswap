@@ -74,7 +74,7 @@ export function Card({ title, titleClass = '', className = '', children, footer 
 export function Error({ error, className = '' }) {
   if (!error) return null
   return (
-    <div className={`${errorAlert} ${className}`} role="alert" aria-live="assertive">
+    <div className={`${errorAlert} ${className}`} role="alert" aria-live="assertive" aria-atomic="true">
       <p className="mb-1 mt-0 font-semibold">{error.title || 'Unable to complete this action'}</p>
       <p className="mb-1 mt-0 font-normal">{error.message}</p>
       {error.nextStep && <p className="mb-0 mt-2 font-normal">{error.nextStep}</p>}
@@ -100,6 +100,7 @@ export function ConfirmActionDialog({
   confirmText = 'Confirm',
   secondConfirmText = '',
   finalConfirmText = 'Confirm permanently',
+  tone = 'primary',
   onConfirm,
   onCancel,
 }) {
@@ -133,13 +134,13 @@ export function ConfirmActionDialog({
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/60 p-4 backdrop-blur-[2px] animate-modal-fade">
+    <div className="feedback-overlay fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade">
       <section
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-action-title"
         aria-describedby="confirm-action-description"
-        className="w-full max-w-[440px] rounded-2xl border border-line bg-card p-6 text-ink shadow-modal animate-modal-pop"
+        className="feedback-modal w-full max-w-[440px] rounded-2xl border border-line bg-card p-6 text-ink shadow-modal animate-modal-pop"
       >
         <h2 id="confirm-action-title" className="mb-2 mt-0 text-xl font-semibold">{title}</h2>
         <p id="confirm-action-description" className={`${muted} mb-6 mt-0 leading-relaxed`}>{description}</p>
@@ -160,7 +161,7 @@ export function ConfirmActionDialog({
           <button
             type="button"
             ref={confirmButton}
-            className={btnDanger}
+            className={tone === 'danger' ? btnDanger : btnPrimary}
             disabled={Boolean(secondConfirmText && finalStep && typedConfirmation !== secondConfirmText)}
             onClick={() => {
               if (secondConfirmText && !finalStep) {
@@ -174,6 +175,58 @@ export function ConfirmActionDialog({
             {secondConfirmText ? (finalStep ? finalConfirmText : confirmText) : confirmText}
           </button>
         </div>
+      </section>
+    </div>
+  )
+}
+
+export function Toast({ message, onDismiss, duration = 4200, tone = 'success' }) {
+  useEffect(() => {
+    if (!message) return undefined
+    const timeout = window.setTimeout(() => onDismiss?.(), duration)
+    return () => window.clearTimeout(timeout)
+  }, [message, duration, onDismiss])
+  if (!message) return null
+  return (
+    <div className={`toast-enter toast-${tone} fixed inset-x-4 bottom-4 z-[2200] mx-auto flex max-w-md items-center gap-3 rounded-lg border border-line bg-card px-4 py-3 text-ink shadow-card sm:inset-x-auto sm:right-5`} role={tone === 'error' ? 'alert' : 'status'} aria-live={tone === 'error' ? 'assertive' : 'polite'} aria-atomic="true">
+      <p className="m-0 min-w-0 flex-1 text-sm leading-relaxed">{message}</p>
+      <button type="button" className="toast-dismiss shrink-0" aria-label="Dismiss notification" onClick={onDismiss}>
+        <span aria-hidden="true">×</span>
+      </button>
+      <span className="toast-timer absolute bottom-0 left-0 h-px" style={{ animationDuration: `${duration}ms` }} aria-hidden="true" />
+    </div>
+  )
+}
+
+export function SuccessFeedbackDialog({ open, title, message, onClose }) {
+  const closeButton = useRef(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  useEffect(() => {
+    if (!open) return undefined
+    const previousFocus = document.activeElement
+    closeButton.current?.focus()
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') onCloseRef.current?.()
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape)
+      previousFocus?.focus?.()
+    }
+  }, [open])
+
+  if (!open) return null
+  return (
+    <div className="feedback-overlay fixed inset-0 z-[2100] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade">
+      <section role="dialog" aria-modal="true" aria-labelledby="success-feedback-title" aria-describedby="success-feedback-message" className="feedback-modal w-full max-w-md rounded-2xl border border-line bg-card p-6 text-center text-ink shadow-modal animate-modal-pop">
+        <span className="mx-auto mb-4 flex size-11 items-center justify-center rounded-full bg-success text-success-ink" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg>
+        </span>
+        <h2 id="success-feedback-title" className="m-0 text-lg font-semibold">{title}</h2>
+        <p id="success-feedback-message" className="mb-5 mt-2 text-sm leading-relaxed text-muted">{message}</p>
+        <button ref={closeButton} type="button" className={btnPrimary} onClick={onClose}>Done</button>
       </section>
     </div>
   )

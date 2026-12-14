@@ -144,6 +144,7 @@ export default function Profile() {
           title="Save profile changes?"
           description="Your profile details and availability will be updated for other members and matching features."
           confirmText="Save changes"
+          tone="primary"
           onCancel={() => setConfirmSave(false)}
           onConfirm={performSave}
         />

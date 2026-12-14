@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
-import { Card, ConfirmActionDialog, Error, SkeletonGrid } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, SkeletonGrid, Toast } from '../components/ui.jsx'
 import { btnDanger, btnPrimary, btnTab, btnTabActive, grid, muted, row, tagDefault, tagInactive, tagOk, tagWarning } from '../components/ui.jsx'
 
 const STATUS_TAG = { PENDING: tagWarning, ACCEPTED: tagOk, DECLINED: tagInactive, CANCELLED: tagInactive, COMPLETED: tagOk }
@@ -59,7 +59,7 @@ export default function Requests() {
         ))}
       </div>
       <Error error={error} />
-      {notice && <p className={muted}>{notice}</p>}
+      <Toast message={notice} onDismiss={() => setNotice('')} />
       {loading && <SkeletonGrid count={3} className="mt-4 mb-8" />}
       {!loading && !error && requests.length === 0 && <p className={muted}>Nothing here yet.</p>}
       <div className={`${grid} mt-4 mb-8`}>
@@ -77,12 +77,14 @@ export default function Requests() {
                     title: 'Accept this swap request?',
                     description: 'This accepts the request and creates two sessions, one for each teaching direction. Review their scheduled times on the Sessions page and reschedule if needed.',
                     confirmText: 'Accept request',
+                    tone: 'primary',
                     run: () => act(r, 'accept'),
                   })}>Accept</button>
                   <button className={btnDanger} onClick={() => setConfirmAction({
                     title: 'Decline this swap request?',
                     description: 'This permanently declines the request. The requester cannot accept it afterward; they would need to send a new request to try again.',
                     confirmText: 'Continue to final check',
+                    tone: 'danger',
                     secondConfirmText: 'DECLINE',
                     finalConfirmText: 'Decline request',
                     run: () => act(r, 'decline'),
@@ -93,6 +95,7 @@ export default function Requests() {
                     title: 'Cancel this swap request?',
                     description: 'This cancels the request and any sessions that are still scheduled for both participants. Completed work cannot be cancelled, and this change cannot be undone.',
                     confirmText: 'Continue to final check',
+                    tone: 'danger',
                     secondConfirmText: 'CANCEL',
                     finalConfirmText: 'Cancel request',
                     run: () => act(r, 'cancel'),
@@ -107,6 +110,7 @@ export default function Requests() {
         title={confirmAction?.title}
         description={confirmAction?.description}
         confirmText={confirmAction?.confirmText}
+        tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
         onCancel={() => setConfirmAction(null)}

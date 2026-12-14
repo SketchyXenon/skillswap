@@ -5,6 +5,7 @@ import { useAuth } from "../../App.jsx";
 import {
   Card,
   ConfirmActionDialog,
+  Toast,
   Error,
   Field,
   btnDanger,
@@ -791,6 +792,7 @@ export default function AdminWorkspace() {
                         description:
                           "The server updates all selected records atomically and will reject the entire batch if one record is no longer eligible.",
                         confirmText: "Activate selected",
+                        tone: "primary",
                         run: () => bulkSetActive(true),
                       })
                     }
@@ -807,6 +809,7 @@ export default function AdminWorkspace() {
                         description:
                           "The server updates all selected records atomically. Your own account and the last active administrator cannot be deactivated.",
                         confirmText: "Deactivate selected",
+                        tone: "danger",
                         run: () => bulkSetActive(false),
                       })
                     }
@@ -1098,6 +1101,7 @@ export default function AdminWorkspace() {
         confirmText={
           pendingAction?.confirmText || "Continue to final confirmation"
         }
+        tone={pendingAction?.tone || "primary"}
         onCancel={() => {
           setPendingAction(null);
           setDeleteStage(0);
@@ -1112,13 +1116,13 @@ export default function AdminWorkspace() {
         }}
       />
       {deleteStage === 2 && deleteTarget && (
-        <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-[#061826]/70 p-4 backdrop-blur-sm">
+        <div className="feedback-overlay fixed inset-0 z-[2100] flex items-center justify-center bg-[#061826]/60 p-4 backdrop-blur-[2px] animate-modal-fade">
           <section
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="admin-delete-title"
             aria-describedby="admin-delete-description"
-            className="w-full max-w-md rounded-2xl border border-line bg-card p-6 text-ink shadow-modal"
+            className="feedback-modal w-full max-w-md rounded-2xl border border-line bg-card p-6 text-ink shadow-modal animate-modal-pop"
           >
             <h2 id="admin-delete-title" className="m-0 text-xl font-bold">
               Final delete confirmation
@@ -1159,40 +1163,7 @@ export default function AdminWorkspace() {
           </section>
         </div>
       )}
-      {success && (
-        <div
-          className="fixed inset-0 z-[1900] flex items-center justify-center bg-[#061826]/60 p-4 backdrop-blur-sm"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSuccess("");
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="admin-success-title"
-            className="w-full max-w-md rounded-2xl border border-line bg-card p-6 text-center text-ink shadow-modal"
-          >
-            <span
-              className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-success text-success-ink"
-              aria-hidden="true"
-            >
-              OK
-            </span>
-            <h2 id="admin-success-title" className="m-0 text-xl font-bold">
-              Changes saved
-            </h2>
-            <p className={`${muted} mb-5 mt-2`}>{success}</p>
-            <button
-              type="button"
-              className={btnPrimary}
-              onClick={() => setSuccess("")}
-            >
-              Done
-            </button>
-          </section>
-        </div>
-      )}
+      <Toast message={success} onDismiss={() => setSuccess("")} />
         </>
       )}
     </section>
