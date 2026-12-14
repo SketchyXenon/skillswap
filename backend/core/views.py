@@ -104,6 +104,9 @@ def locked_listing_update(serializer, model, embedding_factory=None):
 
 def _raise_listing_duplicate_if_present(model, owner_id, data, instance_id):
     skill = data.get('skill')
+    owner = data.get('user')
+    if owner is not None:
+        owner_id = owner.pk
     if not skill:
         return
     if model.objects.filter(user_id=owner_id, skill=skill).exclude(pk=instance_id).exists():

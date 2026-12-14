@@ -1,4 +1,6 @@
 """Role-gated, paginated record management for application administrators."""
+from datetime import timedelta
+
 from django.core.exceptions import (FieldDoesNotExist,
                                     ValidationError as DjangoValidationError)
 from django.db import IntegrityError, transaction
@@ -16,6 +18,8 @@ from core.models import (Achievement, Program, Review, Skill, SkillNeed,
                          SkillOffer, SwapRequest, SwapSession, User)
 from core.views import (RequireExplicitConfirmationMixin, _create_embedding,
                         locked_listing_update)
+from core.services.achievements import evaluate_achievements
+from core.services.streaks import update_streak_for_completed_session
 from workspaces.permissions import IsApplicationAdmin
 from .serializers import (AdminAchievementSerializer, AdminNeedSerializer,
                           AdminOfferSerializer, AdminProgramSerializer,
@@ -83,10 +87,11 @@ class AdminRecordViewSet(RequireExplicitConfirmationMixin,
         qs = self.queryset.all()
         search = self.request.query_params.get('search', '').strip()
         if search and self.search_fields:
-            query = Q()
-            for field in self.search_fields:
-                query |= Q(**{f'{field}__icontains': search})
-            qs = qs.filter(query)
+            for term in search.split():
+                term_query = Q()
+                for field in self.search_fields:
+                    term_query |= Q(**{f'{field}__icontains': term})
+                qs = qs.filter(term_query)
         for field in self.filter_fields:
             value = self.request.query_params.get(field)
             if value is not None:
@@ -177,7 +182,7 @@ class AdminRecordViewSet(RequireExplicitConfirmationMixin,
 class AdminUserViewSet(AdminRecordViewSet):
     queryset = User.objects.select_related('program')
     serializer_class = AdminUserSerializer
-    search_fields = ('username', 'email', 'student_id')
+    search_fields = ('username', 'email', 'student_id', 'first_name', 'last_name')
     ordering_fields = ('id', 'username', 'email', 'role')
     filter_fields = ('role', 'is_active', 'program_id')
 
@@ -272,6 +277,60 @@ class AdminSwapRequestViewSet(AdminRecordViewSet):
     ordering_fields = ('id', 'status', 'created_at')
     filter_fields = ('status',)
 
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            current = SwapRequest.objects.select_for_update().get(
+                pk=serializer.instance.pk)
+            old_status = current.status
+            new_status = serializer.validated_data.get('status', old_status)
+            if new_status != old_status:
+                allowed = {
+                    SwapRequest.Status.PENDING: {
+                        SwapRequest.Status.ACCEPTED,
+                        SwapRequest.Status.DECLINED,
+                        SwapRequest.Status.CANCELLED,
+                    },
+                    SwapRequest.Status.ACCEPTED: {
+                        SwapRequest.Status.CANCELLED,
+                        SwapRequest.Status.COMPLETED,
+                    },
+                }
+                if new_status not in allowed.get(old_status, set()):
+                    raise ValidationError({
+                        'status': f'A request cannot move from {old_status.lower()} '
+                                  f'to {new_status.lower()}.'})
+                sessions = current.sessions.select_for_update()
+                if old_status == SwapRequest.Status.PENDING and new_status == SwapRequest.Status.ACCEPTED:
+                    if sessions.exists():
+                        raise ValidationError({
+                            'status': 'This pending request already has sessions and cannot be accepted again.'})
+                elif old_status == SwapRequest.Status.ACCEPTED and new_status == SwapRequest.Status.CANCELLED:
+                    if sessions.filter(status=SwapSession.Status.DONE).exists():
+                        raise ValidationError({
+                            'status': 'A swap with completed sessions cannot be cancelled.'})
+                elif old_status == SwapRequest.Status.ACCEPTED and new_status == SwapRequest.Status.COMPLETED:
+                    if not sessions.exists() or sessions.exclude(status=SwapSession.Status.DONE).exists():
+                        raise ValidationError({
+                            'status': 'Complete both sessions before completing this swap.'})
+
+            serializer.instance = current
+            serializer.save()
+            if old_status == SwapRequest.Status.PENDING and new_status == SwapRequest.Status.ACCEPTED:
+                starts_at = timezone.now() + timedelta(days=7)
+                SwapSession.objects.bulk_create([
+                    SwapSession(
+                        swap_request=current,
+                        direction=SwapSession.Direction.REQUESTER_TEACHES,
+                        scheduled_at=starts_at),
+                    SwapSession(
+                        swap_request=current,
+                        direction=SwapSession.Direction.RECEIVER_TEACHES,
+                        scheduled_at=starts_at),
+                ])
+            elif old_status == SwapRequest.Status.ACCEPTED and new_status == SwapRequest.Status.CANCELLED:
+                current.sessions.filter(status=SwapSession.Status.SCHEDULED).update(
+                    status=SwapSession.Status.CANCELLED)
+
 
 class AdminSessionViewSet(AdminRecordViewSet):
     queryset = SwapSession.objects.select_related(
@@ -284,13 +343,22 @@ class AdminSessionViewSet(AdminRecordViewSet):
 
     def perform_update(self, serializer):
         with transaction.atomic():
+            swap = SwapRequest.objects.select_for_update().get(
+                pk=serializer.instance.swap_request_id)
             session = SwapSession.objects.select_for_update().get(
                 pk=serializer.instance.pk)
             if session.status != SwapSession.Status.SCHEDULED:
                 raise ValidationError('Only scheduled sessions can be edited.')
+            new_status = serializer.validated_data.get('status', session.status)
             scheduled_at = serializer.validated_data.get(
                 'scheduled_at', session.scheduled_at)
-            if scheduled_at <= timezone.now():
+            schedule_changed = (
+                scheduled_at.replace(second=0, microsecond=0) !=
+                session.scheduled_at.replace(second=0, microsecond=0))
+            completing_existing_session = (
+                not schedule_changed and new_status == SwapSession.Status.DONE)
+            if (scheduled_at <= timezone.now() and
+                    not completing_existing_session):
                 raise ValidationError({
                     'scheduled_at': 'Choose a session date and time in the future.'})
             duration = serializer.validated_data.get(
@@ -298,8 +366,36 @@ class AdminSessionViewSet(AdminRecordViewSet):
             if not 15 <= duration <= 240:
                 raise ValidationError({
                     'duration_mins': 'Duration must be between 15 and 240 minutes.'})
+            if new_status == SwapSession.Status.CANCELLED and swap.sessions.filter(
+                    status=SwapSession.Status.DONE).exists():
+                raise ValidationError({
+                    'status': 'A session cannot be cancelled after the swap has a completed session.'})
+
+            serializer.validated_data.pop('status', None)
             serializer.instance = session
             serializer.save()
+            if new_status == SwapSession.Status.DONE:
+                updated = SwapSession.objects.filter(
+                    pk=session.pk, status=SwapSession.Status.SCHEDULED,
+                ).update(status=SwapSession.Status.DONE)
+                if not updated:
+                    raise ValidationError({'status': 'This session is no longer scheduled.'})
+                session.status = SwapSession.Status.DONE
+                if (not swap.sessions.exclude(status=SwapSession.Status.DONE).exists()
+                        and swap.status == SwapRequest.Status.ACCEPTED):
+                    SwapRequest.objects.filter(
+                        pk=swap.pk, status=SwapRequest.Status.ACCEPTED,
+                    ).update(status=SwapRequest.Status.COMPLETED)
+                for participant in sorted(session.participants(), key=lambda member: member.pk):
+                    update_streak_for_completed_session(participant)
+                    evaluate_achievements(participant)
+            elif new_status == SwapSession.Status.CANCELLED:
+                updated = SwapSession.objects.filter(
+                    pk=session.pk, status=SwapSession.Status.SCHEDULED,
+                ).update(status=SwapSession.Status.CANCELLED)
+                if not updated:
+                    raise ValidationError({'status': 'This session is no longer scheduled.'})
+                session.status = SwapSession.Status.CANCELLED
 
 
 class AdminAchievementViewSet(AdminCatalogViewSet):

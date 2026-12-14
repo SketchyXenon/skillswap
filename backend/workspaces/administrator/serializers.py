@@ -51,8 +51,9 @@ class AdminUserSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerialize
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'student_id', 'role', 'is_active',
-                  'program', 'program_id', 'year_level']
+        fields = ['id', 'username', 'email', 'first_name', 'last_name',
+                  'student_id', 'role', 'is_active', 'program', 'program_id',
+                  'year_level']
         read_only_fields = ['id', 'student_id']
 
     def validate_username(self, value):
@@ -117,11 +118,19 @@ class AdminOfferSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializ
 
 class AdminNeedSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
     user = serializers.StringRelatedField(read_only=True)
+    user_name = serializers.SerializerMethodField()
+    username = serializers.CharField(source='user.username', read_only=True)
     skill = SkillSerializer(read_only=True)
+    user_id = serializers.PrimaryKeyRelatedField(
+        source='user', queryset=User.objects.exclude(role=User.Role.ADMIN),
+        required=False)
+    skill_id = serializers.PrimaryKeyRelatedField(
+        source='skill', queryset=Skill.objects.all(), required=False)
 
     class Meta:
         model = SkillNeed
-        fields = ['id', 'user', 'skill', 'description']
+        fields = ['id', 'user', 'user_name', 'username', 'user_id',
+                  'skill', 'skill_id', 'description']
         read_only_fields = ['id', 'user', 'skill']
         extra_kwargs = {'description': {'max_length': 500}}
 
@@ -130,6 +139,22 @@ class AdminNeedSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerialize
             raise serializers.ValidationError(
                 'Describe the learning goal in at least 10 characters, or leave it empty.')
         return value
+
+    def get_user_name(self, obj):
+        return ' '.join(part for part in (obj.user.first_name, obj.user.last_name)
+                        if part).strip()
+
+    def validate(self, attrs):
+        attrs = self.reject_unchanged(attrs)
+        if self.instance:
+            user = attrs.get('user', self.instance.user)
+            skill = attrs.get('skill', self.instance.skill)
+            duplicate = SkillNeed.objects.filter(user=user, skill=skill).exclude(
+                pk=self.instance.pk)
+            if duplicate.exists():
+                raise serializers.ValidationError({
+                    'skill_id': 'That student already has a need for this skill.'})
+        return attrs
 
 
 class AdminReviewSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
@@ -153,7 +178,8 @@ class AdminSwapRequestSerializer(RejectUnchangedUpdateMixin, serializers.ModelSe
         model = SwapRequest
         fields = ['id', 'requester', 'receiver', 'offered_skill', 'requested_skill',
                   'message', 'status', 'created_at']
-        read_only_fields = [field for field in fields if field != 'message']
+        read_only_fields = ['id', 'requester', 'receiver', 'offered_skill',
+                            'requested_skill', 'created_at']
         extra_kwargs = {'message': {'max_length': 300}}
 
 
@@ -167,10 +193,14 @@ class AdminSessionSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerial
         fields = ['id', 'requester', 'receiver', 'swap_status', 'direction',
                   'scheduled_at', 'duration_mins', 'location', 'status']
         read_only_fields = ['id', 'requester', 'receiver', 'swap_status',
-                            'direction', 'status']
+                            'direction']
         extra_kwargs = {'location': {'max_length': 120}}
 
     def validate_scheduled_at(self, value):
+        if (self.instance and
+                value.replace(second=0, microsecond=0) ==
+                self.instance.scheduled_at.replace(second=0, microsecond=0)):
+            return value
         if value <= timezone.now():
             raise serializers.ValidationError('Choose a session date and time in the future.')
         return value
@@ -179,7 +209,15 @@ class AdminSessionSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerial
         if self.instance and self.instance.status != SwapSession.Status.SCHEDULED:
             raise serializers.ValidationError('Only scheduled sessions can be edited.')
         scheduled_at = attrs.get('scheduled_at', getattr(self.instance, 'scheduled_at', None))
-        if scheduled_at is not None and scheduled_at <= timezone.now():
+        scheduled_changed = (
+            self.instance is None or
+            scheduled_at.replace(second=0, microsecond=0) !=
+            self.instance.scheduled_at.replace(second=0, microsecond=0))
+        completing_existing_session = (
+            self.instance is not None and not scheduled_changed and
+            attrs.get('status', self.instance.status) == SwapSession.Status.DONE)
+        if (scheduled_at is not None and scheduled_at <= timezone.now() and
+                not completing_existing_session):
             raise serializers.ValidationError(
                 {'scheduled_at': 'Choose a session date and time in the future.'})
         duration = attrs.get('duration_mins', getattr(self.instance, 'duration_mins', None))
