@@ -20,7 +20,7 @@ const ABOUT = {
   sent: 'Sent: requests you sent to other students. Track their status here, or cancel a pending or accepted swap, which also cancels its scheduled sessions.',
 }
 
-const btnBase = 'min-h-12 cursor-pointer rounded-[10px] border-0 px-7 text-sm font-bold text-white active:translate-y-1 active:shadow-none'
+const btnBase = 'min-h-12 cursor-pointer rounded-[10px] border-0 px-7 text-sm font-bold text-white transition-colors active:translate-y-1 active:shadow-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60'
 const btnBlue = `${btnBase} bg-blue-600 shadow-[0_4px_0_#1d4ed8] hover:bg-blue-700`
 const btnRed = `${btnBase} bg-red-600 shadow-[0_4px_0_#b91c1c] hover:bg-red-700`
 
@@ -129,6 +129,7 @@ export default function Requests() {
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
   const [confirmAction, setConfirmAction] = useState(null)
+  const [actionBusy, setActionBusy] = useState(false)
 
   const load = useCallback(async (activeBox) => {
     setError(null)
@@ -145,6 +146,9 @@ export default function Requests() {
   useEffect(() => { load(box) }, [box, load])
 
   const act = async (request, action) => {
+    if (actionBusy) return
+    setActionBusy(true)
+    setConfirmAction((current) => current ? { ...current, inlineError: '' } : current)
     setError(null)
     try {
       const confirmationPhrase = action === 'decline' ? 'DECLINE' : action === 'cancel' ? 'CANCEL' : undefined
@@ -159,11 +163,13 @@ export default function Requests() {
         cancel: 'Request cancelled. Any scheduled sessions in this swap were cancelled too.',
       }
       setNotice(successMessages[action])
-    
+      setConfirmAction(null)
       if (action !== 'accept') setSelectedId(null)
       load(box)
     } catch (err) {
-      setError(err)
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current)
+    } finally {
+      setActionBusy(false)
     }
   }
 
@@ -227,7 +233,7 @@ export default function Requests() {
               key={tab}
               type="button"
               aria-pressed={box === tab}
-              className={`min-h-11 cursor-pointer rounded-[9px] border-0 px-6 text-[13px] font-bold ${box === tab ? 'bg-blue-600 text-white shadow-[0_3px_0_#1d4ed8]' : 'bg-white text-slate-700'}`}
+              className={`min-h-11 cursor-pointer rounded-[9px] border-0 px-6 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${box === tab ? 'bg-blue-600 text-white shadow-[0_3px_0_#1d4ed8]' : 'bg-white text-slate-700'}`}
               onClick={() => changeBox(tab)}
             >
               {tab === 'received' ? 'Received' : 'Sent'}
@@ -282,7 +288,7 @@ export default function Requests() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedId(r.id)}
-                  className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 p-3.5 text-left text-slate-900 ${active ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}`}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 p-3.5 text-left text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${active ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}`}
                 >
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">{initialOf(other)}</span>
                   <span className="flex min-w-0 flex-col items-start gap-1">
@@ -338,11 +344,12 @@ export default function Requests() {
         tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
+        inlineError={confirmAction?.inlineError}
+        confirmDisabled={actionBusy}
+        cancelDisabled={actionBusy}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
-          const run = confirmAction?.run
-          setConfirmAction(null)
-          run?.()
+          confirmAction?.run?.()
         }}
       />
     </>
