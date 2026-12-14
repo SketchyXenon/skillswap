@@ -116,6 +116,7 @@ export default function InstructorRequests() {
   const [actionError, setActionError] = useState(null);
   const [notice, setNotice] = useState("");
   const [declining, setDeclining] = useState(null);
+  const [declineError, setDeclineError] = useState("");
 
   const requests = data ?? [];
   const counts = {
@@ -127,8 +128,10 @@ export default function InstructorRequests() {
   const visible = tab ? requests.filter((r) => r.status === tab) : requests;
 
   async function decide(request, decision) {
+    if (!request) return;
     setBusyId(request.id);
-    setActionError(null);
+    if (decision === "DECLINED") setDeclineError("");
+    else setActionError(null);
     try {
       const updated = await api(`/instructor/requests/${request.id}/decision/`, {
         method: "POST",
@@ -136,11 +139,12 @@ export default function InstructorRequests() {
       });
       setData((list) => (list ?? []).map((r) => (r.id === updated.id ? updated : r)));
       setNotice(decision === "ACCEPTED" ? "Swap accepted. The sessions are ready to review." : "Swap request declined.");
+      if (decision === "DECLINED") setDeclining(null);
     } catch (requestError) {
-      setActionError(requestError);
+      if (decision === "DECLINED") setDeclineError(requestError.message);
+      else setActionError(requestError);
     } finally {
       setBusyId(null);
-      setDeclining(null);
     }
   }
 
@@ -185,7 +189,12 @@ export default function InstructorRequests() {
         }
         confirmText="Decline swap"
         tone="danger"
-        onCancel={() => setDeclining(null)}
+        inlineError={declineError}
+        confirmDisabled={Boolean(declining && busyId === declining.id)}
+        onCancel={() => {
+          setDeclining(null);
+          setDeclineError("");
+        }}
         onConfirm={() => decide(declining, "DECLINED")}
       />
     </section>

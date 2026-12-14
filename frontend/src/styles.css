@@ -634,6 +634,27 @@ body.dark-mode .auth-brand-logo {
   margin-bottom: 0.5rem;
 }
 
+.profile-input--changed {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--card));
+}
+
+.profile-change-mark {
+  margin-left: 0.5rem;
+  color: var(--accent);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.profile-tags--changed,
+.profile-days--changed {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
+}
+
 .profile-input:focus {
   outline: none;
   border-color: var(--accent);

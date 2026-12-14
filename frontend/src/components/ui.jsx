@@ -100,7 +100,11 @@ export function ConfirmActionDialog({
   confirmText = 'Confirm',
   secondConfirmText = '',
   finalConfirmText = 'Confirm permanently',
+  cancelText = 'Go back',
   tone = 'primary',
+  inlineError = '',
+  confirmDisabled = false,
+  dismissOnBackdrop = false,
   onConfirm,
   onCancel,
 }) {
@@ -134,7 +138,12 @@ export function ConfirmActionDialog({
   if (!open) return null
 
   return (
-    <div className="feedback-overlay fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade">
+    <div
+      className="feedback-overlay fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade"
+      onMouseDown={(event) => {
+        if (dismissOnBackdrop && event.target === event.currentTarget) onCancel?.()
+      }}
+    >
       <section
         role="alertdialog"
         aria-modal="true"
@@ -144,6 +153,7 @@ export function ConfirmActionDialog({
       >
         <h2 id="confirm-action-title" className="mb-2 mt-0 text-xl font-semibold">{title}</h2>
         <p id="confirm-action-description" className={`${muted} mb-6 mt-0 leading-relaxed`}>{description}</p>
+        {inlineError && <p className="mb-5 mt-0 rounded-lg border border-error-ink/20 bg-error px-3 py-2 text-sm font-medium text-error-ink" role="alert" aria-live="assertive">{inlineError}</p>}
         {finalStep && secondConfirmText && (
           <label className="mb-5 block text-sm font-semibold text-ink">
             <span>Type {secondConfirmText} to confirm</span>
@@ -157,12 +167,12 @@ export function ConfirmActionDialog({
           </label>
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={btnSecondary} onClick={onCancel}>Go back</button>
+          <button type="button" className={btnSecondary} onClick={onCancel}>{cancelText}</button>
           <button
             type="button"
             ref={confirmButton}
             className={tone === 'danger' ? btnDanger : btnPrimary}
-            disabled={Boolean(secondConfirmText && finalStep && typedConfirmation !== secondConfirmText)}
+            disabled={confirmDisabled || Boolean(secondConfirmText && finalStep && typedConfirmation !== secondConfirmText)}
             onClick={() => {
               if (secondConfirmText && !finalStep) {
                 setFinalStep(true)

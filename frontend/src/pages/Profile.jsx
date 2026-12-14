@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../App.jsx";
-import { btnPrimary, cardBox, ConfirmActionDialog, Error, grid, muted } from "../components/ui.jsx";
+import { btnPrimary, cardBox, ConfirmActionDialog, Error, grid, muted, Toast } from "../components/ui.jsx";
 import "../styles.css";
 
 const FORMAT_LABEL = {
@@ -78,8 +78,31 @@ export default function Profile() {
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
+  const noChangesMessage = error?.message?.includes("No changes detected") ? error.message : "";
+  const originalForm = blankForm(user);
+  const sameList = (left, right) => left.length === right.length && left.every((item, index) => item === right[index]);
+  const changedFields = new Set([
+    ...(["headline", "bio", "location", "timezone"].filter((key) => form[key] !== originalForm[key])),
+    ...(sameList(form.skills_offered, originalForm.skills_offered) ? [] : ["skills_offered"]),
+    ...(sameList(form.skills_wanted, originalForm.skills_wanted) ? [] : ["skills_wanted"]),
+    ...(sameList(form.availability.days, originalForm.availability.days) ? [] : ["availability_days"]),
+    ...(form.availability.format === originalForm.availability.format ? [] : ["availability_format"]),
+    ...(["linkedin", "github", "website"].filter((key) => form.socials[key] !== originalForm.socials[key]).map((key) => `social_${key}`)),
+  ]);
+  const hasChanges = changedFields.size > 0;
+  const changedFieldLabels = [
+    ["headline", "Headline"], ["bio", "Bio"], ["location", "Location"], ["timezone", "Time zone"],
+    ["skills_offered", "Skills to teach"], ["skills_wanted", "Skills to learn"],
+    ["availability_days", "Available days"], ["availability_format", "Preferred format"],
+    ["social_linkedin", "LinkedIn"], ["social_github", "GitHub"], ["social_website", "Website"],
+  ].filter(([key]) => changedFields.has(key)).map(([, label]) => label);
+  const changedInputClass = (key, className = "profile-input") =>
+    `${className}${changedFields.has(key) ? " profile-input--changed" : ""}`;
 
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const set = (key) => (e) => {
+    setForm((f) => ({ ...f, [key]: e.target.value }));
+    setError(null);
+  };
 
   const addSkill = (kind) => {
     const value = skillDraft[kind].trim();
@@ -117,7 +140,10 @@ export default function Profile() {
     setSaved(false);
   };
 
-  const save = () => setConfirmSave(true);
+  const save = () => {
+    setError(null);
+    setConfirmSave(true);
+  };
 
   const performSave = async () => {
     setSaving(true);
@@ -142,10 +168,19 @@ export default function Profile() {
         <ConfirmActionDialog
           open={confirmSave}
           title="Save profile changes?"
-          description="Your profile details and availability will be updated for other members and matching features."
+          description={hasChanges
+            ? `You changed: ${changedFieldLabels.join(", ")}. These updates will appear on your profile.`
+            : "No profile fields have changed yet. Edit a field before saving."}
           confirmText="Save changes"
           tone="primary"
-          onCancel={() => setConfirmSave(false)}
+          inlineError={noChangesMessage}
+          confirmDisabled={!hasChanges || saving}
+          cancelText="Edit again"
+          dismissOnBackdrop
+          onCancel={() => {
+            setConfirmSave(false);
+            setError(null);
+          }}
           onConfirm={performSave}
         />
         <div className="profile-toolbar">
@@ -159,7 +194,7 @@ export default function Profile() {
             </button>
           </div>
         </div>
-        <Error error={error} />
+        <Error error={noChangesMessage ? null : error} />
 
         <div className={`${grid} profile-section-grid`}>
           <section className={cardBox}>
@@ -180,38 +215,38 @@ export default function Profile() {
 
           <section className={cardBox}>
             <h3>About me</h3>
-            <label className="profile-label" htmlFor="profile-headline">Headline</label>
+            <label className="profile-label" htmlFor="profile-headline">Headline{changedFields.has("headline") && <span className="profile-change-mark">Changed</span>}</label>
             <input
               id="profile-headline"
-              className="profile-input"
+              className={changedInputClass("headline")}
               value={form.headline}
               maxLength={120}
               onChange={set("headline")}
               placeholder="e.g. CS junior learning product design"
             />
-            <label className="profile-label profile-label--mt" htmlFor="profile-bio">Bio</label>
+            <label className="profile-label profile-label--mt" htmlFor="profile-bio">Bio{changedFields.has("bio") && <span className="profile-change-mark">Changed</span>}</label>
             <textarea
               id="profile-bio"
-              className="profile-input"
+              className={changedInputClass("bio")}
               rows={4}
               value={form.bio}
               maxLength={500}
               onChange={set("bio")}
               placeholder="A short intro — who you are, what you're working on, what you'd like to swap."
             />
-            <label className="profile-label profile-label--mt" htmlFor="profile-location">Location</label>
+            <label className="profile-label profile-label--mt" htmlFor="profile-location">Location{changedFields.has("location") && <span className="profile-change-mark">Changed</span>}</label>
             <input
               id="profile-location"
-              className="profile-input"
+              className={changedInputClass("location")}
               value={form.location}
               maxLength={120}
               onChange={set("location")}
               placeholder="City or general area"
             />
-            <label className="profile-label profile-label--mt" htmlFor="profile-timezone">Time zone</label>
+            <label className="profile-label profile-label--mt" htmlFor="profile-timezone">Time zone{changedFields.has("timezone") && <span className="profile-change-mark">Changed</span>}</label>
             <input
               id="profile-timezone"
-              className="profile-input"
+              className={changedInputClass("timezone")}
               value={form.timezone}
               maxLength={64}
               onChange={set("timezone")}
@@ -221,7 +256,7 @@ export default function Profile() {
 
           <section className={cardBox}>
             <h3>Skills I can teach</h3>
-            <div className="profile-tags">
+            <div className={`profile-tags${changedFields.has("skills_offered") ? " profile-tags--changed" : ""}`}>
               {form.skills_offered.map((s, i) => (
                 <span key={i} className="profile-tag">
                   {s}
@@ -242,7 +277,7 @@ export default function Profile() {
             </div>
             <div className="profile-add-row">
               <input
-                className="profile-input"
+                className={changedInputClass("skills_offered")}
                 value={skillDraft.offered}
                 maxLength={60}
                 onChange={(e) =>
@@ -268,7 +303,7 @@ export default function Profile() {
 
           <section className={cardBox}>
             <h3>Skills I want to learn</h3>
-            <div className="profile-tags">
+            <div className={`profile-tags${changedFields.has("skills_wanted") ? " profile-tags--changed" : ""}`}>
               {form.skills_wanted.map((s, i) => (
                 <span key={i} className="profile-tag">
                   {s}
@@ -289,7 +324,7 @@ export default function Profile() {
             </div>
             <div className="profile-add-row">
               <input
-                className="profile-input"
+                className={changedInputClass("skills_wanted")}
                 value={skillDraft.wanted}
                 maxLength={60}
                 onChange={(e) =>
@@ -315,7 +350,7 @@ export default function Profile() {
 
           <section className={cardBox}>
             <h3>Availability</h3>
-            <div className="profile-days">
+            <div className={`profile-days${changedFields.has("availability_days") ? " profile-days--changed" : ""}`}>
               {DAYS.map((d) => (
                 <button
                   key={d}
@@ -327,9 +362,9 @@ export default function Profile() {
                 </button>
               ))}
             </div>
-            <label className="profile-label">Preferred format</label>
+            <label className="profile-label">Preferred format{changedFields.has("availability_format") && <span className="profile-change-mark">Changed</span>}</label>
             <select
-              className="profile-input"
+              className={changedInputClass("availability_format")}
               value={form.availability.format}
               onChange={(e) =>
                 setForm((f) => ({
@@ -346,10 +381,10 @@ export default function Profile() {
 
           <section className={cardBox}>
             <h3>Links</h3>
-            <label className="profile-label" htmlFor="profile-linkedin">LinkedIn</label>
+            <label className="profile-label" htmlFor="profile-linkedin">LinkedIn{changedFields.has("social_linkedin") && <span className="profile-change-mark">Changed</span>}</label>
             <input
               id="profile-linkedin"
-              className="profile-input profile-input--mb"
+              className={changedInputClass("social_linkedin", "profile-input profile-input--mb")}
               type="url"
               maxLength={300}
               value={form.socials.linkedin}
@@ -361,10 +396,10 @@ export default function Profile() {
               }
               placeholder="https://linkedin.com/in/…"
             />
-            <label className="profile-label" htmlFor="profile-github">GitHub</label>
+            <label className="profile-label" htmlFor="profile-github">GitHub{changedFields.has("social_github") && <span className="profile-change-mark">Changed</span>}</label>
             <input
               id="profile-github"
-              className="profile-input profile-input--mb"
+              className={changedInputClass("social_github", "profile-input profile-input--mb")}
               type="url"
               maxLength={300}
               value={form.socials.github}
@@ -376,10 +411,10 @@ export default function Profile() {
               }
               placeholder="https://github.com/…"
             />
-            <label className="profile-label" htmlFor="profile-website">Website</label>
+            <label className="profile-label" htmlFor="profile-website">Website{changedFields.has("social_website") && <span className="profile-change-mark">Changed</span>}</label>
             <input
               id="profile-website"
-              className="profile-input"
+              className={changedInputClass("social_website")}
               type="url"
               maxLength={300}
               value={form.socials.website}
@@ -406,7 +441,7 @@ export default function Profile() {
           Edit profile
         </button>
       </div>
-      {saved && <p className="profile-success" role="status">Your profile has been updated.</p>}
+      <Toast message={saved ? "Profile updated successfully." : ""} onDismiss={() => setSaved(false)} />
 
       <div
         className={`${grid} profile-section-grid profile-section-grid--view`}

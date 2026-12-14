@@ -425,11 +425,20 @@ export default function Sessions() {
                       );
                       return;
                     }
+                    const unchangedTime =
+                      selectedTime === toLocalDateTimeValue(s.scheduled_at);
                     const scheduledAt = selectedDate.toISOString();
                     setConfirmAction({
                       title: "Save this session time?",
-                      description: `Move this session to ${new Date(scheduledAt).toLocaleString()}. Both participants will see the updated time.`,
+                      description: unchangedTime
+                        ? "Choose a different date or time before saving."
+                        : `Move this session to ${new Date(scheduledAt).toLocaleString()}. Both participants will see the updated time.`,
                       confirmText: "Save new time",
+                      confirmDisabled: unchangedTime,
+                      inlineError: unchangedTime
+                        ? "The session time has not changed."
+                        : "",
+                      cancelText: "Edit again",
                       run: () => patch(s, { scheduled_at: scheduledAt }),
                     });
                   }}
@@ -572,6 +581,9 @@ export default function Sessions() {
         tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
+        confirmDisabled={confirmAction?.confirmDisabled}
+        inlineError={confirmAction?.inlineError}
+        cancelText={confirmAction?.cancelText}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
           const run = confirmAction?.run;
