@@ -4,11 +4,11 @@ import { api } from '../api.js'
 import { ConfirmActionDialog, Error, SkeletonGrid, Toast } from '../components/ui.jsx'
 
 const STATUS = {
-  PENDING: { tag: 'bg-amber-100 text-amber-800', step: 1 },
-  ACCEPTED: { tag: 'bg-green-100 text-green-800', step: 3, label: 'Accepted' },
-  COMPLETED: { tag: 'bg-green-100 text-green-800', step: 4, label: 'Completed' },
-  DECLINED: { tag: 'bg-slate-200 text-slate-600', step: 0, label: 'Declined' },
-  CANCELLED: { tag: 'bg-slate-200 text-slate-600', step: 0, label: 'Cancelled' },
+  PENDING: { tag: 'text-amber-600', step: 1 },
+  ACCEPTED: { tag: 'text-green-600', step: 3, label: 'Accepted' },
+  COMPLETED: { tag: 'text-green-600', step: 4, label: 'Completed' },
+  DECLINED: { tag: 'text-muted', step: 0, label: 'Declined' },
+  CANCELLED: { tag: 'text-muted', step: 0, label: 'Cancelled' },
 }
 
 const STEPS = ['Requested', 'Accepted', 'Sessions set', 'Completed']
@@ -55,7 +55,7 @@ function SwapDetail({ request, incoming, onAccept, onDecline, onCancel }) {
   const skillBox = 'min-w-0 flex-[1_1_190px] rounded-2xl border border-white/20 bg-white/10 p-4'
 
   return (
-    <section className="min-w-0 overflow-hidden rounded-[18px] border border-slate-200 bg-white text-slate-900 shadow-xl shadow-slate-900/5">
+    <section className="min-w-0 overflow-hidden rounded-[18px] border border-line bg-card text-ink shadow-xl shadow-slate-900/5">
       <div className="bg-[linear-gradient(120deg,#081a2a_0%,#0f3f5f_60%,#081a2a_100%)] p-6 text-white">
         <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-xs font-bold">{headline}</span>
         <h2 className="mt-3 mb-5 text-2xl font-extrabold text-white">
@@ -88,24 +88,24 @@ function SwapDetail({ request, incoming, onAccept, onDecline, onCancel }) {
       <div className="flex flex-col gap-5 p-6">
         {message && (
           <div>
-            <div className="mb-2 text-xs font-bold text-slate-500">{incoming ? `Message from ${other}` : 'Your message'}</div>
-            <p className="m-0 rounded-2xl rounded-tl bg-blue-50 px-4 py-3.5 text-sm leading-relaxed break-words">"{message}"</p>
+            <div className="mb-2 text-xs font-bold text-muted">{incoming ? `Message from ${other}` : 'Your message'}</div>
+            <p className="m-0 rounded-2xl rounded-tl bg-accent/10 px-4 py-3.5 text-sm leading-relaxed break-words">"{message}"</p>
           </div>
         )}
 
         {step > 0 && (
           <ol className="m-0 grid list-none grid-cols-4 gap-2 p-0">
             {STEPS.map((label, index) => (
-              <li key={label} className={`text-xs ${index < step ? 'font-bold text-slate-900' : 'text-slate-500'}`}>
-                <div className={`mb-2 h-1.5 rounded-full ${index < step ? 'bg-blue-600' : 'bg-slate-200'}`} />
+              <li key={label} className={`text-xs ${index < step ? 'font-bold text-ink' : 'text-muted'}`}>
+                <div className={`mb-2 h-1.5 rounded-full ${index < step ? 'bg-blue-600' : 'bg-line'}`} />
                 {label}
               </li>
             ))}
           </ol>
         )}
 
-        <div className="border-t border-slate-200 pt-4">
-          <p className="m-0 text-[13px] leading-relaxed text-slate-500">{note}</p>
+        <div className="border-t border-line pt-4">
+          <p className="m-0 text-[13px] leading-relaxed text-muted">{note}</p>
           {(canRespond || canCancel) && (
             <div className="mt-3 flex flex-wrap gap-2.5 pb-1">
               {canRespond && <>
@@ -221,19 +221,19 @@ export default function Requests() {
         <div>
           <h1 className="m-0">Swap requests</h1>
           {!loading && !error && requests.length > 0 && (
-            <p className="mt-2.5 mb-0 text-sm text-slate-500">
+            <p className="mt-2.5 mb-0 text-sm text-muted">
               {waiting} waiting for {incoming ? 'your reply' : 'a reply'}
             </p>
           )}
         </div>
 
-        <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1">
+        <div className="flex gap-1 rounded-xl border border-line bg-card p-1">
           {['received', 'sent'].map((tab) => (
             <button
               key={tab}
               type="button"
               aria-pressed={box === tab}
-              className={`min-h-11 cursor-pointer rounded-[9px] border-0 px-6 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${box === tab ? 'bg-blue-600 text-white shadow-[0_3px_0_#1d4ed8]' : 'bg-white text-slate-700'}`}
+              className={`min-h-11 cursor-pointer rounded-[9px] border-0 px-6 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${box === tab ? 'bg-blue-600 text-white shadow-[0_3px_0_#1d4ed8]' : 'bg-card text-ink'}`}
               onClick={() => changeBox(tab)}
             >
               {tab === 'received' ? 'Received' : 'Sent'}
@@ -242,7 +242,7 @@ export default function Requests() {
         </div>
       </div>
 
-      <p className="mt-4 rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-[13px] leading-relaxed text-slate-500">
+      <p className="mt-4 rounded-lg border border-line bg-card px-3.5 py-3 text-[13px] leading-relaxed text-muted">
         {ABOUT[box]}
       </p>
 
@@ -251,12 +251,12 @@ export default function Requests() {
       {loading && <SkeletonGrid count={3} className="mt-4 mb-8" />}
 
       {!loading && !error && !selected && (
-        <div className="mt-4 mb-8 flex flex-col items-center gap-3.5 rounded-[18px] border border-slate-200 bg-white px-6 py-[72px] text-center text-slate-900 shadow-xl shadow-slate-900/5">
-          <span className="flex size-[88px] items-center justify-center rounded-full bg-blue-100 text-blue-600 ring-[14px] ring-blue-50">
+        <div className="mt-4 mb-8 flex flex-col items-center gap-3.5 rounded-[18px] border border-line bg-card px-6 py-[72px] text-center text-ink shadow-xl shadow-slate-900/5">
+          <span className="flex size-[88px] items-center justify-center rounded-full bg-accent/15 text-accent ring-[14px] ring-accent/10">
             <Inbox size={38} aria-hidden="true" />
           </span>
           <h2 className="mt-3 mb-0 text-[22px] font-extrabold">{history.length ? 'No open requests' : 'Nothing here yet'}</h2>
-          <p className="m-0 max-w-sm text-sm leading-relaxed text-slate-500">
+          <p className="m-0 max-w-sm text-sm leading-relaxed text-muted">
             {incoming
               ? 'When another student asks to swap skills with you, their request will show up here.'
               : 'Requests you send to other students will show up here.'}
@@ -275,9 +275,9 @@ export default function Requests() {
           />
 
           <div className="flex min-w-0 flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 px-1 pb-1.5">
+            <div className="flex items-center justify-between gap-2 border-b-2 border-line px-1 pb-1.5">
               <h2 className="m-0 text-base font-extrabold">{incoming ? 'Received requests' : 'Sent requests'}</h2>
-              <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-700">{openRequests.length}</span>
+              <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-dark">{openRequests.length}</span>
             </div>
             {openRequests.map((r) => {
               const other = incoming ? r.requester : r.receiver
@@ -288,21 +288,21 @@ export default function Requests() {
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedId(r.id)}
-                  className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 p-3.5 text-left text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${active ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'}`}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-2xl border-2 p-3.5 text-left text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${active ? 'border-blue-600 bg-accent/10' : 'border-line bg-card'}`}
                 >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-blue-100 font-bold text-blue-700">{initialOf(other)}</span>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-soft font-bold text-accent-dark">{initialOf(other)}</span>
                   <span className="flex min-w-0 flex-col items-start gap-1">
                     <span className="text-sm font-extrabold">{skillsFor(r, incoming).learn}</span>
-                    <span className="text-xs text-slate-500">{other}</span>
-                    <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${STATUS[r.status]?.tag ?? 'bg-slate-200 text-slate-600'}`}>{r.status}</span>
+                    <span className="text-xs text-muted">{other}</span>
+                    <span className={`text-[10px] font-bold ${STATUS[r.status]?.tag ?? 'text-muted'}`}>{r.status}</span>
                   </span>
                 </button>
               )
             })}
             {openRequests.length === 1 && (
-              <div className="rounded-2xl border-2 border-dashed border-slate-300 px-4 py-7 text-center">
+              <div className="rounded-2xl border-2 border-dashed border-muted px-4 py-7 text-center">
                 <div className="text-sm font-extrabold">No other requests</div>
-                <p className="mt-1.5 mb-0 text-xs leading-relaxed text-slate-500">
+                <p className="mt-1.5 mb-0 text-xs leading-relaxed text-muted">
                   {incoming ? 'New requests from other students will be listed here.' : 'Other requests you send will be listed here.'}
                 </p>
               </div>
@@ -313,22 +313,22 @@ export default function Requests() {
 
       {!loading && history.length > 0 && (
         <section className="mt-2 mb-8">
-          <div className="flex items-center justify-between gap-2 border-b-2 border-slate-200 px-1 pb-1.5">
+          <div className="flex items-center justify-between gap-2 border-b-2 border-line px-1 pb-1.5">
             <h2 className="m-0 text-base font-extrabold">History</h2>
-            <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-bold text-slate-600">{history.length}</span>
+            <span className="rounded-full bg-line px-2.5 py-0.5 text-xs font-bold text-muted">{history.length}</span>
           </div>
-          <ul className="m-0 mt-2.5 list-none overflow-hidden rounded-2xl border border-slate-200 bg-white p-0 text-slate-900">
+          <ul className="m-0 mt-2.5 list-none overflow-hidden rounded-2xl border border-line bg-card p-0 text-ink">
             {history.map((r) => {
               const other = incoming ? r.requester : r.receiver
               const { learn, teach } = skillsFor(r, incoming)
               return (
-                <li key={r.id} className="flex flex-wrap items-center gap-3 border-b border-slate-100 px-4 py-3 last:border-b-0">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-slate-100 font-bold text-slate-600">{initialOf(other)}</span>
+                <li key={r.id} className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3 last:border-b-0">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted/15 font-bold text-muted">{initialOf(other)}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-bold">{learn} for {teach}</span>
-                    <span className="block text-xs text-slate-500">{other}</span>
+                    <span className="block text-xs text-muted">{other}</span>
                   </span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${STATUS[r.status]?.tag ?? 'bg-slate-200 text-slate-600'}`}>{r.status}</span>
+                  <span className={`text-[10px] font-bold ${STATUS[r.status]?.tag ?? 'text-muted'}`}>{r.status}</span>
                 </li>
               )
             })}
