@@ -474,7 +474,7 @@ function Layout({ children }) {
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
       <Sidebar user={user} onLogout={() => setConfirmLogout(true)} />
-      <main className={`${page} min-w-0 flex-1`}>
+      <main className={`app-main ${page} min-w-0 flex-1`}>
         <div className="mb-4 flex flex-wrap items-center justify-end">
           <ThemeToggleButton />
         </div>
@@ -603,7 +603,7 @@ function BackToTop() {
       aria-label="Back to top"
       title="Back to top"
       onClick={scrollToTop}
-      className="fixed right-5 bottom-5 z-[1500] flex size-12 items-center justify-center rounded-full border border-white/20 bg-accent text-accent-ink shadow-float transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:right-4 max-sm:bottom-4"
+      className="app-back-to-top fixed right-5 bottom-5 z-[1100] flex size-12 items-center justify-center rounded-full border border-white/20 bg-accent text-accent-ink shadow-float transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent max-sm:right-4 max-sm:bottom-4"
     >
       <ArrowUp size={20} aria-hidden="true" />
     </button>
