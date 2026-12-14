@@ -104,6 +104,7 @@ export function ConfirmActionDialog({
   tone = 'primary',
   inlineError = '',
   confirmDisabled = false,
+  cancelDisabled = false,
   dismissOnBackdrop = false,
   onConfirm,
   onCancel,
@@ -111,9 +112,11 @@ export function ConfirmActionDialog({
   const confirmButton = useRef(null)
   const finalConfirmInput = useRef(null)
   const onCancelRef = useRef(onCancel)
+  const cancelDisabledRef = useRef(cancelDisabled)
   const [finalStep, setFinalStep] = useState(false)
   const [typedConfirmation, setTypedConfirmation] = useState('')
   onCancelRef.current = onCancel
+  cancelDisabledRef.current = cancelDisabled
 
   useEffect(() => {
     if (!open) return undefined
@@ -122,7 +125,7 @@ export function ConfirmActionDialog({
     const previousFocus = document.activeElement
     confirmButton.current?.focus()
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') onCancelRef.current?.()
+      if (event.key === 'Escape' && !cancelDisabledRef.current) onCancelRef.current?.()
     }
     document.addEventListener('keydown', closeOnEscape)
     return () => {
@@ -141,7 +144,7 @@ export function ConfirmActionDialog({
     <div
       className="feedback-overlay fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade"
       onMouseDown={(event) => {
-        if (dismissOnBackdrop && event.target === event.currentTarget) onCancel?.()
+        if (dismissOnBackdrop && !cancelDisabled && event.target === event.currentTarget) onCancel?.()
       }}
     >
       <section
@@ -167,7 +170,7 @@ export function ConfirmActionDialog({
           </label>
         )}
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" className={btnSecondary} onClick={onCancel}>{cancelText}</button>
+          <button type="button" className={btnSecondary} disabled={cancelDisabled} onClick={onCancel}>{cancelText}</button>
           <button
             type="button"
             ref={confirmButton}
