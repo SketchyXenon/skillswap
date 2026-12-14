@@ -2,23 +2,31 @@
 import { useCallback, useEffect, useState } from "react";
 // Link lets users navigate to other pages (/requests, /matches) without reloading the browser
 import { Link } from "react-router-dom";
-// Vector icons from Lucide React used for session cards, stats, and buttons
+// Vector icons from Lucide React used for session cards and actions
 import {
-    ArrowRightLeft,
-    Calendar,
-    CheckCircle2,
-    Clock,
-    MapPin,
-    Sparkles,
-    Star,
-    XCircle,
-} from 'lucide-react'
+  Calendar,
+  Clock,
+  MapPin,
+  Sparkles,
+  Star,
+  XCircle,
+} from "lucide-react";
 // Helper function that sends authenticated HTTP requests (GET, POST, PATCH) to our Django backend
-import { api } from '../api.js'
+import { api } from "../api.js";
 // AI status banner, source label, and hook to check if the AI study plan service is active
-import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
+import AIStatusNotice, {
+  AIResultSource,
+  useAIStatus,
+} from "../components/AIStatusNotice.jsx";
 // Reusable UI components (cards, confirmation popup, error box, form field wrapper, loading skeleton)
-import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
+import {
+  Card,
+  ConfirmActionDialog,
+  Error as ErrorMessage,
+  Field,
+  SkeletonGrid,
+  Toast,
+} from "../components/ui.jsx";
 // Shared Tailwind CSS button, layout, and status badge styles used across the app
 import {
   btnDanger,
@@ -33,18 +41,6 @@ import {
   tagOk,
   tagWarning,
 } from "../components/ui.jsx";
-    btnDanger,
-    btnPrimary,
-    btnSecondary,
-    cardBox,
-    grid,
-    muted,
-    row,
-    tagDefault,
-    tagInactive,
-    tagOk,
-    tagWarning,
-} from '../components/ui.jsx'
 
 // Converts a UTC timestamp from the database into the user's local date and time format for the <input type="datetime-local"> box
 function toLocalDateTimeValue(timestamp) {
@@ -54,10 +50,6 @@ function toLocalDateTimeValue(timestamp) {
     date.getTime() - date.getTimezoneOffset() * 60_000,
   );
   return localDate.toISOString().slice(0, 16);
-    const date = new Date(timestamp)
-    if (Number.isNaN(date.getTime())) return ''
-    const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
-    return localDate.toISOString().slice(0, 16)
 }
 
 export default function Sessions() {
@@ -77,6 +69,7 @@ export default function Sessions() {
     const [notice, setNotice] = useState('')
     // Holds the popup details when asking the user to confirm saving time, completing, cancelling, or submitting a review
     const [confirmAction, setConfirmAction] = useState(null)
+    const [confirmBusy, setConfirmBusy] = useState(false)
     // Stores generated AI study plans keyed by session ID so they don't have to be fetched twice
     const [plans, setPlans] = useState({})
     // Tracks which session's AI study plan box is currently expanded on screen
@@ -131,6 +124,9 @@ export default function Sessions() {
 
   // updates the scheduled date and time of a session
   const patch = async (session, body) => {
+    if (confirmBusy) return;
+    setConfirmBusy(true);
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current);
     setError(null)
     try {
       await api(`/sessions/${session.id}/`, {
@@ -142,12 +138,17 @@ export default function Sessions() {
       setConfirmAction(null);
       load();
     } catch (err) {
-      setError(err)
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
   // marks a session as done or cancels it after confirmation
   const act = async (session, action) => {
+    if (confirmBusy) return;
+    setConfirmBusy(true);
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current);
     setError(null)
     try {
       const confirmationPhrase =
@@ -167,12 +168,17 @@ export default function Sessions() {
       setConfirmAction(null);
       load();
     } catch (err) {
-      setError(err)
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
     // Sends the student's 1–5 star rating and feedback comment to POST /api/reviews/ when a session is finished
     const submitReview = async (session) => {
+        if (confirmBusy) return
+        setConfirmBusy(true)
+        setConfirmAction((current) => current ? { ...current, inlineError: '' } : current)
         setError(null)
         try {
             // Sends the review data to the backend database
@@ -185,10 +191,13 @@ export default function Sessions() {
             setReviewing(null)
             setReview({ rating: '5', comment: '' })
             setNotice('Review submitted successfully.')
+            setConfirmAction(null)
             load()
         } catch (err) {
             // Displays an error message if saving the review fails
-            setError(err)
+            setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current)
+        } finally {
+            setConfirmBusy(false)
         }
     }
 
@@ -235,15 +244,10 @@ export default function Sessions() {
 
             {/* Shows a notice if the AI study plan provider is offline, plus any API error box */}
             <AIStatusNotice />
-            <Error error={error} />
+            <ErrorMessage error={error} />
 
-            {/* Green confirmation banner shown after updating a schedule, finishing a session, or submitting a review */}
-            {notice && (
-                <div className="my-3 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-400">
-                    <CheckCircle2 size={16} />
-                    <span>{notice}</span>
-                </div>
-            )}
+            {/* Temporary success toast shown after updating a schedule, finishing a session, or submitting a review */}
+            <Toast message={notice} onDismiss={() => setNotice("")} />
 
             {/* Status filter tabs: highlights the active tab (btnPrimary) and updates the filter state when clicked */}
             {!loading && sessions.length > 0 && (
@@ -372,7 +376,7 @@ export default function Sessions() {
                                                 : 'Build AI study plan'}
                                     </button>
                                     {/* Shows any AI error or displays the generated study plan box when expanded */}
-                                    {planErrors[s.id] && <Error error={planErrors[s.id]} className="mt-3" />}
+                                    {planErrors[s.id] && <ErrorMessage error={planErrors[s.id]} className="mt-3" />}
                                     {expandedPlanId === s.id && plans[s.id] && (
                                         <div className="mt-3 rounded-lg border border-line bg-canvas p-4">
                                             <p className="mt-0 mb-0 whitespace-pre-line text-sm leading-relaxed">{plans[s.id].plan}</p>
@@ -392,20 +396,26 @@ export default function Sessions() {
                                         const selectedDate = new Date(selectedTime)
                                         // Prevents empty or invalid timestamps
                                         if (!selectedTime || Number.isNaN(selectedDate.getTime())) {
-                                            setError(new Error('Choose a valid session date and time.'))
+                                            setError(new globalThis.Error('Choose a valid session date and time.'))
                                             return
                                         }
                                         // Prevents scheduling a tutoring session in the past
                                         if (selectedDate <= new Date()) {
-                                            setError(new Error('Choose a session time in the future.'))
+                                            setError(new globalThis.Error('Choose a session time in the future.'))
                                             return
                                         }
+                                        const unchangedTime = selectedTime === toLocalDateTimeValue(s.scheduled_at)
                                         const scheduledAt = selectedDate.toISOString()
                                         // Opens the confirmation popup before sending PATCH /api/sessions/{id}/
                                         setConfirmAction({
                                             title: 'Save this session time?',
-                                            description: `Move this session to ${new Date(scheduledAt).toLocaleString()}. Both participants will see the updated time.`,
+                                            description: unchangedTime
+                                                ? 'Choose a different date or time before saving.'
+                                                : `Move this session to ${new Date(scheduledAt).toLocaleString()}. Both participants will see the updated time.`,
                                             confirmText: 'Save new time',
+                                            confirmDisabled: unchangedTime,
+                                            inlineError: unchangedTime ? 'The session time has not changed.' : '',
+                                            cancelText: 'Edit again',
                                             run: () => patch(s, { scheduled_at: scheduledAt }),
                                         })
                                     }}
