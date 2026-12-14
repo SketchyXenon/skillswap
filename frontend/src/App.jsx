@@ -561,8 +561,8 @@ function Layout({ children }) {
   const [confirmLogout, setConfirmLogout] = useState(false);
 
   // instructor dashboard uses the full page width
-  const fullWidth = pathname.startsWith("/instructor");
-  const handleLogout = async () => {
+  const fullWidth =
+    user?.role === "STUDENT" || pathname.startsWith("/instructor");  const handleLogout = async () => {
     await logout();
     navigate("/login");
   };

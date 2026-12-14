@@ -33,6 +33,27 @@ const formBox =
 const navyBox =
   "relative overflow-hidden rounded-2xl bg-brand-deep p-[clamp(1.25rem,3vw,1.75rem)] text-white shadow-card-lg";
 
+// Turns the date and time pickers into the text the backend stores,
+// e.g. "Mon, Dec 15, 2026, 3:00 PM - 5:00 PM".
+function formatAvailability(date, start, end) {
+  if (!date) return "";
+  const day = new Date(`${date}T00:00`).toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+  const time = (value) =>
+    new Date(`${date}T${value}`).toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    });
+  if (start && end) return `${day}, ${time(start)} - ${time(end)}`;
+  if (start) return `${day}, from ${time(start)}`;
+  if (end) return `${day}, until ${time(end)}`;
+  return day;
+}
+
 // Search-as-you-type student chooser.
 function StudentPicker({ selected, onSelect }) {
   const [query, setQuery] = useState("");
@@ -116,7 +137,15 @@ export default function InstructorSkills() {
   const [skillOk, setSkillOk] = useState("");
   const [skillBusy, setSkillBusy] = useState(false);
 
-  const blankOffer = { student: null, skill: "", level: "BEGINNER", description: "", availability: "" };
+  const blankOffer = {
+    student: null,
+    skill: "",
+    level: "BEGINNER",
+    description: "",
+    availDate: "",
+    availStart: "",
+    availEnd: "",
+  };
   const [offerForm, setOfferForm] = useState(blankOffer);
   const [offerError, setOfferError] = useState(null);
   const [offerOk, setOfferOk] = useState("");
@@ -161,6 +190,16 @@ export default function InstructorSkills() {
       setOfferError({ title: "Choose a student", message: "Pick the student this skill is for." });
       return;
     }
+    const { availDate, availStart, availEnd } = offerForm;
+    if ((availStart || availEnd) && !availDate) {
+      setOfferError({ title: "Choose a date", message: "Pick a date for the availability time." });
+      return;
+    }
+    if (availStart && availEnd && availEnd <= availStart) {
+      setOfferError({ title: "Check the times", message: "The end time must be after the start time." });
+      return;
+    }
+    const availability = formatAvailability(availDate, availStart, availEnd);
     setOfferBusy(true);
     try {
       const created = await api("/instructor/offers/", {
@@ -170,7 +209,7 @@ export default function InstructorSkills() {
           skill: Number(offerForm.skill),
           level: offerForm.level,
           description: offerForm.description.trim(),
-          availability: offerForm.availability.trim(),
+          availability,
         },
       });
       offers.setData((list) => [created, ...(list ?? [])]);
@@ -237,15 +276,32 @@ export default function InstructorSkills() {
               />
             </Field>
 
-            <Field label="Availability (optional)">
-              <input
-                className={input}
-                maxLength={120}
-                value={offerForm.availability}
-                onChange={setOffer("availability")}
-                placeholder="Weekdays after 3 PM"
-              />
-            </Field>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label="Availability date (optional)">
+                <input
+                  type="date"
+                  className={input}
+                  value={offerForm.availDate}
+                  onChange={setOffer("availDate")}
+                />
+              </Field>
+              <Field label="From (optional)">
+                <input
+                  type="time"
+                  className={input}
+                  value={offerForm.availStart}
+                  onChange={setOffer("availStart")}
+                />
+              </Field>
+              <Field label="Until (optional)">
+                <input
+                  type="time"
+                  className={input}
+                  value={offerForm.availEnd}
+                  onChange={setOffer("availEnd")}
+                />
+              </Field>
+            </div>
 
             <button type="submit" className={`${btnPrimary} self-start`} disabled={offerBusy}>
               {offerBusy ? "Uploading…" : "Upload skill"}
