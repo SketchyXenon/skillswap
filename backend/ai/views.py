@@ -84,6 +84,7 @@ class DescriptionDraftView(AIView):
         kind = serializer.validated_data['kind']
         skill = serializer.validated_data['skill']
         notes = serializer.validated_data['notes']
+        level = serializer.validated_data['level'] if kind == 'offer' else None
         # Slurs and profanity never reach the provider: refuse at the door.
         if guardrails.contains_profanity(notes):
             return Response(
@@ -98,7 +99,7 @@ class DescriptionDraftView(AIView):
                 {'detail': f'You already have {label} for this skill.'},
                 status=status.HTTP_400_BAD_REQUEST)
         return self.respond(
-            lambda: services.draft_description(request.user, kind, skill, notes),
+            lambda: services.draft_description(request.user, kind, skill, notes, level),
             lambda text: {'kind': kind, 'skill': skill.name, 'description': text})
 
 

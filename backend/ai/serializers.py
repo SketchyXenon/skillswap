@@ -16,3 +16,6 @@ class DescriptionDraftSerializer(serializers.Serializer):
     notes = serializers.CharField(
         max_length=NOTES_MAX, trim_whitespace=True, allow_blank=True,
         required=False, default='')
+    level = serializers.ChoiceField(
+        choices=[('BEGINNER', 'Beginner'), ('INTERMEDIATE', 'Intermediate'),
+                 ('ADVANCED', 'Advanced')], required=False, default='BEGINNER')

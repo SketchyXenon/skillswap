@@ -118,12 +118,12 @@ def _run(user, feature, prompt, mock_factory):
     raise failure
 
 
-def draft_description(user, kind, skill, notes):
+def draft_description(user, kind, skill, notes, level=None):
     """A first-person listing the user can edit before saving."""
     from core.models import DESCRIPTION_MAX
-    factory = lambda: mock.mock_draft(kind, skill, notes)
+    factory = lambda: mock.mock_draft(kind, skill, notes, level)
     text, source = _run(user, 'description_draft',
-                        prompts.description_draft(kind, skill, notes), factory)
+                        prompts.description_draft(kind, skill, notes, level), factory)
     return text[:DESCRIPTION_MAX], source
 
 

@@ -206,6 +206,12 @@ class GuardrailTests(BaseTestCase):
         self.assertIn(guardrails.OFF_TOPIC_SENTINEL, system)
         self.assertIn('SkillSwap', system)
 
+    def test_offer_prompt_uses_selected_teaching_level(self):
+        _, user = description_draft('offer', self.python, '', 'ADVANCED')
+        self.assertIn('Teaching level: Advanced', user)
+        _, need = description_draft('need', self.python, '', 'ADVANCED')
+        self.assertNotIn('Teaching level:', need)
+
 
 class ScopeTests(BaseAITestCase):
     """Context restriction: the model's own off-topic flag."""
@@ -410,6 +416,11 @@ class MockContentTests(BaseAITestCase):
         self.assertGreaterEqual(len(text), 10)
         self.assertFalse(guardrails.contains_profanity(text))
 
+    def test_mock_offer_varies_by_level(self):
+        text = ai_mock.mock_draft('offer', self.python, '', 'ADVANCED')
+        self.assertIn('advanced', text)
+        self.assertIn('realistic projects', text)
+
     def test_mock_draft_without_notes_still_complete(self):
         for kind in ('offer', 'need'):
             text = ai_mock.mock_draft(kind, self.guitar, None)
@@ -564,6 +575,16 @@ class EndpointTests(BaseAITestCase):
         self.assertIn('I know open chords', user_prompt)
         self.assertIn('can teach', user_prompt)
         self.assertIn('first person', system)
+
+    def test_offer_level_is_included_in_draft_prompt(self):
+        ai_on(self)
+        self.auth(self.ana)
+        with mock.patch('ai.services.complete', return_value=reply(
+                'I can teach advanced Python using practical projects.')) as run:
+            response = self.draft({'kind': 'offer', 'skill_id': self.guitar.id,
+                                   'level': 'ADVANCED'})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('Teaching level: Advanced', run.call_args.args[1])
 
     def test_draft_validation_and_duplicate_guard_skip_the_provider(self):
         ai_on(self)
