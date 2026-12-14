@@ -267,9 +267,8 @@ export default function Sessions() {
                 </div>
             )}
 
-          
             {/* Vertical stack of full-width session cards */}
-            <div className="mt-4 mb-8 flex flex-col gap-4">
+            <div className="mt-5 mb-8 flex flex-col gap-4">
                 {visibleSessions.map((s) => {
                     const swap = s.swap_request
                     const teacher = s.direction === 'REQUESTER_TEACHES' ? swap.requester : swap.receiver
@@ -280,27 +279,26 @@ export default function Sessions() {
 
                     return (
                         <Card key={s.id} title={`${swap.requester} ↔ ${swap.receiver}`}>
-            
 
-                            {/* Top row inside each card: color-coded status badge (Scheduled/Done/Cancelled) and skill tag */}
-                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                <span
-                                    className={
-                                        s.status === 'DONE'
-                                            ? tagOk
-                                            : s.status === 'CANCELLED'
-                                                ? tagInactive
-                                                : s.status === 'SCHEDULED'
-                                                    ? tagWarning
-                                                    : tagDefault
-                                    }
-                                >
-                                    {s.status}
-                                </span>
-                                <span className="rounded-md bg-canvas px-2.5 py-1 text-xs font-semibold text-accent">
-                                    {skillName}
-                                </span>
-                            </div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span
+                    className={`text-xs font-bold uppercase tracking-wider ${s.status === 'DONE'
+                            ? 'text-emerald-400'
+                            : s.status === 'CANCELLED'
+                                ? 'text-muted'
+                                : s.status === 'SCHEDULED'
+                                    ? 'text-amber-400'
+                                    : 'text-ink'
+                        }`}
+                >
+                    {s.status}
+                </span>
+                <span className={`${muted} text-xs font-medium`}>
+                    {skillName}
+                </span>
+            </div>
+
+
 
                             {/* Displays which student is teaching which skill in this session */}
                             <p className="mb-3 text-sm">
