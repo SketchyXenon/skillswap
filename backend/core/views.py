@@ -191,7 +191,7 @@ class LoginSerializer(serializers.Serializer):
         )
         if user is None:
             raise serializers.ValidationError(
-                'That username or password doesn’t look right. Check your details and try again.')
+                'Invalid username / password')
         attrs['user'] = user
         return attrs
 

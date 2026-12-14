@@ -320,7 +320,7 @@ export default function Dashboard({ user }) {
           aria-label="Your streak"
         >
           <div className="flex items-center gap-2 text-[15px] font-bold text-accent">
-            <FlameIcon level={loading ? "cold" : tier.level} size={26} />
+            <FlameIcon level={loading ? "cold" : tier.level} size={40} />
             <span>Your streak</span>
             {!loading && (
               <span className={`font-medium ${muted}`}>· {tier.label}</span>

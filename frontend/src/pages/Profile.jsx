@@ -1,14 +1,33 @@
 import { useState } from "react";
 import { useAuth } from "../App.jsx";
-import { btnPrimary, cardBox, ConfirmActionDialog, Error, grid, muted, Toast } from "../components/ui.jsx";
+import {
+  btnPrimary,
+  cardBox,
+  ConfirmActionDialog,
+  Error,
+  grid,
+  muted,
+  Toast,
+} from "../components/ui.jsx";
 import "../styles.css";
+import {
+  ConfirmActionDialog,
+  Error,
+  btnPrimary,
+  btnSecondary,
+  cardBox,
+  grid,
+  muted,
+} from "../components/ui.jsx";
 
 const FORMAT_LABEL = {
   video: "Video call",
   inperson: "In person",
   async: "Async",
 };
+
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 const stringList = (value) =>
   Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 
@@ -21,7 +40,9 @@ const blankForm = (u) => ({
   skills_wanted: stringList(u?.skills_wanted),
   availability: {
     days: Array.isArray(u?.availability?.days) ? u.availability.days : [],
-    format: FORMAT_LABEL[u?.availability?.format] ? u.availability.format : "video",
+    format: FORMAT_LABEL[u?.availability?.format]
+      ? u.availability.format
+      : "video",
   },
   socials: {
     linkedin: u?.socials?.linkedin ?? "",
@@ -47,13 +68,13 @@ function getStreakTier(weeks = 0) {
   return { level: "cold", label: "Inactive" };
 }
 
-function FlameIcon({ level }) {
+function FlameIcon({ level, size = 28 }) {
   return (
     <svg
       className={`sp-flame is-${level}`}
       viewBox="0 0 24 24"
-      width="28"
-      height="28"
+      width={size}
+      height={size}
       aria-hidden="true"
     >
       <path
@@ -63,6 +84,17 @@ function FlameIcon({ level }) {
     </svg>
   );
 }
+
+const labelClass =
+  "block text-xs font-medium uppercase tracking-wider text-muted mb-1";
+
+const inputClass =
+  "w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
+
+const tagClass =
+  "inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-sm font-medium text-accent-dark dark:bg-accent/15 dark:text-accent";
+
+const ghostBtnClass = `${btnSecondary} text-sm`;
 
 export default function Profile() {
   const { user, updateUser } = useAuth();
@@ -78,24 +110,49 @@ export default function Profile() {
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
-  const noChangesMessage = error?.message?.includes("No changes detected") ? error.message : "";
+  const noChangesMessage = error?.message?.includes("No changes detected")
+    ? error.message
+    : "";
   const originalForm = blankForm(user);
-  const sameList = (left, right) => left.length === right.length && left.every((item, index) => item === right[index]);
+  const sameList = (left, right) =>
+    left.length === right.length &&
+    left.every((item, index) => item === right[index]);
   const changedFields = new Set([
-    ...(["headline", "bio", "location", "timezone"].filter((key) => form[key] !== originalForm[key])),
-    ...(sameList(form.skills_offered, originalForm.skills_offered) ? [] : ["skills_offered"]),
-    ...(sameList(form.skills_wanted, originalForm.skills_wanted) ? [] : ["skills_wanted"]),
-    ...(sameList(form.availability.days, originalForm.availability.days) ? [] : ["availability_days"]),
-    ...(form.availability.format === originalForm.availability.format ? [] : ["availability_format"]),
-    ...(["linkedin", "github", "website"].filter((key) => form.socials[key] !== originalForm.socials[key]).map((key) => `social_${key}`)),
+    ...["headline", "bio", "location", "timezone"].filter(
+      (key) => form[key] !== originalForm[key],
+    ),
+    ...(sameList(form.skills_offered, originalForm.skills_offered)
+      ? []
+      : ["skills_offered"]),
+    ...(sameList(form.skills_wanted, originalForm.skills_wanted)
+      ? []
+      : ["skills_wanted"]),
+    ...(sameList(form.availability.days, originalForm.availability.days)
+      ? []
+      : ["availability_days"]),
+    ...(form.availability.format === originalForm.availability.format
+      ? []
+      : ["availability_format"]),
+    ...["linkedin", "github", "website"]
+      .filter((key) => form.socials[key] !== originalForm.socials[key])
+      .map((key) => `social_${key}`),
   ]);
   const hasChanges = changedFields.size > 0;
   const changedFieldLabels = [
-    ["headline", "Headline"], ["bio", "Bio"], ["location", "Location"], ["timezone", "Time zone"],
-    ["skills_offered", "Skills to teach"], ["skills_wanted", "Skills to learn"],
-    ["availability_days", "Available days"], ["availability_format", "Preferred format"],
-    ["social_linkedin", "LinkedIn"], ["social_github", "GitHub"], ["social_website", "Website"],
-  ].filter(([key]) => changedFields.has(key)).map(([, label]) => label);
+    ["headline", "Headline"],
+    ["bio", "Bio"],
+    ["location", "Location"],
+    ["timezone", "Time zone"],
+    ["skills_offered", "Skills to teach"],
+    ["skills_wanted", "Skills to learn"],
+    ["availability_days", "Available days"],
+    ["availability_format", "Preferred format"],
+    ["social_linkedin", "LinkedIn"],
+    ["social_github", "GitHub"],
+    ["social_website", "Website"],
+  ]
+    .filter(([key]) => changedFields.has(key))
+    .map(([, label]) => label);
   const changedInputClass = (key, className = "profile-input") =>
     `${className}${changedFields.has(key) ? " profile-input--changed" : ""}`;
 
@@ -108,13 +165,19 @@ export default function Profile() {
     const value = skillDraft[kind].trim();
     if (!value) return;
     const current = form[`skills_${kind}`];
-    if (current.length >= 20 || current.some((skill) => skill.toLowerCase() === value.toLowerCase())) return;
+    if (
+      current.length >= 20 ||
+      current.some((skill) => skill.toLowerCase() === value.toLowerCase())
+    ) {
+      return;
+    }
     setForm((f) => ({
       ...f,
       [`skills_${kind}`]: [...current, value],
     }));
     setSkillDraft((s) => ({ ...s, [kind]: "" }));
   };
+
   const removeSkill = (kind, idx) =>
     setForm((f) => ({
       ...f,
@@ -164,13 +227,15 @@ export default function Profile() {
   // ---------- EDIT MODE ----------
   if (editing) {
     return (
-      <>
+      <div className="space-y-6">
         <ConfirmActionDialog
           open={confirmSave}
           title="Save profile changes?"
-          description={hasChanges
-            ? `You changed: ${changedFieldLabels.join(", ")}. These updates will appear on your profile.`
-            : "No profile fields have changed yet. Edit a field before saving."}
+          description={
+            hasChanges
+              ? `You changed: ${changedFieldLabels.join(", ")}. These updates will appear on your profile.`
+              : "No profile fields have changed yet. Edit a field before saving."
+          }
           confirmText="Save changes"
           tone="primary"
           inlineError={noChangesMessage}
@@ -183,86 +248,118 @@ export default function Profile() {
           }}
           onConfirm={performSave}
         />
-        <div className="profile-toolbar">
-          <h1>Edit profile</h1>
-          <div className="profile-actions">
-            <button className="profile-ghost-btn" onClick={cancel}>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Edit profile
+          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={ghostBtnClass} onClick={cancel}>
               Cancel
             </button>
-            <button className={btnPrimary} onClick={save} disabled={saving}>
+            <button
+              type="button"
+              className={btnPrimary}
+              onClick={save}
+              disabled={saving}
+            >
               {saving ? "Saving…" : "Save changes"}
             </button>
           </div>
         </div>
         <Error error={noChangesMessage ? null : error} />
 
-        <div className={`${grid} profile-section-grid`}>
-          <section className={cardBox}>
-            <h3>{user.username}</h3>
-            <p>{user.email}</p>
-            <p className={muted}>
+        <Error error={error} />
+
+        <div className={`${grid} mb-8`}>
+          <section className={`${cardBox} space-y-2 p-5`}>
+            <h3 className="m-0 text-lg font-bold text-ink">{user.username}</h3>
+            <p className="m-0 text-sm text-ink">{user.email}</p>
+            <p className={`${muted} m-0 text-sm`}>
               Student ID {user.student_id} · {user.role}
             </p>
-            <p className={muted}>
+            <p className={`${muted} m-0 text-sm`}>
               {user.program?.name ?? "No program"}
               {user.year_level ? `, year ${user.year_level}` : ""}
             </p>
-            <p className="profile-readonly-note">
+            <p className={`${muted} pt-2 text-xs`}>
               Name, email, Student ID, role, program and year level are managed
-              by your institution and can't be edited here.
+              by your institution and can&apos;t be edited here.
             </p>
           </section>
 
-          <section className={cardBox}>
-            <h3>About me</h3>
-            <label className="profile-label" htmlFor="profile-headline">Headline{changedFields.has("headline") && <span className="profile-change-mark">Changed</span>}</label>
-            <input
-              id="profile-headline"
-              className={changedInputClass("headline")}
-              value={form.headline}
-              maxLength={120}
-              onChange={set("headline")}
-              placeholder="e.g. CS junior learning product design"
-            />
-            <label className="profile-label profile-label--mt" htmlFor="profile-bio">Bio{changedFields.has("bio") && <span className="profile-change-mark">Changed</span>}</label>
-            <textarea
-              id="profile-bio"
-              className={changedInputClass("bio")}
-              rows={4}
-              value={form.bio}
-              maxLength={500}
-              onChange={set("bio")}
-              placeholder="A short intro — who you are, what you're working on, what you'd like to swap."
-            />
-            <label className="profile-label profile-label--mt" htmlFor="profile-location">Location{changedFields.has("location") && <span className="profile-change-mark">Changed</span>}</label>
-            <input
-              id="profile-location"
-              className={changedInputClass("location")}
-              value={form.location}
-              maxLength={120}
-              onChange={set("location")}
-              placeholder="City or general area"
-            />
-            <label className="profile-label profile-label--mt" htmlFor="profile-timezone">Time zone{changedFields.has("timezone") && <span className="profile-change-mark">Changed</span>}</label>
-            <input
-              id="profile-timezone"
-              className={changedInputClass("timezone")}
-              value={form.timezone}
-              maxLength={64}
-              onChange={set("timezone")}
-              placeholder="e.g. Asia/Manila"
-            />
+          <section className={`${cardBox} space-y-3 p-5`}>
+            <h3 className="m-0 text-lg font-bold text-ink">About me</h3>
+            <div>
+              <label className={labelClass} htmlFor="profile-headline">
+                Headline
+              </label>
+              <input
+                id="profile-headline"
+                className={inputClass}
+                value={form.headline}
+                maxLength={120}
+                onChange={set("headline")}
+                placeholder="e.g. CS junior learning product design"
+              />
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="profile-bio">
+                Bio
+              </label>
+              <textarea
+                id="profile-bio"
+                className={`${inputClass} resize-y`}
+                rows={4}
+                value={form.bio}
+                maxLength={500}
+                onChange={set("bio")}
+                placeholder="A short intro — who you are, what you're working on, what you'd like to swap."
+              />
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="profile-location">
+                Location
+              </label>
+              <input
+                id="profile-location"
+                className={inputClass}
+                value={form.location}
+                maxLength={120}
+                onChange={set("location")}
+                placeholder="City or general area"
+              />
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="profile-timezone">
+                Time zone
+              </label>
+              <input
+                id="profile-timezone"
+                className={inputClass}
+                value={form.timezone}
+                maxLength={64}
+                onChange={set("timezone")}
+                placeholder="e.g. Asia/Manila"
+              />
+            </div>
           </section>
 
-          <section className={cardBox}>
-            <h3>Skills I can teach</h3>
-            <div className={`profile-tags${changedFields.has("skills_offered") ? " profile-tags--changed" : ""}`}>
+          <section className={`${cardBox} space-y-3 p-5`}>
+            <h3 className="m-0 text-lg font-bold text-ink">
+              Skills I can teach
+            </h3>
+            <div className="flex flex-wrap gap-2">
               {form.skills_offered.map((s, i) => (
-                <span key={i} className="profile-tag">
+                <span key={`${s}-${i}`} className={tagClass}>
                   {s}
                   <button
                     type="button"
-                    className="profile-tag-remove"
+                    aria-label={`Remove ${s}`}
+                    className="ml-0.5 inline-flex size-4 items-center justify-center rounded-full border-0 bg-transparent p-0 text-xs leading-none text-current opacity-70 transition hover:bg-black/10 hover:opacity-100"
                     onClick={() => removeSkill("offered", i)}
                   >
                     ×
@@ -270,14 +367,15 @@ export default function Profile() {
                 </span>
               ))}
               {form.skills_offered.length === 0 && (
-                <p className={muted}>
+                <p className={`${muted} m-0 text-sm`}>
                   Add the skills you can help others with.
                 </p>
               )}
             </div>
-            <div className="profile-add-row">
+
+            <div className="flex flex-wrap gap-2 sm:flex-nowrap">
               <input
-                className={changedInputClass("skills_offered")}
+                className={inputClass}
                 value={skillDraft.offered}
                 maxLength={60}
                 onChange={(e) =>
@@ -293,7 +391,7 @@ export default function Profile() {
               />
               <button
                 type="button"
-                className="profile-ghost-btn"
+                className={`${ghostBtnClass} shrink-0`}
                 onClick={() => addSkill("offered")}
               >
                 Add
@@ -301,15 +399,18 @@ export default function Profile() {
             </div>
           </section>
 
-          <section className={cardBox}>
-            <h3>Skills I want to learn</h3>
-            <div className={`profile-tags${changedFields.has("skills_wanted") ? " profile-tags--changed" : ""}`}>
+          <section className={`${cardBox} space-y-3 p-5`}>
+            <h3 className="m-0 text-lg font-bold text-ink">
+              Skills I want to learn
+            </h3>
+            <div className="flex flex-wrap gap-2">
               {form.skills_wanted.map((s, i) => (
-                <span key={i} className="profile-tag">
+                <span key={`${s}-${i}`} className={tagClass}>
                   {s}
                   <button
                     type="button"
-                    className="profile-tag-remove"
+                    aria-label={`Remove ${s}`}
+                    className="ml-0.5 inline-flex size-4 items-center justify-center rounded-full border-0 bg-transparent p-0 text-xs leading-none text-current opacity-70 transition hover:bg-black/10 hover:opacity-100"
                     onClick={() => removeSkill("wanted", i)}
                   >
                     ×
@@ -317,14 +418,15 @@ export default function Profile() {
                 </span>
               ))}
               {form.skills_wanted.length === 0 && (
-                <p className={muted}>
-                  Add the skills you'd like someone to teach you.
+                <p className={`${muted} m-0 text-sm`}>
+                  Add the skills you&apos;d like someone to teach you.
                 </p>
               )}
             </div>
-            <div className="profile-add-row">
+
+            <div className="flex flex-wrap gap-2 sm:flex-nowrap">
               <input
-                className={changedInputClass("skills_wanted")}
+                className={inputClass}
                 value={skillDraft.wanted}
                 maxLength={60}
                 onChange={(e) =>
@@ -340,7 +442,7 @@ export default function Profile() {
               />
               <button
                 type="button"
-                className="profile-ghost-btn"
+                className={`${ghostBtnClass} shrink-0`}
                 onClick={() => addSkill("wanted")}
               >
                 Add
@@ -348,179 +450,245 @@ export default function Profile() {
             </div>
           </section>
 
-          <section className={cardBox}>
-            <h3>Availability</h3>
-            <div className={`profile-days${changedFields.has("availability_days") ? " profile-days--changed" : ""}`}>
-              {DAYS.map((d) => (
-                <button
-                  key={d}
-                  type="button"
-                  onClick={() => toggleDay(d)}
-                  className={`profile-day ${form.availability.days.includes(d) ? "profile-day--on" : ""}`}
-                >
-                  {d}
-                </button>
-              ))}
+          <section className={`${cardBox} space-y-4 p-5`}>
+            <h3 className="m-0 text-lg font-bold text-ink">Availability</h3>
+            <div className="flex flex-wrap gap-2">
+              {DAYS.map((d) => {
+                const active = form.availability.days.includes(d);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => toggleDay(d)}
+                    className={
+                      active
+                        ? "rounded-full border border-accent bg-accent px-3.5 py-1 text-sm font-medium text-accent-ink transition"
+                        : "rounded-full border border-line bg-transparent px-3.5 py-1 text-sm font-medium text-ink transition hover:border-accent hover:text-accent"
+                    }
+                  >
+                    {d}
+                  </button>
+                );
+              })}
             </div>
-            <label className="profile-label">Preferred format{changedFields.has("availability_format") && <span className="profile-change-mark">Changed</span>}</label>
-            <select
-              className={changedInputClass("availability_format")}
-              value={form.availability.format}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  availability: { ...f.availability, format: e.target.value },
-                }))
-              }
-            >
-              <option value="video">Video call</option>
-              <option value="inperson">In person</option>
-              <option value="async">Async (chat / messages)</option>
-            </select>
+
+            <div>
+              <label className={labelClass} htmlFor="profile-format">
+                Preferred format
+              </label>
+              <select
+                id="profile-format"
+                className={inputClass}
+                value={form.availability.format}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    availability: { ...f.availability, format: e.target.value },
+                  }))
+                }
+              >
+                <option value="video">Video call</option>
+                <option value="inperson">In person</option>
+                <option value="async">Async (chat / messages)</option>
+              </select>
+            </div>
           </section>
 
-          <section className={cardBox}>
-            <h3>Links</h3>
-            <label className="profile-label" htmlFor="profile-linkedin">LinkedIn{changedFields.has("social_linkedin") && <span className="profile-change-mark">Changed</span>}</label>
-            <input
-              id="profile-linkedin"
-              className={changedInputClass("social_linkedin", "profile-input profile-input--mb")}
-              type="url"
-              maxLength={300}
-              value={form.socials.linkedin}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  socials: { ...f.socials, linkedin: e.target.value },
-                }))
-              }
-              placeholder="https://linkedin.com/in/…"
-            />
-            <label className="profile-label" htmlFor="profile-github">GitHub{changedFields.has("social_github") && <span className="profile-change-mark">Changed</span>}</label>
-            <input
-              id="profile-github"
-              className={changedInputClass("social_github", "profile-input profile-input--mb")}
-              type="url"
-              maxLength={300}
-              value={form.socials.github}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  socials: { ...f.socials, github: e.target.value },
-                }))
-              }
-              placeholder="https://github.com/…"
-            />
-            <label className="profile-label" htmlFor="profile-website">Website{changedFields.has("social_website") && <span className="profile-change-mark">Changed</span>}</label>
-            <input
-              id="profile-website"
-              className={changedInputClass("social_website")}
-              type="url"
-              maxLength={300}
-              value={form.socials.website}
-              onChange={(e) =>
-                setForm((f) => ({
-                  ...f,
-                  socials: { ...f.socials, website: e.target.value },
-                }))
-              }
-              placeholder="https://…"
-            />
+          <section className={`${cardBox} space-y-3 p-5`}>
+            <h3 className="m-0 text-lg font-bold text-ink">Links</h3>
+            <div>
+              <label className={labelClass} htmlFor="profile-linkedin">
+                LinkedIn
+              </label>
+              <input
+                id="profile-linkedin"
+                className={inputClass}
+                type="url"
+                maxLength={300}
+                value={form.socials.linkedin}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    socials: { ...f.socials, linkedin: e.target.value },
+                  }))
+                }
+                placeholder="https://linkedin.com/in/…"
+              />
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="profile-github">
+                GitHub
+              </label>
+              <input
+                id="profile-github"
+                className={inputClass}
+                type="url"
+                maxLength={300}
+                value={form.socials.github}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    socials: { ...f.socials, github: e.target.value },
+                  }))
+                }
+                placeholder="https://github.com/…"
+              />
+            </div>
+
+            <div>
+              <label className={labelClass} htmlFor="profile-website">
+                Website
+              </label>
+              <input
+                id="profile-website"
+                className={inputClass}
+                type="url"
+                maxLength={300}
+                value={form.socials.website}
+                onChange={(e) =>
+                  setForm((f) => ({
+                    ...f,
+                    socials: { ...f.socials, website: e.target.value },
+                  }))
+                }
+                placeholder="https://…"
+              />
+            </div>
           </section>
         </div>
-      </>
+      </div>
     );
   }
 
   // ---------- VIEW MODE ----------
+  const socialLinks = [
+    { key: "linkedin", label: "LinkedIn" },
+    { key: "github", label: "GitHub" },
+    { key: "website", label: "Website" },
+  ]
+    .map(({ key, label }) => ({
+      key,
+      label,
+      href: safeProfileUrl(user?.socials?.[key]),
+    }))
+    .filter((item) => Boolean(item.href));
+
   return (
-    <>
-      <div className="profile-toolbar">
-        <h1>Profile</h1>
-        <button className={btnPrimary} onClick={() => setEditing(true)}>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Profile
+        </h1>
+        <button
+          type="button"
+          className={btnPrimary}
+          onClick={() => setEditing(true)}
+        >
           Edit profile
         </button>
       </div>
-      <Toast message={saved ? "Profile updated successfully." : ""} onDismiss={() => setSaved(false)} />
 
-      <div
-        className={`${grid} profile-section-grid profile-section-grid--view`}
-      >
-        <section className={cardBox}>
-          <h3>{user.username}</h3>
-          {user.headline && <p className={muted}>{user.headline}</p>}
-          <p>{user.email}</p>
-          <p className={muted}>
+      {saved && (
+        <p
+          role="status"
+          className="m-0 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-300"
+        >
+          Your profile has been updated.
+        </p>
+      )}
+
+      <div className={`${grid} mb-8`}>
+        <section className={`${cardBox} space-y-2 p-5`}>
+          <h3 className="m-0 text-lg font-bold text-ink">{user.username}</h3>
+          {user.headline && (
+            <p className={`${muted} m-0 text-sm`}>{user.headline}</p>
+          )}
+          <p className="m-0 text-sm text-ink">{user.email}</p>
+          <p className={`${muted} m-0 text-sm`}>
             Student ID {user.student_id} · {user.role}
           </p>
-          <p className={muted}>
+          <p className={`${muted} m-0 text-sm`}>
             {user.program?.name ?? "No program"}
             {user.year_level ? `, year ${user.year_level}` : ""}
           </p>
-          {user.bio && <p className="profile-bio">{user.bio}</p>}
+          {user.bio && (
+            <p className="m-0 pt-1 text-sm leading-relaxed text-ink">
+              {user.bio}
+            </p>
+          )}
           {(user.location || user.timezone) && (
-            <p className={muted}>
+            <p className={`${muted} m-0 pt-1 text-xs`}>
               {[user.location, user.timezone].filter(Boolean).join(" · ")}
             </p>
           )}
         </section>
 
-        <section className={`${cardBox} sp-streak-card is-${tier.level}`}>
+        <section
+          className={`${cardBox} sp-streak-card is-${tier.level} space-y-2 p-5`}
+        >
           <div className="sp-streak-top">
-            <h3>Progress</h3>
-            <FlameIcon level={tier.level} />
+            <h3 className="m-0 text-lg font-bold text-ink">Progress</h3>
+            <FlameIcon level={tier.level} size={40} />
           </div>
-          <p className="profile-streak sp-streak-val">
+          <p className="profile-streak sp-streak-val m-0">
             {currentCount}
-            <span className={muted}> week streak · {tier.label}</span>
+            <span className={`${muted} text-base font-medium`}>
+              {" "}
+              week streak · {tier.label}
+            </span>
           </p>
-          <p className={muted}>
+          <p className={`${muted} m-0 text-sm`}>
             Longest streak: {longestCount} weeks
           </p>
-          <p className={muted}>
+          <p className={`${muted} m-0 text-xs`}>
             Complete at least one session per week to keep the streak alive.
           </p>
         </section>
 
-        <section className={cardBox}>
-          <h3>Skills I can teach</h3>
+        <section className={`${cardBox} space-y-3 p-5`}>
+          <h3 className="m-0 text-lg font-bold text-ink">Skills I can teach</h3>
           {user.skills_offered?.length ? (
-            <div className="profile-tags profile-tags--static">
+            <div className="flex flex-wrap gap-2">
               {user.skills_offered.map((s, i) => (
-                <span key={i} className="profile-tag">
+                <span key={`${s}-${i}`} className={tagClass}>
                   {s}
                 </span>
               ))}
             </div>
           ) : (
-            <p className={muted}>Not added yet.</p>
+            <p className={`${muted} m-0 text-sm`}>Not added yet.</p>
           )}
         </section>
 
-        <section className={cardBox}>
-          <h3>Skills I want to learn</h3>
+        <section className={`${cardBox} space-y-3 p-5`}>
+          <h3 className="m-0 text-lg font-bold text-ink">
+            Skills I want to learn
+          </h3>
           {user.skills_wanted?.length ? (
-            <div className="profile-tags profile-tags--static">
+            <div className="flex flex-wrap gap-2">
               {user.skills_wanted.map((s, i) => (
-                <span key={i} className="profile-tag">
+                <span key={`${s}-${i}`} className={tagClass}>
                   {s}
                 </span>
               ))}
             </div>
           ) : (
-            <p className={muted}>Not added yet.</p>
+            <p className={`${muted} m-0 text-sm`}>Not added yet.</p>
           )}
         </section>
 
-        <section className={cardBox}>
-          <h3>Availability</h3>
+        <section className={`${cardBox} space-y-2 p-5`}>
+          <h3 className="m-0 text-lg font-bold text-ink">Availability</h3>
           {user.availability?.days?.length ? (
-            <p>{user.availability.days.join(", ")}</p>
+            <p className="m-0 text-sm font-medium text-ink">
+              {user.availability.days.join(", ")}
+            </p>
           ) : (
-            <p className={muted}>Not set.</p>
+            <p className={`${muted} m-0 text-sm`}>Not set.</p>
           )}
           {user.availability?.format && (
-            <p className={muted}>
+            <p className={`${muted} m-0 text-sm`}>
               Prefers{" "}
               {FORMAT_LABEL[user.availability.format] ??
                 user.availability.format}
@@ -528,52 +696,28 @@ export default function Profile() {
           )}
         </section>
 
-        <section className={cardBox}>
-          <h3>Links</h3>
-          {user.socials && Object.values(user.socials).some((value) => safeProfileUrl(value)) ? (
-            <ul className="profile-links-list">
-              {safeProfileUrl(user.socials.linkedin) && (
-                <li>
+        <section className={`${cardBox} space-y-2 p-5`}>
+          <h3 className="m-0 text-lg font-bold text-ink">Links</h3>
+          {socialLinks.length > 0 ? (
+            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+              {socialLinks.map(({ key, label, href }) => (
+                <li key={key}>
                   <a
-                    className="profile-link"
-                    href={safeProfileUrl(user.socials.linkedin)}
+                    className="text-sm font-medium text-accent underline underline-offset-2 hover:text-accent-dark"
+                    href={href}
                     target="_blank"
                     rel="noopener noreferrer"
                   >
-                    LinkedIn
+                    {label}
                   </a>
                 </li>
-              )}
-              {safeProfileUrl(user.socials.github) && (
-                <li>
-                  <a
-                    className="profile-link"
-                    href={safeProfileUrl(user.socials.github)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    GitHub
-                  </a>
-                </li>
-              )}
-              {safeProfileUrl(user.socials.website) && (
-                <li>
-                  <a
-                    className="profile-link"
-                    href={safeProfileUrl(user.socials.website)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Website
-                  </a>
-                </li>
-              )}
+              ))}
             </ul>
           ) : (
-            <p className={muted}>No links added.</p>
+            <p className={`${muted} m-0 text-sm`}>No links added.</p>
           )}
         </section>
       </div>
-    </>
+    </div>
   );
 }
