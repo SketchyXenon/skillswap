@@ -54,6 +54,44 @@ class AdminRecordEditTests(TestCase):
         self.assertEqual(listing.data['count'], 1)
         self.assertEqual(listing.data['results'][0]['name'], 'Fine Arts')
 
+    def test_admin_can_change_username_and_server_rejects_invalid_values(self):
+        changed = self.patch(f'/api/admin/users/{self.student.pk}/',
+                             {'username': 'new-student-name'})
+        self.assertEqual(changed.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.username, 'new-student-name')
+
+        duplicate = self.patch(f'/api/admin/users/{self.student.pk}/',
+                               {'username': self.admin.username})
+        blank = self.patch(f'/api/admin/users/{self.student.pk}/', {'username': '   '})
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(blank.status_code, 400)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.username, 'new-student-name')
+
+    def test_admin_username_update_is_case_insensitively_unique(self):
+        response = self.patch(f'/api/admin/users/{self.student.pk}/',
+                              {'username': self.admin.username.upper()})
+        self.assertEqual(response.status_code, 400)
+
+    def test_admin_can_change_email_and_server_rejects_invalid_values(self):
+        changed = self.patch(f'/api/admin/users/{self.student.pk}/',
+                             {'email': 'new-student@example.test'})
+        self.assertEqual(changed.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.email, 'new-student@example.test')
+
+        duplicate = self.patch(f'/api/admin/users/{self.student.pk}/',
+                               {'email': self.admin.email.upper()})
+        malformed = self.patch(f'/api/admin/users/{self.student.pk}/',
+                               {'email': 'not-an-email'})
+        blank = self.patch(f'/api/admin/users/{self.student.pk}/', {'email': ' '})
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(blank.status_code, 400)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.email, 'new-student@example.test')
+
     def test_empty_and_unchanged_patch_payloads_are_rejected(self):
         cases = [
             (f'/api/admin/programs/{self.program.pk}/', {}),

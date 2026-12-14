@@ -41,6 +41,8 @@ class AdminSkillSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializ
 
 
 class AdminUserSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerializer):
+    username = serializers.CharField(max_length=150, required=False, trim_whitespace=True)
+    email = serializers.EmailField(required=False, trim_whitespace=True)
     role = serializers.ChoiceField(choices=User.Role.choices, required=False)
     program = ProgramSerializer(read_only=True)
     program_id = serializers.PrimaryKeyRelatedField(
@@ -51,7 +53,28 @@ class AdminUserSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerialize
         model = User
         fields = ['id', 'username', 'email', 'student_id', 'role', 'is_active',
                   'program', 'program_id', 'year_level']
-        read_only_fields = ['id', 'username', 'email', 'student_id']
+        read_only_fields = ['id', 'student_id']
+
+    def validate_username(self, value):
+        value = value.strip()
+        if not value:
+            raise serializers.ValidationError('Username cannot be blank.')
+        duplicates = User.objects.filter(username__iexact=value)
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError('That username is already taken.')
+        return value
+
+    def validate_email(self, value):
+        value = value.strip()
+        duplicates = User.objects.filter(email__iexact=value)
+        if self.instance:
+            duplicates = duplicates.exclude(pk=self.instance.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError(
+                'An account with that email is already registered.')
+        return value
 
     def validate_year_level(self, value):
         if value is not None and not 1 <= value <= YEAR_LEVEL_MAX:
