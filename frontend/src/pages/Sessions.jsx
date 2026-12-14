@@ -1,14 +1,18 @@
+// React hooks for state management, lifecycle effects, and memoized functions
 import { useCallback, useEffect, useState } from "react";
+// Link lets users navigate to other pages (/requests, /matches) without reloading the browser
 import { Link } from "react-router-dom";
 // Vector icons from Lucide React used for session cards and buttons
 import { Calendar, Clock, MapPin, Sparkles, Star, XCircle } from "lucide-react";
 // Helper that sends authenticated HTTP requests (GET, POST, PATCH) to the Django backend
 import { api } from "../api.js";
 // AI status banner, source label, and hook to check if the AI study plan service is active
+// AI status banner, source label, and hook to check if the AI study plan service is active
 import AIStatusNotice, {
   AIResultSource,
   useAIStatus,
 } from "../components/AIStatusNotice.jsx";
+// Reusable UI components (cards, confirmation popup, error box, form field wrapper, loading skeleton)
 // Reusable UI components (cards, confirmation popup, error box, form field wrapper, loading skeleton)
 import {
   Card,
@@ -16,8 +20,8 @@ import {
   Error as ErrorMessage,
   Field,
   SkeletonGrid,
-  Toast,
 } from "../components/ui.jsx";
+// Shared Tailwind CSS button, layout, and status badge styles used across the app
 // Shared Tailwind CSS button, layout, and status badge styles used across the app
 import {
   btnDanger,
@@ -32,7 +36,7 @@ import {
   tagWarning,
 } from "../components/ui.jsx";
 
-// formats the session timestamp so the datetime input can read it
+// Converts a UTC timestamp from the database into the local format used by <input type="datetime-local">
 function toLocalDateTimeValue(timestamp) {
   const date = new Date(timestamp);
   if (Number.isNaN(date.getTime())) return "";
@@ -44,32 +48,46 @@ function toLocalDateTimeValue(timestamp) {
 
 export default function Sessions() {
   // List of tutoring sessions fetched from the database
+  // List of tutoring sessions fetched from the database
   const [sessions, setSessions] = useState([]);
+  // Whether the page is currently loading data from the server
   // Whether the page is currently loading data from the server
   const [loading, setLoading] = useState(true);
   // Active status filter tab: 'ALL', 'SCHEDULED', 'DONE', or 'CANCELLED'
+  // Active status filter tab: 'ALL', 'SCHEDULED', 'DONE', or 'CANCELLED'
   const [filter, setFilter] = useState("ALL");
+  // ID of the session currently open for writing a partner review
   // ID of the session currently open for writing a partner review
   const [reviewing, setReviewing] = useState(null);
   // Star rating (1-5) and optional comment being typed by the user
+  // Star rating (1-5) and optional comment being typed by the user
   const [review, setReview] = useState({ rating: "5", comment: "" });
+  // API or validation error to display on screen
   // API or validation error to display on screen
   const [error, setError] = useState(null);
   // Green success notification text
+  // Green success notification text
   const [notice, setNotice] = useState("");
+  // Popup details when asking the user to confirm an action
   // Popup details when asking the user to confirm an action
   const [confirmAction, setConfirmAction] = useState(null);
   // Generated AI study plans keyed by session ID
+  // Generated AI study plans keyed by session ID
   const [plans, setPlans] = useState({});
+  // Which session's AI study plan box is expanded
   // Which session's AI study plan box is expanded
   const [expandedPlanId, setExpandedPlanId] = useState(null);
   // Which session is waiting for the AI study plan API
+  // Which session is waiting for the AI study plan API
   const [planLoadingId, setPlanLoadingId] = useState(null);
+  // Errors specific to generating an AI study plan, keyed by session ID
   // Errors specific to generating an AI study plan, keyed by session ID
   const [planErrors, setPlanErrors] = useState({});
   // Whether the backend AI provider or mock fallback is enabled
+  // Whether the backend AI provider or mock fallback is enabled
   const { status: aiStatus } = useAIStatus();
 
+  // Fetches all tutoring sessions of the logged-in user from GET /api/sessions/
   // Fetches all tutoring sessions of the logged-in user from GET /api/sessions/
   const load = useCallback(async () => {
     setError(null);
@@ -84,10 +102,12 @@ export default function Sessions() {
   }, []);
 
   // Runs load() as soon as the Sessions page opens
+  // Runs load() as soon as the Sessions page opens
   useEffect(() => {
     load();
   }, [load]);
 
+  // Builds or toggles the AI study plan for a scheduled session
   // Builds or toggles the AI study plan for a scheduled session
   const getPlan = async (sessionId) => {
     if (planLoadingId === sessionId) return;
@@ -110,6 +130,7 @@ export default function Sessions() {
     }
   };
 
+  // Updates the scheduled date and time of a session
   // Updates the scheduled date and time of a session
   const patch = async (session, body) => {
     if (confirmBusy) return;
@@ -135,6 +156,7 @@ export default function Sessions() {
     }
   };
 
+  // Marks a session as done or cancels it after confirmation
   // Marks a session as done or cancels it after confirmation
   const act = async (session, action) => {
     if (confirmBusy) return;
@@ -168,7 +190,7 @@ export default function Sessions() {
     }
   };
 
-  // sends the star rating and feedback for a finished session
+  // Sends the 1-5 star rating and feedback comment to POST /api/reviews/
   const submitReview = async (session) => {
     if (confirmBusy) return;
     setConfirmAction((current) =>
@@ -187,6 +209,7 @@ export default function Sessions() {
         confirmed: true,
       });
       // Closes the review form, resets inputs, shows a banner, reloads sessions
+      // Closes the review form, resets inputs, shows a banner, reloads sessions
       setReviewing(null);
       setReview({ rating: "5", comment: "" });
       setNotice("Review submitted successfully.");
@@ -201,6 +224,7 @@ export default function Sessions() {
   };
 
   // Counts for the top summary cards
+  // Counts for the top summary cards
   const scheduledCount = sessions.filter(
     (s) => s.status === "SCHEDULED",
   ).length;
@@ -210,12 +234,14 @@ export default function Sessions() {
   ).length;
 
   // Filters which session cards appear depending on the selected tab
+  // Filters which session cards appear depending on the selected tab
   const visibleSessions = sessions.filter((s) =>
     filter === "ALL" ? true : s.status === filter,
   );
 
   return (
     <div>
+      {/* Page header */}
       {/* Page header */}
       <div className="mb-6">
         <h1 className="mb-1 text-3xl font-bold tracking-tight text-ink">
@@ -270,6 +296,7 @@ export default function Sessions() {
       </div>
 
       {/* AI provider notice and any API error */}
+      {/* AI provider notice and any API error */}
       <AIStatusNotice />
       <ErrorMessage error={error} />
 
@@ -297,8 +324,10 @@ export default function Sessions() {
       )}
 
       {/* Placeholder skeleton cards while fetching sessions */}
+      {/* Placeholder skeleton cards while fetching sessions */}
       {loading && <SkeletonGrid count={3} className="mt-4 mb-8" />}
 
+      {/* Empty state when the student has no sessions yet */}
       {/* Empty state when the student has no sessions yet */}
       {!loading && !error && sessions.length === 0 && (
         <div
@@ -322,6 +351,7 @@ export default function Sessions() {
         </div>
       )}
 
+      {/* Shown when the selected filter tab has no matching sessions */}
       {/* Shown when the selected filter tab has no matching sessions */}
       {!loading &&
         !error &&
@@ -369,10 +399,12 @@ export default function Sessions() {
               </div>
 
               {/* Who is teaching which skill */}
+              {/* Who is teaching which skill */}
               <p className="mb-3 text-sm">
                 <strong>{teacher}</strong> teaches <strong>{skillName}</strong>
               </p>
 
+              {/* Date, duration, and location */}
               {/* Date, duration, and location */}
               <div className={`${muted} mb-4 flex flex-col gap-1.5 text-xs`}>
                 <span className="inline-flex items-center gap-1.5">
@@ -391,6 +423,7 @@ export default function Sessions() {
                 )}
               </div>
 
+              {/* AI study plan: only while the session is still SCHEDULED */}
               {/* AI study plan: only while the session is still SCHEDULED */}
               {s.status === "SCHEDULED" && (
                 <div className="mb-3">
@@ -426,7 +459,7 @@ export default function Sessions() {
                 </div>
               )}
 
-              {/* reschedule form and action buttons for scheduled sessions */}
+              {/* Reschedule form and action buttons for scheduled sessions */}
               {s.status === "SCHEDULED" && (
                 <form
                   className="flex flex-col gap-3 border-t border-line pt-3"
@@ -434,6 +467,7 @@ export default function Sessions() {
                     e.preventDefault();
                     const selectedTime = e.currentTarget.elements.when.value;
                     const selectedDate = new Date(selectedTime);
+                    // Prevents empty or invalid timestamps
                     // Prevents empty or invalid timestamps
                     if (!selectedTime || Number.isNaN(selectedDate.getTime())) {
                       setError(
@@ -443,6 +477,7 @@ export default function Sessions() {
                       );
                       return;
                     }
+                    // Prevents scheduling a session in the past
                     // Prevents scheduling a session in the past
                     if (selectedDate <= new Date()) {
                       setError(
@@ -455,6 +490,7 @@ export default function Sessions() {
                     const unchangedTime =
                       selectedTime === toLocalDateTimeValue(s.scheduled_at);
                     const scheduledAt = selectedDate.toISOString();
+                    // Opens the confirmation popup before sending PATCH /api/sessions/{id}/
                     // Opens the confirmation popup before sending PATCH /api/sessions/{id}/
                     setConfirmAction({
                       title: "Save this session time?",
@@ -522,6 +558,7 @@ export default function Sessions() {
               )}
 
               {/* Rating and review form for completed sessions */}
+              {/* Rating and review form for completed sessions */}
               {s.status === "DONE" &&
                 (reviewing === s.id ? (
                   <div className="flex flex-col gap-2 border-t border-line pt-3">
@@ -587,6 +624,7 @@ export default function Sessions() {
                 ))}
 
               {/* Message shown if the session was cancelled */}
+              {/* Message shown if the session was cancelled */}
               {s.status === "CANCELLED" && (
                 <p
                   className={`${muted} mt-2 inline-flex items-center gap-1.5 text-xs`}
@@ -601,6 +639,7 @@ export default function Sessions() {
       </div>
 
       {/* Confirmation popup before saving time, completing, cancelling, or reviewing */}
+      {/* Confirmation popup before saving time, completing, cancelling, or reviewing */}
       <ConfirmActionDialog
         open={Boolean(confirmAction)}
         title={confirmAction?.title}
@@ -610,10 +649,14 @@ export default function Sessions() {
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
         confirmDisabled={confirmAction?.confirmDisabled}
+        confirmDisabled={confirmAction?.confirmDisabled}
         inlineError={confirmAction?.inlineError}
         cancelText={confirmAction?.cancelText}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
+          const run = confirmAction?.run;
+          setConfirmAction(null);
+          run?.();
           const run = confirmAction?.run;
           setConfirmAction(null);
           run?.();

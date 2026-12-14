@@ -1,15 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../App.jsx";
-import {
-  btnPrimary,
-  btnSecondary,
-  cardBox,
-  ConfirmActionDialog,
-  Error,
-  grid,
-  muted,
-  Toast,
-} from "../components/ui.jsx";
+import { btnPrimary, Error, muted } from "../components/ui.jsx";
 import "../styles.css";
 
 const FORMAT_LABEL = {
@@ -17,9 +8,7 @@ const FORMAT_LABEL = {
   inperson: "In person",
   async: "Async",
 };
-
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
 const stringList = (value) =>
   Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
 
@@ -32,9 +21,7 @@ const blankForm = (u) => ({
   skills_wanted: stringList(u?.skills_wanted),
   availability: {
     days: Array.isArray(u?.availability?.days) ? u.availability.days : [],
-    format: FORMAT_LABEL[u?.availability?.format]
-      ? u.availability.format
-      : "video",
+    format: FORMAT_LABEL[u?.availability?.format] ? u.availability.format : "video",
   },
   socials: {
     linkedin: u?.socials?.linkedin ?? "",
@@ -60,7 +47,7 @@ function getStreakTier(weeks = 0) {
   return { level: "cold", label: "Inactive" };
 }
 
-function FlameIcon({ level, size = 28 }) {
+function FlameIcon({ level, size = 45 }) {
   return (
     <svg
       className={`sp-flame is-${level}`}
@@ -77,17 +64,6 @@ function FlameIcon({ level, size = 28 }) {
   );
 }
 
-const labelClass =
-  "block text-xs font-medium uppercase tracking-wider text-muted mb-1";
-
-const inputClass =
-  "w-full rounded-lg border border-line bg-card px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20";
-
-const tagClass =
-  "inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-sm font-medium text-accent-dark dark:bg-accent/15 dark:text-accent";
-
-const ghostBtnClass = `${btnSecondary} text-sm`;
-
 export default function Profile() {
   const { user, updateUser } = useAuth();
   const streak = user?.streak;
@@ -101,57 +77,14 @@ export default function Profile() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [saved, setSaved] = useState(false);
-  const [confirmSave, setConfirmSave] = useState(false);
-  const noChangesMessage = error?.message?.includes("No changes detected")
-    ? error.message
-    : "";
-  const originalForm = blankForm(user);
-  const sameList = (left, right) =>
-    left.length === right.length &&
-    left.every((item, index) => item === right[index]);
-  const changedFields = new Set([
-    ...["headline", "bio", "location", "timezone"].filter(
-      (key) => form[key] !== originalForm[key],
-    ),
-    ...(sameList(form.skills_offered, originalForm.skills_offered)
-      ? []
-      : ["skills_offered"]),
-    ...(sameList(form.skills_wanted, originalForm.skills_wanted)
-      ? []
-      : ["skills_wanted"]),
-    ...(sameList(form.availability.days, originalForm.availability.days)
-      ? []
-      : ["availability_days"]),
-    ...(form.availability.format === originalForm.availability.format
-      ? []
-      : ["availability_format"]),
-    ...["linkedin", "github", "website"]
-      .filter((key) => form.socials[key] !== originalForm.socials[key])
-      .map((key) => `social_${key}`),
-  ]);
-  const hasChanges = changedFields.size > 0;
-  const changedFieldLabels = [
-    ["headline", "Headline"],
-    ["bio", "Bio"],
-    ["location", "Location"],
-    ["timezone", "Time zone"],
-    ["skills_offered", "Skills to teach"],
-    ["skills_wanted", "Skills to learn"],
-    ["availability_days", "Available days"],
-    ["availability_format", "Preferred format"],
-    ["social_linkedin", "LinkedIn"],
-    ["social_github", "GitHub"],
-    ["social_website", "Website"],
-  ]
-    .filter(([key]) => changedFields.has(key))
-    .map(([, label]) => label);
-  const changedInputClass = (key, className = "profile-input") =>
-    `${className}${changedFields.has(key) ? " profile-input--changed" : ""}`;
 
-  const set = (key) => (e) => {
-    setForm((f) => ({ ...f, [key]: e.target.value }));
-    setError(null);
-  };
+  useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), 3500);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
   const addSkill = (kind) => {
     const value = skillDraft[kind].trim();
@@ -160,9 +93,8 @@ export default function Profile() {
     if (
       current.length >= 20 ||
       current.some((skill) => skill.toLowerCase() === value.toLowerCase())
-    ) {
+    )
       return;
-    }
     setForm((f) => ({
       ...f,
       [`skills_${kind}`]: [...current, value],
@@ -195,18 +127,12 @@ export default function Profile() {
     setSaved(false);
   };
 
-  const save = () => {
-    setError(null);
-    setConfirmSave(true);
-  };
-
-  const performSave = async () => {
+  const save = async () => {
     setSaving(true);
     setError(null);
     setSaved(false);
     try {
       await updateUser(form);
-      setConfirmSave(false);
       setEditing(false);
       setSaved(true);
     } catch (saveError) {
@@ -216,499 +142,424 @@ export default function Profile() {
     }
   };
 
-  // ---------- EDIT MODE ----------
-  if (editing) {
-    return (
-      <div className="space-y-6">
-        <ConfirmActionDialog
-          open={confirmSave}
-          title="Save profile changes?"
-          description={
-            hasChanges
-              ? `You changed: ${changedFieldLabels.join(", ")}. These updates will appear on your profile.`
-              : "No profile fields have changed yet. Edit a field before saving."
-          }
-          confirmText="Save changes"
-          tone="primary"
-          inlineError={noChangesMessage}
-          confirmDisabled={!hasChanges || saving}
-          cancelDisabled={saving}
-          cancelText="Edit again"
-          dismissOnBackdrop
-          onCancel={() => {
-            setConfirmSave(false);
-            setError(null);
-          }}
-          onConfirm={performSave}
-        />
-
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-            Edit profile
-          </h1>
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" className={ghostBtnClass} onClick={cancel}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              className={btnPrimary}
-              onClick={save}
-              disabled={saving}
-            >
-              {saving ? "Saving…" : "Save changes"}
-            </button>
-          </div>
-        </div>
-        <Error error={noChangesMessage ? null : error} />
-
-        <div className={`${grid} mb-8`}>
-          <section className={`${cardBox} space-y-2 p-5`}>
-            <h3 className="m-0 text-lg font-bold text-ink">{user.username}</h3>
-            <p className="m-0 text-sm text-ink">{user.email}</p>
-            <p className={`${muted} m-0 text-sm`}>
-              Student ID {user.student_id} · {user.role}
-            </p>
-            <p className={`${muted} m-0 text-sm`}>
-              {user.program?.name ?? "No program"}
-              {user.year_level ? `, year ${user.year_level}` : ""}
-            </p>
-            <p className={`${muted} pt-2 text-xs`}>
-              Name, email, Student ID, role, program and year level are managed
-              by your institution and can&apos;t be edited here.
-            </p>
-          </section>
-
-          <section className={`${cardBox} space-y-3 p-5`}>
-            <h3 className="m-0 text-lg font-bold text-ink">About me</h3>
-            <div>
-              <label className={labelClass} htmlFor="profile-headline">
-                Headline
-              </label>
-              <input
-                id="profile-headline"
-                className={inputClass}
-                value={form.headline}
-                maxLength={120}
-                onChange={set("headline")}
-                placeholder="e.g. CS junior learning product design"
-              />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="profile-bio">
-                Bio
-              </label>
-              <textarea
-                id="profile-bio"
-                className={`${inputClass} resize-y`}
-                rows={4}
-                value={form.bio}
-                maxLength={500}
-                onChange={set("bio")}
-                placeholder="A short intro — who you are, what you're working on, what you'd like to swap."
-              />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="profile-location">
-                Location
-              </label>
-              <input
-                id="profile-location"
-                className={inputClass}
-                value={form.location}
-                maxLength={120}
-                onChange={set("location")}
-                placeholder="City or general area"
-              />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="profile-timezone">
-                Time zone
-              </label>
-              <input
-                id="profile-timezone"
-                className={inputClass}
-                value={form.timezone}
-                maxLength={64}
-                onChange={set("timezone")}
-                placeholder="e.g. Asia/Manila"
-              />
-            </div>
-          </section>
-
-          <section className={`${cardBox} space-y-3 p-5`}>
-            <h3 className="m-0 text-lg font-bold text-ink">
-              Skills I can teach
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {form.skills_offered.map((s, i) => (
-                <span key={`${s}-${i}`} className={tagClass}>
-                  {s}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${s}`}
-                    className="ml-0.5 inline-flex size-4 items-center justify-center rounded-full border-0 bg-transparent p-0 text-xs leading-none text-current opacity-70 transition hover:bg-black/10 hover:opacity-100"
-                    onClick={() => removeSkill("offered", i)}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              {form.skills_offered.length === 0 && (
-                <p className={`${muted} m-0 text-sm`}>
-                  Add the skills you can help others with.
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-              <input
-                className={inputClass}
-                value={skillDraft.offered}
-                maxLength={60}
-                onChange={(e) =>
-                  setSkillDraft((s) => ({ ...s, offered: e.target.value }))
-                }
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addSkill("offered");
-                  }
-                }}
-                placeholder="Add a skill, press Enter"
-              />
-              <button
-                type="button"
-                className={`${ghostBtnClass} shrink-0`}
-                onClick={() => addSkill("offered")}
-              >
-                Add
-              </button>
-            </div>
-          </section>
-
-          <section className={`${cardBox} space-y-3 p-5`}>
-            <h3 className="m-0 text-lg font-bold text-ink">
-              Skills I want to learn
-            </h3>
-            <div className="flex flex-wrap gap-2">
-              {form.skills_wanted.map((s, i) => (
-                <span key={`${s}-${i}`} className={tagClass}>
-                  {s}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${s}`}
-                    className="ml-0.5 inline-flex size-4 items-center justify-center rounded-full border-0 bg-transparent p-0 text-xs leading-none text-current opacity-70 transition hover:bg-black/10 hover:opacity-100"
-                    onClick={() => removeSkill("wanted", i)}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              {form.skills_wanted.length === 0 && (
-                <p className={`${muted} m-0 text-sm`}>
-                  Add the skills you&apos;d like someone to teach you.
-                </p>
-              )}
-            </div>
-
-            <div className="flex flex-wrap gap-2 sm:flex-nowrap">
-              <input
-                className={inputClass}
-                value={skillDraft.wanted}
-                maxLength={60}
-                onChange={(e) =>
-                  setSkillDraft((s) => ({ ...s, wanted: e.target.value }))
-                }
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addSkill("wanted");
-                  }
-                }}
-                placeholder="Add a skill, press Enter"
-              />
-              <button
-                type="button"
-                className={`${ghostBtnClass} shrink-0`}
-                onClick={() => addSkill("wanted")}
-              >
-                Add
-              </button>
-            </div>
-          </section>
-
-          <section className={`${cardBox} space-y-4 p-5`}>
-            <h3 className="m-0 text-lg font-bold text-ink">Availability</h3>
-            <div className="flex flex-wrap gap-2">
-              {DAYS.map((d) => {
-                const active = form.availability.days.includes(d);
-                return (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => toggleDay(d)}
-                    className={
-                      active
-                        ? "rounded-full border border-accent bg-accent px-3.5 py-1 text-sm font-medium text-accent-ink transition"
-                        : "rounded-full border border-line bg-transparent px-3.5 py-1 text-sm font-medium text-ink transition hover:border-accent hover:text-accent"
-                    }
-                  >
-                    {d}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="profile-format">
-                Preferred format
-              </label>
-              <select
-                id="profile-format"
-                className={inputClass}
-                value={form.availability.format}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    availability: { ...f.availability, format: e.target.value },
-                  }))
-                }
-              >
-                <option value="video">Video call</option>
-                <option value="inperson">In person</option>
-                <option value="async">Async (chat / messages)</option>
-              </select>
-            </div>
-          </section>
-
-          <section className={`${cardBox} space-y-3 p-5`}>
-            <h3 className="m-0 text-lg font-bold text-ink">Links</h3>
-            <div>
-              <label className={labelClass} htmlFor="profile-linkedin">
-                LinkedIn
-              </label>
-              <input
-                id="profile-linkedin"
-                className={inputClass}
-                type="url"
-                maxLength={300}
-                value={form.socials.linkedin}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    socials: { ...f.socials, linkedin: e.target.value },
-                  }))
-                }
-                placeholder="https://linkedin.com/in/…"
-              />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="profile-github">
-                GitHub
-              </label>
-              <input
-                id="profile-github"
-                className={inputClass}
-                type="url"
-                maxLength={300}
-                value={form.socials.github}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    socials: { ...f.socials, github: e.target.value },
-                  }))
-                }
-                placeholder="https://github.com/…"
-              />
-            </div>
-
-            <div>
-              <label className={labelClass} htmlFor="profile-website">
-                Website
-              </label>
-              <input
-                id="profile-website"
-                className={inputClass}
-                type="url"
-                maxLength={300}
-                value={form.socials.website}
-                onChange={(e) =>
-                  setForm((f) => ({
-                    ...f,
-                    socials: { ...f.socials, website: e.target.value },
-                  }))
-                }
-                placeholder="https://…"
-              />
-            </div>
-          </section>
-        </div>
-      </div>
-    );
-  }
-
-  // ---------- VIEW MODE ----------
-  const socialLinks = [
-    { key: "linkedin", label: "LinkedIn" },
-    { key: "github", label: "GitHub" },
-    { key: "website", label: "Website" },
-  ]
-    .map(({ key, label }) => ({
-      key,
-      label,
-      href: safeProfileUrl(user?.socials?.[key]),
-    }))
-    .filter((item) => Boolean(item.href));
+  const initial = (user?.username?.[0] || "U").toUpperCase();
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="m-0 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Profile
-        </h1>
-        <button
-          type="button"
-          className={btnPrimary}
-          onClick={() => setEditing(true)}
-        >
-          Edit profile
-        </button>
+    <>
+      <div className="profile-toolbar">
+        <h1>{editing ? "Edit profile" : "Profile"}</h1>
+        <div className="profile-actions">
+          {editing ? (
+            <>
+              <button className="profile-ghost-btn" onClick={cancel}>
+                Cancel
+              </button>
+              <button className={btnPrimary} onClick={save} disabled={saving}>
+                {saving ? "Saving…" : "Save changes"}
+              </button>
+            </>
+          ) : (
+            <button
+              className={btnPrimary}
+              onClick={() => {
+                setSaved(false);
+                setEditing(true);
+              }}
+            >
+              Edit profile
+            </button>
+          )}
+        </div>
       </div>
 
+      <Error error={error} />
       {saved && (
-        <p
-          role="status"
-          className="m-0 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-700 dark:text-emerald-300"
-        >
+        <p className="profile-success" role="status">
           Your profile has been updated.
         </p>
       )}
 
-      <div className={`${grid} mb-8`}>
-        <section className={`${cardBox} space-y-2 p-5`}>
-          <h3 className="m-0 text-lg font-bold text-ink">{user.username}</h3>
-          {user.headline && (
-            <p className={`${muted} m-0 text-sm`}>{user.headline}</p>
-          )}
-          <p className="m-0 text-sm text-ink">{user.email}</p>
-          <p className={`${muted} m-0 text-sm`}>
-            Student ID {user.student_id} · {user.role}
-          </p>
-          <p className={`${muted} m-0 text-sm`}>
-            {user.program?.name ?? "No program"}
-            {user.year_level ? `, year ${user.year_level}` : ""}
-          </p>
-          {user.bio && (
-            <p className="m-0 pt-1 text-sm leading-relaxed text-ink">
-              {user.bio}
-            </p>
-          )}
-          {(user.location || user.timezone) && (
-            <p className={`${muted} m-0 pt-1 text-xs`}>
-              {[user.location, user.timezone].filter(Boolean).join(" · ")}
-            </p>
-          )}
-        </section>
-
-        <section
-          className={`${cardBox} sp-streak-card is-${tier.level} space-y-2 p-5`}
-        >
-          <div className="sp-streak-top">
-            <h3 className="m-0 text-lg font-bold text-ink">Progress</h3>
-            <FlameIcon level={tier.level} size={40} />
+      {/* LANDSCAPE CONTAINER: Full-width horizontal banner + wide 2-column body */}
+      <div className="mt-4 mb-8 flex flex-col gap-5">
+        {/* TOP LANDSCAPE HEADER BAR: Identity on left, Streak on right */}
+        <section className="flex flex-col justify-between gap-6 rounded-3xl border border-line bg-card p-6 md:flex-row md:items-center">
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-accent text-2xl font-extrabold text-accent-ink">
+              {initial}
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h2 className="m-0 text-xl font-extrabold text-ink">{user.username}</h2>
+                <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold capitalize text-accent dark:bg-accent/15">
+                  {user.role}
+                </span>
+              </div>
+              <p className={`mt-0.5 mb-0 text-sm ${muted}`}>
+                {user.email} · ID {user.student_id} · {user.program?.name ?? "No program"}
+                {user.year_level ? ` (Year ${user.year_level})` : ""}
+              </p>
+              {user.headline && (
+                <p className="mt-1 mb-0 text-sm font-medium text-ink">{user.headline}</p>
+              )}
+            </div>
           </div>
-          <p className="profile-streak sp-streak-val m-0">
-            {currentCount}
-            <span className={`${muted} text-base font-medium`}>
-              {" "}
-              week streak · {tier.label}
-            </span>
-          </p>
-          <p className={`${muted} m-0 text-sm`}>
-            Longest streak: {longestCount} weeks
-          </p>
-          <p className={`${muted} m-0 text-xs`}>
-            Complete at least one session per week to keep the streak alive.
-          </p>
-        </section>
 
-        <section className={`${cardBox} space-y-3 p-5`}>
-          <h3 className="m-0 text-lg font-bold text-ink">Skills I can teach</h3>
-          {user.skills_offered?.length ? (
-            <div className="flex flex-wrap gap-2">
-              {user.skills_offered.map((s, i) => (
-                <span key={`${s}-${i}`} className={tagClass}>
-                  {s}
+          {/* Right side of top bar: Streak */}
+          <div className="flex items-center gap-4 border-t border-line pt-4 md:border-t-0 md:border-l md:pt-0 md:pl-6">
+            <FlameIcon level={tier.level} size={42} />
+            <div>
+              <p className="profile-contrast-label m-0 text-lg font-extrabold">
+                {currentCount}{" "}
+                <span className="profile-contrast-label text-sm font-semibold">
+                week streak
                 </span>
-              ))}
+              </p>
+              <p className="profile-contrast-label m-0 text-[13px] font-medium">
+                {tier.label} · Longest: {longestCount}w
+              </p>
             </div>
-          ) : (
-            <p className={`${muted} m-0 text-sm`}>Not added yet.</p>
-          )}
+          </div>
         </section>
 
-        <section className={`${cardBox} space-y-3 p-5`}>
-          <h3 className="m-0 text-lg font-bold text-ink">
-            Skills I want to learn
-          </h3>
-          {user.skills_wanted?.length ? (
-            <div className="flex flex-wrap gap-2">
-              {user.skills_wanted.map((s, i) => (
-                <span key={`${s}-${i}`} className={tagClass}>
-                  {s}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p className={`${muted} m-0 text-sm`}>Not added yet.</p>
-          )}
-        </section>
+        {/* BOTTOM LANDSCAPE BODY: Wide 2-Column Split inside One Unified Panel */}
+        <section className="rounded-3xl border border-line bg-card p-6 sm:p-8">
+          {editing ? (
+            /* ---------- LANDSCAPE EDIT MODE ---------- */
+            <div className="grid gap-8 md:grid-cols-2">
+              {/* Left Column: About, Location, Availability, Links */}
+              <div className="flex flex-col gap-5">
+                <div>
+                  <label className="profile-label" htmlFor="profile-headline">Headline</label>
+                  <input
+                    id="profile-headline"
+                    className="profile-input"
+                    value={form.headline}
+                    maxLength={120}
+                    onChange={set("headline")}
+                    placeholder="e.g. CS junior learning product design"
+                  />
+                  <label className="profile-label profile-label--mt" htmlFor="profile-bio">Bio</label>
+                  <textarea
+                    id="profile-bio"
+                    className="profile-input"
+                    rows={3}
+                    value={form.bio}
+                    maxLength={500}
+                    onChange={set("bio")}
+                    placeholder="A short intro — who you are, what you're working on, what you'd like to swap."
+                  />
+                </div>
 
-        <section className={`${cardBox} space-y-2 p-5`}>
-          <h3 className="m-0 text-lg font-bold text-ink">Availability</h3>
-          {user.availability?.days?.length ? (
-            <p className="m-0 text-sm font-medium text-ink">
-              {user.availability.days.join(", ")}
-            </p>
-          ) : (
-            <p className={`${muted} m-0 text-sm`}>Not set.</p>
-          )}
-          {user.availability?.format && (
-            <p className={`${muted} m-0 text-sm`}>
-              Prefers{" "}
-              {FORMAT_LABEL[user.availability.format] ??
-                user.availability.format}
-            </p>
-          )}
-        </section>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="profile-label" htmlFor="profile-location">Location</label>
+                    <input
+                      id="profile-location"
+                      className="profile-input"
+                      value={form.location}
+                      maxLength={120}
+                      onChange={set("location")}
+                      placeholder="City or general area"
+                    />
+                  </div>
+                  <div>
+                    <label className="profile-label" htmlFor="profile-timezone">Time zone</label>
+                    <input
+                      id="profile-timezone"
+                      className="profile-input"
+                      value={form.timezone}
+                      maxLength={64}
+                      onChange={set("timezone")}
+                      placeholder="e.g. Asia/Manila"
+                    />
+                  </div>
+                </div>
 
-        <section className={`${cardBox} space-y-2 p-5`}>
-          <h3 className="m-0 text-lg font-bold text-ink">Links</h3>
-          {socialLinks.length > 0 ? (
-            <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-              {socialLinks.map(({ key, label, href }) => (
-                <li key={key}>
-                  <a
-                    className="text-sm font-medium text-accent underline underline-offset-2 hover:text-accent-dark"
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                <div>
+                  <label className="profile-label">Availability</label>
+                  <div className="profile-days">
+                    {DAYS.map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => toggleDay(d)}
+                        className={`profile-day ${form.availability.days.includes(d) ? "profile-day--on" : ""}`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                  <label className="profile-label">Preferred format</label>
+                  <select
+                    className="profile-input"
+                    value={form.availability.format}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        availability: { ...f.availability, format: e.target.value },
+                      }))
+                    }
                   >
-                    {label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+                    <option value="video">Video call</option>
+                    <option value="inperson">In person</option>
+                    <option value="async">Async (chat / messages)</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Right Column: Skills & Social Links */}
+              <div className="flex min-w-0 flex-col gap-5 md:border-l md:border-line md:pl-8">
+                <div>
+                  <label className="profile-label">Skills I can teach</label>
+                  <div className="profile-tags">
+                    {form.skills_offered.map((s, i) => (
+                      <span key={i} className="profile-tag">
+                        {s}
+                        <button
+                          type="button"
+                          className="profile-tag-remove"
+                          onClick={() => removeSkill("offered", i)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="profile-add-row">
+                    <input
+                      className="profile-input"
+                      value={skillDraft.offered}
+                      maxLength={60}
+                      onChange={(e) =>
+                        setSkillDraft((s) => ({ ...s, offered: e.target.value }))
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addSkill("offered");
+                        }
+                      }}
+                      placeholder="Add a skill, press Enter"
+                    />
+                    <button
+                      type="button"
+                      className="profile-ghost-btn"
+                      onClick={() => addSkill("offered")}
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="profile-label">Skills I want to learn</label>
+                  <div className="profile-tags">
+                    {form.skills_wanted.map((s, i) => (
+                      <span key={i} className="profile-tag">
+                        {s}
+                        <button
+                          type="button"
+                          className="profile-tag-remove"
+                          onClick={() => removeSkill("wanted", i)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <div className="profile-add-row">
+                    <input
+                      className="profile-input"
+                      value={skillDraft.wanted}
+                      maxLength={60}
+                      onChange={(e) =>
+                        setSkillDraft((s) => ({ ...s, wanted: e.target.value }))
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          addSkill("wanted");
+                        }
+                      }}
+                      placeholder="Add a skill, press Enter"
+                    />
+                    <button
+                      type="button"
+                      className="profile-ghost-btn"
+                      onClick={() => addSkill("wanted")}
+                    >
+                      Add
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="profile-label" htmlFor="profile-linkedin">LinkedIn</label>
+                  <input
+                    id="profile-linkedin"
+                    className="profile-input profile-input--mb"
+                    type="url"
+                    maxLength={300}
+                    value={form.socials.linkedin}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        socials: { ...f.socials, linkedin: e.target.value },
+                      }))
+                    }
+                    placeholder="https://linkedin.com/in/…"
+                  />
+                  <label className="profile-label" htmlFor="profile-github">GitHub</label>
+                  <input
+                    id="profile-github"
+                    className="profile-input profile-input--mb"
+                    type="url"
+                    maxLength={300}
+                    value={form.socials.github}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        socials: { ...f.socials, github: e.target.value },
+                      }))
+                    }
+                    placeholder="https://github.com/…"
+                  />
+                  <label className="profile-label" htmlFor="profile-website">Website</label>
+                  <input
+                    id="profile-website"
+                    className="profile-input"
+                    type="url"
+                    maxLength={300}
+                    value={form.socials.website}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        socials: { ...f.socials, website: e.target.value },
+                      }))
+                    }
+                    placeholder="https://…"
+                  />
+                </div>
+              </div>
+            </div>
           ) : (
-            <p className={`${muted} m-0 text-sm`}>No links added.</p>
+            /* ---------- LANDSCAPE VIEW MODE ---------- */
+            <div className="grid gap-8 md:grid-cols-2">
+              {/* Left Column: Bio, Location, Availability, Links */}
+              <div className="divide-y divide-line">
+                <div className="pb-4">
+                  <p className="profile-contrast-label m-0 text-[13px] font-bold uppercase tracking-wider">
+                  About
+                  </p>
+                  <p className="mt-1.5 mb-0 text-sm leading-relaxed text-ink">
+                    {user.bio || <span className={muted}>No bio added yet.</span>}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <span className="profile-contrast-label text-sm font-semibold">Location & Time zone</span>
+                  <span className="text-right text-sm text-ink">
+                    {[user.location, user.timezone].filter(Boolean).join(" · ") || (
+                      <span className={muted}>Not set</span>
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 py-4">
+                  <span className="profile-contrast-label text-sm font-semibold">Availability</span>
+                  <span className="text-right text-sm text-ink">
+                    {user.availability?.days?.length
+                      ? `${user.availability.days.join(", ")} · ${
+                          FORMAT_LABEL[user.availability.format] ?? user.availability.format
+                        }`
+                      : <span className={muted}>Not set</span>}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 pt-4">
+                  <span className="profile-contrast-label text-sm font-semibold">Links</span>
+                  <div className="flex flex-wrap justify-end gap-4">
+                    {user.socials &&
+                    Object.values(user.socials).some((value) => safeProfileUrl(value)) ? (
+                      <>
+                        {safeProfileUrl(user.socials.linkedin) && (
+                          <a
+                            className="profile-link text-sm"
+                            href={safeProfileUrl(user.socials.linkedin)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            LinkedIn
+                          </a>
+                        )}
+                        {safeProfileUrl(user.socials.github) && (
+                          <a
+                            className="profile-link text-sm"
+                            href={safeProfileUrl(user.socials.github)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            GitHub
+                          </a>
+                        )}
+                        {safeProfileUrl(user.socials.website) && (
+                          <a
+                            className="profile-link text-sm"
+                            href={safeProfileUrl(user.socials.website)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Website
+                          </a>
+                        )}
+                      </>
+                    ) : (
+                      <span className={`text-sm ${muted}`}>No links added.</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Column: Skills Offered & Skills Wanted */}
+              <div className="flex min-w-0 flex-col gap-6 divide-y divide-line md:border-l md:border-line md:pl-8">
+                <div>
+                  <p className="profile-contrast-label m-0 text-[13px] font-bold uppercase tracking-wider">
+                    Skills I can teach
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {user.skills_offered?.length ? (
+                      user.skills_offered.map((s, i) => (
+                        <span key={i} className="profile-tag">
+                          {s}
+                        </span>
+                      ))
+                    ) : (
+                      <span className={`text-sm ${muted}`}>Not added yet.</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="pt-5">
+                  <p className="profile-contrast-label m-0 text-[13px] font-bold uppercase tracking-wider">
+                    Skills I want to learn
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {user.skills_wanted?.length ? (
+                      user.skills_wanted.map((s, i) => (
+                        <span key={i} className="profile-tag">
+                          {s}
+                        </span>
+                      ))
+                    ) : (
+                      <span className={`text-sm ${muted}`}>Not added yet.</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
         </section>
       </div>
-    </div>
+    </>
   );
 }
