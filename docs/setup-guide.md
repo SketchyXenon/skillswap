@@ -193,6 +193,19 @@ Production build: `npm run build` writes static files to frontend/dist.
 
 ## 3. Verification checklist
 
+### Frontend feedback conventions
+
+- Put validation and request errors beside the form or section they affect;
+  keep them visible until corrected or retried.
+- Use short-lived toasts for routine success, such as posting an offer/need,
+  saving a profile, or changing request/session state. Toasts can be dismissed
+  and disappear automatically.
+- Keep warnings visible in the relevant section until their condition is
+  resolved. Use tooltips only for optional explanations.
+- Reserve confirmation dialogs for consequential actions. Ask for typed
+  confirmation for irreversible deletes; routine create and update actions
+  use the primary button color, while destructive confirmations use danger.
+
 Run the backend test suite at any time (works with either database engine):
 
 ```bash
