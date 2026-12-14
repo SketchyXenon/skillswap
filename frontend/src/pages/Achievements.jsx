@@ -152,7 +152,7 @@ export default function Achievements() {
         <>
           {!error && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Card title="Progress">
+              <Card title="Progress" className="achievement-highlight-card">
                 <div className="mb-2 flex items-center justify-between text-sm">
                   <span className="text-ink">
                     {earnedCount} of {totalCount} earned
@@ -174,7 +174,7 @@ export default function Achievements() {
                 </div>
               </Card>
 
-              <Card title="Weekly Streak">
+              <Card title="Weekly Streak" className="achievement-highlight-card">
                 <div className="flex items-baseline gap-6">
                   <div>
                     <span className="text-2xl font-bold text-ink">
