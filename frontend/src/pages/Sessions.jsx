@@ -20,6 +20,7 @@ import {
   Error as ErrorMessage,
   Field,
   SkeletonGrid,
+  Toast,
 } from "../components/ui.jsx";
 // Shared Tailwind CSS button, layout, and status badge styles used across the app
 // Shared Tailwind CSS button, layout, and status badge styles used across the app
@@ -624,7 +625,6 @@ export default function Sessions() {
                 ))}
 
               {/* Message shown if the session was cancelled */}
-              {/* Message shown if the session was cancelled */}
               {s.status === "CANCELLED" && (
                 <p
                   className={`${muted} mt-2 inline-flex items-center gap-1.5 text-xs`}
@@ -639,7 +639,6 @@ export default function Sessions() {
       </div>
 
       {/* Confirmation popup before saving time, completing, cancelling, or reviewing */}
-      {/* Confirmation popup before saving time, completing, cancelling, or reviewing */}
       <ConfirmActionDialog
         open={Boolean(confirmAction)}
         title={confirmAction?.title}
@@ -649,16 +648,11 @@ export default function Sessions() {
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
         confirmDisabled={confirmAction?.confirmDisabled}
-        confirmDisabled={confirmAction?.confirmDisabled}
         inlineError={confirmAction?.inlineError}
         cancelText={confirmAction?.cancelText}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
           const run = confirmAction?.run;
-          setConfirmAction(null);
-          run?.();
-          const run = confirmAction?.run;
-          setConfirmAction(null);
           run?.();
         }}
       />
