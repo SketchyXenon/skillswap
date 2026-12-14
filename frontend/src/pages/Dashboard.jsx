@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeftRight,
-  ArrowRight,
   CalendarCheck,
   Check,
   Sparkles,
@@ -228,7 +227,6 @@ export default function Dashboard({ user }) {
                   className="mt-1.5 inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-white px-5 py-2.5 text-[15px] font-bold text-[#1d4ed8] no-underline shadow-[0_3px_0_rgba(6,24,38,0.35)] transition hover:-translate-y-px dark:bg-[#2563eb] dark:text-white dark:shadow-[0_3px_0_#1d4ed8]"
                 >
                   {next ? next.cta : "See AI matches"}
-                  <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               )}
             </div>
@@ -356,10 +354,6 @@ export default function Dashboard({ user }) {
             ))}
             <span className={`ml-1.5 text-[13px] ${muted}`}>Last 8 weeks</span>
           </div>
-          <Link to="/sessions" className={`${btn} mt-auto`}>
-            Check your sessions
-            <ArrowRight size={18} aria-hidden="true" />
-          </Link>
         </section>
       </div>
 
@@ -399,7 +393,7 @@ export default function Dashboard({ user }) {
               </p>
             )}
             <Link to="/achievements" className={`${btn} mt-2.5`}>
-              See all badges <ArrowRight size={18} aria-hidden="true" />
+              See all badges
             </Link>
           </div>
 
@@ -416,7 +410,7 @@ export default function Dashboard({ user }) {
             </h2>
             <p className={bigNumber}>{loading ? "…" : requests.length}</p>
             <Link to="/requests" className={`${btn} mt-2.5`}>
-              Open requests <ArrowRight size={18} aria-hidden="true" />
+              Open requests
             </Link>
           </div>
 
@@ -433,7 +427,7 @@ export default function Dashboard({ user }) {
             </h2>
             <p className={bigNumber}>{loading ? "…" : (completed ?? "–")}</p>
             <Link to="/sessions" className={`${btn} mt-2.5`}>
-              Open sessions <ArrowRight size={18} aria-hidden="true" />
+              Open sessions
             </Link>
           </div>
         </section>
@@ -445,9 +439,6 @@ export default function Dashboard({ user }) {
                 · {shortDay(weekDays[0])} – {shortDay(weekDays[6])}
               </span>
             </h2>
-            <Link to="/sessions" className={btn}>
-              Open sessions <ArrowRight size={18} aria-hidden="true" />
-            </Link>
           </div>
           <div className="relative mt-6">
             <div
@@ -530,7 +521,7 @@ export default function Dashboard({ user }) {
             </span>
           </span>
           <span className="inline-flex shrink-0 items-center gap-1.5 font-bold text-accent group-hover:underline">
-            View matches <ArrowRight size={16} aria-hidden="true" />
+            View matches
           </span>
         </Link>
       </div>
