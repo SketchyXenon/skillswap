@@ -243,7 +243,7 @@ export default function Needs() {
                   <p className={`${muted} break-words`}>{n.description || 'No description.'}</p>
                 </div>
                 <div className={`${row} w-full justify-between`}>
-                  <button type="button" className={btnFind} onClick={() => findTeachers(n.skill.id)}>Find teachers</button>
+                  <button type="button" className={btnFind} onClick={() => findTeachers(n.skill.id)}>Find Similar Interest</button>
                   <button type="button" className={btnRemove} onClick={() => { setDeleteError(""); setNeedToDelete(n) }}>
                     <Trash2 size={16} aria-hidden="true" />
                     Delete

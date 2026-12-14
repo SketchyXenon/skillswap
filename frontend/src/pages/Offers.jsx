@@ -29,12 +29,34 @@ function splitUser(user = '') {
   return m ? { name: m[1], id: m[2] } : { name: user.replace(/\s*\(\s*\)\s*$/, ''), id: '' }
 }
 
+const EMPTY_FORM = { skill_id: '', description: '', level: 'BEGINNER', availability: '', avail_date: '', avail_from: '', avail_to: '' }
+
+// today's date in local time, so the date picker can't pick the past
+function todayValue() {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10)
+}
+
+// turns the picker values into the availability text stored on the offer
+function formatAvailability({ avail_date, avail_from, avail_to }) {
+  if (!avail_date) return ''
+  const [y, m, d] = avail_date.split('-').map(Number)
+  const day = new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
+  const time = (v) => {
+    const [h, min] = v.split(':').map(Number)
+    return new Date(2000, 0, 1, h, min).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  }
+  if (avail_from && avail_to) return `${day}, ${time(avail_from)} – ${time(avail_to)}`
+  if (avail_from) return `${day}, from ${time(avail_from)}`
+  return day
+}
+
 export default function Offers() {
   const [offers, setOffers] = useState([])
   const [loading, setLoading] = useState(true)
   const [mine, setMine] = useState([])
   const [skills, setSkills] = useState([])
-  const [form, setForm] = useState({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
+  const [form, setForm] = useState(EMPTY_FORM)
   const [error, setError] = useState(null)
   const [showSuccess, setShowSuccess] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
@@ -57,6 +79,19 @@ export default function Offers() {
 
   const addOffer = (event) => {
     event.preventDefault()
+    if ((form.avail_from || form.avail_to) && !form.avail_date) {
+      setError(new Error('Choose an availability date.'))
+      return
+    }
+    if (form.avail_to && !form.avail_from) {
+      setError(new Error('Choose a start time as well as an end time.'))
+      return
+    }
+    if (form.avail_from && form.avail_to && form.avail_to <= form.avail_from) {
+      setError(new Error('Availability end time must be after the start time.'))
+      return
+    }
+    setError(null)
     setConfirmAction({
       title: 'Publish this skill offer?',
       description: 'This offer will appear in browsing and can be used for future matches and swap requests.',
@@ -72,8 +107,10 @@ export default function Offers() {
     setConfirmBusy(true)
     setError(null)
     try {
-      await api('/offers/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) }, confirmed: true })
-      setForm({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
+      const { avail_date, avail_from, avail_to, ...rest } = form
+      const availability = formatAvailability({ avail_date, avail_from, avail_to })
+      await api('/offers/', { method: 'POST', body: { ...rest, availability, skill_id: Number(form.skill_id) }, confirmed: true })
+      setForm(EMPTY_FORM)
       setSuccessMessage('Your offer is live. Students can discover it and send you a swap request.')
       setShowSuccess(true)
       setConfirmAction(null)
@@ -202,10 +239,24 @@ export default function Offers() {
                 ))}
               </div>
             </fieldset>
-            <Field label="Availability (optional)">
-              <input className={`${controlLg} ${fieldBase}`} value={form.availability} placeholder="Weeknights, weekends..."
-                onChange={(e) => setForm({ ...form, availability: e.target.value })} />
+            <Field label="Availability date (optional)">
+              <input type="date" name="avail_date" className={`${controlLg} ${fieldBase}`} min={todayValue()} value={form.avail_date}
+                onChange={(e) => setForm({ ...form, avail_date: e.target.value })} />
             </Field>
+            <div className="flex flex-wrap gap-3.5">
+              <div className="min-w-[8.5rem] flex-1">
+                <Field label="From">
+                  <input type="time" name="avail_from" className={`${controlLg} ${fieldBase}`} value={form.avail_from}
+                    onChange={(e) => setForm({ ...form, avail_from: e.target.value })} />
+                </Field>
+              </div>
+              <div className="min-w-[8.5rem] flex-1">
+                <Field label="To">
+                  <input type="time" name="avail_to" className={`${controlLg} ${fieldBase}`} value={form.avail_to}
+                    onChange={(e) => setForm({ ...form, avail_to: e.target.value })} />
+                </Field>
+              </div>
+            </div>
             <button type="submit" className={btnRaised}>Post offer</button>
           </form>
         </Card>
