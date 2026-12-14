@@ -321,13 +321,13 @@ function Landing() {
         </div>
       </section>
 
-      <div className="border-y border-line bg-card">
-        <section
+      <div className="border-t border-white/10 bg-brand-deep">        
+      <section
           id="how-it-works"
           className="mx-auto w-full max-w-[1080px] px-[clamp(1rem,4vw,1.5rem)] py-[clamp(2.5rem,7vw,3.5rem)] text-center"
         >
-          <h2>How SkillSwap Works</h2>
-          <p className={muted}>
+          <h2 className="text-white">How SkillSwap Works</h2>
+          <p className="text-white/75">
             Built for CTU COT students and instructors to collaborate across
             programs.
           </p>
@@ -376,22 +376,12 @@ function Landing() {
           to bridge cross-program skill gaps during thesis work, capstone
           projects, and laboratory training using AI semantic skill matching.
         </p>
-      </section>
+            </section>
 
-      <footer className="mt-auto flex flex-wrap items-center justify-center gap-x-5 gap-y-2 border-t border-line px-4 py-6 text-center text-[clamp(0.78rem,2vw,0.9rem)] text-muted">
-        <span>SkillSwap • CTU Danao College of Technology • © 2026</span>
-        <nav aria-label="Legal" className="flex gap-4">
-          <NavLink to="/terms" className="text-muted hover:text-accent">
-            Terms
-          </NavLink>
-          <NavLink to="/privacy" className="text-muted hover:text-accent">
-            Privacy
-          </NavLink>
-        </nav>
-      </footer>
+      <Footer className="mt-auto" />
     </div>
   );
-}
+}    
 
 function NotFound() {
   return (
@@ -459,12 +449,120 @@ function AuthProvider({ children }) {
     </AuthContext.Provider>
   );
 }
+  const FOOTER_LINKS = {
+  STUDENT: [
+    ["/offers", "My offers"],
+    ["/needs", "My needs"],
+    ["/matches", "Matches"],
+    ["/sessions", "Sessions"],
+  ],
+  INSTRUCTOR: [
+    ["/instructor/requests", "Requests"],
+    ["/instructor/sessions", "Sessions"],
+    ["/instructor/skills", "Skills"],
+  ],
+  ADMIN: [["/admin", "Admin home"]],
+};
+
+const FOOTER_FEATURES = {
+  STUDENT: [
+    ["/offers", "Skill Offers"],
+    ["/needs", "Skill Needs"],
+    ["/matches", "AI Skill Matching"],
+    ["/requests", "Swap Requests"],
+    ["/sessions", "Sessions"],
+    ["/achievements", "Achievements"],
+  ],
+  INSTRUCTOR: [
+    ["/instructor/requests", "Review Requests"],
+    ["/instructor/sessions", "Monitor Sessions"],
+    ["/instructor/skills", "Upload Skills"],
+  ],
+  ADMIN: [["/admin", "Admin Workspace"]],
+};
+
+const FOOTER_SKILLS = [
+  "Information Technology",
+  "Mechatronics",
+  "Computer Technology",
+  "Electronics",
+  "Electrical",
+  "Drafting",
+];
+
+function Footer({ className = "" }) {
+  const { user } = useAuth();
+  const features = FOOTER_FEATURES[user?.role] ?? FOOTER_FEATURES.STUDENT;
+
+  const heading =
+    "m-0 mb-3 text-[0.72rem] font-bold uppercase tracking-[0.16em] text-white";
+  const link =
+    "w-fit text-[0.85rem] text-white/70 no-underline transition-colors hover:text-white";
+
+  return (
+    <footer className={`bg-brand-deep text-white ${className}`}>
+      <div className="mx-auto grid max-w-[1280px] items-start gap-x-8 gap-y-6 px-[clamp(1.25rem,4vw,2.5rem)] pb-5 pt-8 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1fr]">
+        <h2 className="m-0 text-[clamp(1.2rem,1.9vw,1.6rem)] font-extrabold uppercase leading-[1.1] tracking-wide text-white sm:col-span-2 xl:col-span-1">
+          Teach your trade.
+          <br />
+          Master another.
+        </h2>
+
+        <nav aria-label="Features" className="flex flex-col gap-2">
+          <h3 className={heading}>Features</h3>
+          {features.map(([to, label]) => (
+            <NavLink key={to} to={to} className={link}>
+              {label}
+            </NavLink>
+          ))}
+        </nav>
+
+        <nav aria-label="Community" className="flex flex-col gap-2">
+          <h3 className={heading}>Community</h3>
+          <NavLink to="/terms" className={link}>
+            Guidelines
+          </NavLink>
+          <NavLink to="/welcome" className={link}>
+            About
+          </NavLink>
+        </nav>
+
+        <div className="flex flex-col gap-2">
+          <h3 className={heading}>Learn</h3>
+          {FOOTER_SKILLS.map((skill) => (
+            <span key={skill} className="text-[0.85rem] text-white/70">
+              {skill}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-[1280px] px-[clamp(1.25rem,4vw,2.5rem)]">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 py-3 text-[0.78rem] text-white/60">
+          <nav aria-label="Legal" className="flex gap-5">
+            <NavLink to="/terms" className="text-white/60 no-underline hover:text-white">
+              Terms of Use
+            </NavLink>
+            <NavLink to="/privacy" className="text-white/60 no-underline hover:text-white">
+              Privacy Policy
+            </NavLink>
+          </nav>
+          <span>© {new Date().getFullYear()} SkillSwap. CTU Danao College of Technology.</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
 function Layout({ children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [confirmLogout, setConfirmLogout] = useState(false);
 
-  const handleLogout = async () => {
+  // instructor dashboard uses the full page width
+  const fullWidth =
+    user?.role === "STUDENT" || pathname.startsWith("/instructor");  const handleLogout = async () => {
     await logout();
     navigate("/login");
   };
@@ -472,7 +570,11 @@ function Layout({ children }) {
   return (
     <div className="flex min-h-screen bg-canvas text-ink">
       <Sidebar user={user} onLogout={() => setConfirmLogout(true)} />
-      <main className={`app-main ${page} min-w-0 flex-1`}>
+      <main
+        className={`app-main min-w-0 flex-1 ${
+          fullWidth ? "w-full p-[clamp(1rem,3vw,2.5rem)]" : page
+        }`}
+      >
         <div className="mb-4 flex flex-wrap items-center justify-end">
           <ThemeToggleButton />
         </div>
