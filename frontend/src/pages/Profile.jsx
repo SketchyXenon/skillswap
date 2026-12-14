@@ -12,7 +12,6 @@ import {
 } from "../components/ui.jsx";
 import "../styles.css";
 
-origin/frontEnd
 const FORMAT_LABEL = {
   video: "Video call",
   inperson: "In person",
