@@ -121,12 +121,14 @@ function display(record, key) {
   if (key === "offered_skill")
     return `${record.offered_skill} to ${record.requested_skill}`;
   if (key === "name") return record.name || record.code;
+  if (key === "identity") return record.student_id || record.staff_id || "-";
   return record[key] ?? "-";
 }
 
 const TABLE_FIELDS = {
   users: [
     ["username", "Account"],
+    ["identity", "Identity"],
     ["email", "Email"],
     ["role", "Role"],
     ["program", "Program"],

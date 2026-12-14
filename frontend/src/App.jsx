@@ -40,6 +40,8 @@ const landingNavSize =
   "px-[0.65rem] py-[0.35rem] text-[0.78rem] sm:px-[0.9rem] sm:py-[0.4rem] sm:text-[0.88rem]";
 const landingHeroSize = "px-[1.4rem] py-[0.7rem] text-[0.98rem]";
 import Login from "./pages/Login.jsx";
+import ForgotPassword from "./pages/ForgotPassword.jsx";
+import ResetPassword from "./pages/ResetPassword.jsx";
 import Register from "./pages/Register.jsx";
 import Dashboard from "./pages/Dashboard.jsx";
 import Offers from "./pages/Offers.jsx";
@@ -634,6 +636,24 @@ export default function App() {
                 <>
                   <ThemeToggleButton floating />
                   <Register />
+                </>
+              }
+            />
+            <Route
+              path="/forgot-password"
+              element={
+                <>
+                  <ThemeToggleButton floating />
+                  <ForgotPassword />
+                </>
+              }
+            />
+            <Route
+              path="/reset-password"
+              element={
+                <>
+                  <ThemeToggleButton floating />
+                  <ResetPassword />
                 </>
               }
             />

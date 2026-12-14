@@ -77,6 +77,11 @@ export default function Login() {
                 Account created. Log in with your username and password.
               </p>
             )}
+            {location.state?.passwordResetSuccess && (
+              <p className="mb-0 rounded-lg border border-success-ink/20 bg-success px-4 py-3 text-sm font-medium text-success-ink" role="status">
+                Your password has been reset. Log in with your new password.
+              </p>
+            )}
             <Error error={error} />
 
             <Field label="Username">
@@ -125,6 +130,10 @@ export default function Login() {
             <button type="submit" className={btnPrimaryFull} disabled={busy}>
               {busy ? 'Logging in...' : 'Log in'}
             </button>
+
+            <Link to="/forgot-password" className="text-center text-sm font-semibold text-accent underline-offset-4 hover:underline">
+              Forgot password?
+            </Link>
 
             <p className={`${muted} mt-2 mb-0 text-center text-sm`}>
               New to SkillSwap? <Link to="/register" className="font-semibold text-accent underline-offset-4 hover:underline">Create an account</Link>
