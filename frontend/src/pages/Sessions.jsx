@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  ArrowRightLeft,
   Calendar,
-  CheckCircle2,
   Clock,
   MapPin,
   Sparkles,
@@ -18,7 +16,7 @@ import AIStatusNotice, {
 import {
   Card,
   ConfirmActionDialog,
-  Error,
+  Error as ErrorMessage,
   Field,
   SkeletonGrid,
   Toast,
@@ -221,25 +219,22 @@ export default function Sessions() {
         </p>
       </div>
 
-      {/* top summary cards for upcoming, completed, and total swaps */}
+      {/* Session summary cards without decorative color icons */}
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className={`${cardBox} flex items-center justify-between p-4`}>
+        <div className={`${cardBox} p-4`}>
           <div>
             <p
               className={`${muted} m-0 text-xs font-medium uppercase tracking-wider`}
             >
-              Upcoming
+              Scheduled
             </p>
             <p className="m-0 mt-1 text-3xl font-semibold tracking-tight text-ink">
               {scheduledCount}
             </p>
           </div>
-          <span className="inline-flex size-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-500">
-            <Calendar size={20} />
-          </span>
         </div>
 
-        <div className={`${cardBox} flex items-center justify-between p-4`}>
+        <div className={`${cardBox} p-4`}>
           <div>
             <p
               className={`${muted} m-0 text-xs font-medium uppercase tracking-wider`}
@@ -250,30 +245,24 @@ export default function Sessions() {
               {doneCount}
             </p>
           </div>
-          <span className="inline-flex size-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-500">
-            <CheckCircle2 size={20} />
-          </span>
         </div>
 
-        <div className={`${cardBox} flex items-center justify-between p-4`}>
+        <div className={`${cardBox} p-4`}>
           <div>
             <p
               className={`${muted} m-0 text-xs font-medium uppercase tracking-wider`}
             >
-              Total Swaps
+              Total Sessions
             </p>
             <p className="m-0 mt-1 text-3xl font-semibold tracking-tight text-ink">
               {sessions.length}
             </p>
           </div>
-          <span className="inline-flex size-10 items-center justify-center rounded-xl bg-accent/15 text-accent">
-            <ArrowRightLeft size={20} />
-          </span>
         </div>
       </div>
 
       <AIStatusNotice />
-      <Error error={error} />
+      <ErrorMessage error={error} />
 
       <Toast message={notice} onDismiss={() => setNotice("")} />
 
@@ -339,8 +328,8 @@ export default function Sessions() {
           </div>
         )}
 
-      {/* grid of session cards */}
-      <div className={`${grid} mt-4 mb-8`}>
+      {/* Vertical stack of full-width session cards */}
+      <div className="mt-5 mb-8 flex flex-col gap-4">
         {visibleSessions.map((s) => {
           const swap = s.swap_request;
           const teacher =
@@ -354,22 +343,21 @@ export default function Sessions() {
 
           return (
             <Card key={s.id} title={`${swap.requester} ↔ ${swap.receiver}`}>
-              {/* status tag and skill badge */}
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <span
-                  className={
+                  className={`text-xs font-bold uppercase tracking-wider ${
                     s.status === "DONE"
-                      ? tagOk
+                      ? "text-emerald-400"
                       : s.status === "CANCELLED"
-                        ? tagInactive
+                        ? "text-muted"
                         : s.status === "SCHEDULED"
-                          ? tagWarning
-                          : tagDefault
-                  }
+                          ? "text-amber-400"
+                          : "text-ink"
+                  }`}
                 >
                   {s.status}
                 </span>
-                <span className="rounded-md bg-canvas px-2.5 py-1 text-xs font-semibold text-accent">
+                <span className={`${muted} text-xs font-medium`}>
                   {skillName}
                 </span>
               </div>
@@ -418,7 +406,7 @@ export default function Sessions() {
                         : "Build AI study plan"}
                   </button>
                   {planErrors[s.id] && (
-                    <Error error={planErrors[s.id]} className="mt-3" />
+                    <ErrorMessage error={planErrors[s.id]} className="mt-3" />
                   )}
                   {expandedPlanId === s.id && plans[s.id] && (
                     <div className="mt-3 rounded-lg border border-line bg-canvas p-4">
@@ -441,13 +429,13 @@ export default function Sessions() {
                     const selectedDate = new Date(selectedTime);
                     if (!selectedTime || Number.isNaN(selectedDate.getTime())) {
                       setError(
-                        new Error("Choose a valid session date and time."),
+                        new globalThis.Error("Choose a valid session date and time."),
                       );
                       return;
                     }
                     if (selectedDate <= new Date()) {
                       setError(
-                        new Error("Choose a session time in the future."),
+                        new globalThis.Error("Choose a session time in the future."),
                       );
                       return;
                     }
