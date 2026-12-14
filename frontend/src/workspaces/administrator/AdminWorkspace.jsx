@@ -47,6 +47,8 @@ function recordLabel(section) {
 function editFields(section, record, programs) {
   if (section === "users")
     return {
+      username: record.username,
+      email: record.email,
       program_id: String(record.program?.id ?? ""),
       year_level: record.year_level ?? "",
       role: record.role,
@@ -853,6 +855,18 @@ export default function AdminWorkspace() {
             </div>
             {section === "users" && (
               <>
+                {field("Username", "username", controlLg, {
+                  required: true,
+                  minLength: 3,
+                  maxLength: 150,
+                  autoComplete: "off",
+                })}
+                {field("Email", "email", controlLg, {
+                  type: "email",
+                  required: true,
+                  maxLength: 254,
+                  autoComplete: "email",
+                })}
                 {select(
                   "Program",
                   "program_id",
