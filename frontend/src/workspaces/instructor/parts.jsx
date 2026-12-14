@@ -83,10 +83,10 @@ export function useLoad(path) {
 
 export function PageHeader({ title, subtitle, children }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <header className="relative mb-6 flex flex-wrap items-end justify-between gap-3 overflow-hidden rounded-2xl bg-brand-deep px-[clamp(1.25rem,4vw,2rem)] py-6 text-white shadow-card-lg">
       <div className="min-w-0">
-        <h1 className="m-0">{title}</h1>
-        <p className={`${muted} mb-0 mt-1`}>{subtitle}</p>
+        <h1 className="m-0 text-white">{title}</h1>
+        <p className="mb-0 mt-1 text-white/75">{subtitle}</p>
       </div>
       {children}
     </header>
@@ -131,12 +131,12 @@ export function CountTabs({ tabs, value, onChange, counts }) {
 
 export function EmptyState({ Icon, title, children }) {
   return (
-    <div className="flex flex-col items-center rounded-[10px] border border-dashed border-line px-6 py-12 text-center">
-      <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-accent-soft text-accent">
+    <div className="relative flex flex-col items-center overflow-hidden rounded-2xl bg-brand-deep px-6 py-12 text-center text-white shadow-card-lg">
+      <span className="mb-3 flex size-12 items-center justify-center rounded-full bg-white/10 text-white">
         <Icon size={22} aria-hidden="true" />
       </span>
-      <h3 className="mb-1">{title}</h3>
-      <p className={`${muted} m-0 max-w-sm text-sm`}>{children}</p>
+      <h3 className="mb-1 text-white">{title}</h3>
+      <p className="m-0 max-w-sm text-sm text-white/75">{children}</p>
     </div>
   );
 }

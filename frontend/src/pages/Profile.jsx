@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../App.jsx";
 import {
   btnPrimary,
+  btnSecondary,
   cardBox,
   ConfirmActionDialog,
   Error,
@@ -10,16 +11,6 @@ import {
   Toast,
 } from "../components/ui.jsx";
 import "../styles.css";
-import {
-  ConfirmActionDialog,
-  Error,
-  btnPrimary,
-  btnSecondary,
-  cardBox,
-  grid,
-  muted,
-} from "../components/ui.jsx";
-
 const FORMAT_LABEL = {
   video: "Video call",
   inperson: "In person",

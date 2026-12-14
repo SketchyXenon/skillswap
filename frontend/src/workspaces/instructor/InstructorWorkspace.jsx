@@ -10,7 +10,6 @@ import { useAuth } from "../../App.jsx";
 import { Error as ErrorAlert, cardBox, muted } from "../../components/ui.jsx";
 import {
   Avatar,
-  EmptyState,
   fmtDate,
   fmtDateTime,
   fullName,
@@ -118,39 +117,47 @@ export default function InstructorWorkspace() {
         ))}
       </div>
 
-      <h2 className="mb-3 mt-8">Waiting for review</h2>
-      <ErrorAlert error={pending.error} />
-      {!pending.loading && waiting.length === 0 ? (
-        <EmptyState Icon={Inbox} title="Nothing to review">
-          When students send each other swap requests, they will appear here for you to accept or decline.
-        </EmptyState>
-      ) : (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {waiting.map((request) => (
-            <li key={request.id}>
-              <Link
-                to="/instructor/requests"
-                className={`${cardBox} flex flex-wrap items-center gap-4 text-ink no-underline`}
-              >
-                <div className="flex items-center gap-2">
-                  <Avatar user={request.requester} />
-                  <ArrowRight size={16} className="text-muted" aria-hidden="true" />
-                  <Avatar user={request.receiver} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="m-0 truncate font-semibold">
-                    {fullName(request.requester)} and {fullName(request.receiver)}
-                  </p>
-                  <p className={`${muted} m-0 truncate text-sm`}>
-                    {request.requester_skill} for {request.receiver_skill}
-                  </p>
-                </div>
-                <span className={`${muted} text-sm`}>{fmtDate(request.created_at)}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+      <section className="relative mt-8 overflow-hidden rounded-2xl bg-brand-deep p-[clamp(1.25rem,4vw,2rem)] text-white shadow-card-lg">
+        <h2 className="mb-4 mt-0 text-white">Waiting for review</h2>
+        <ErrorAlert error={pending.error} />
+        {!pending.loading && waiting.length === 0 ? (
+          <div className="flex flex-col items-center rounded-xl border border-dashed border-white/25 bg-white/5 px-6 py-10 text-center">
+            <span className="mb-3 inline-flex size-12 items-center justify-center rounded-full bg-white/10">
+              <Inbox size={22} aria-hidden="true" />
+            </span>
+            <p className="m-0 text-lg font-semibold text-white">Nothing to review</p>
+            <p className="mb-0 mt-1 max-w-md text-sm text-white/75">
+              When students send each other swap requests, they will appear here for you to accept or decline.
+            </p>
+          </div>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-3 p-0">
+            {waiting.map((request) => (
+              <li key={request.id}>
+                <Link
+                  to="/instructor/requests"
+                  className={`${cardBox} flex flex-wrap items-center gap-4 text-ink no-underline`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Avatar user={request.requester} />
+                    <ArrowRight size={16} className="text-muted" aria-hidden="true" />
+                    <Avatar user={request.receiver} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="m-0 truncate font-semibold">
+                      {fullName(request.requester)} and {fullName(request.receiver)}
+                    </p>
+                    <p className={`${muted} m-0 truncate text-sm`}>
+                      {request.requester_skill} for {request.receiver_skill}
+                    </p>
+                  </div>
+                  <span className={`${muted} text-sm`}>{fmtDate(request.created_at)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

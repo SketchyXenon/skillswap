@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { BookOpen, X } from "lucide-react";
 import { api } from "../../api.js";
 import {
-  Card,
   Error as ErrorAlert,
   Field,
   Toast,
@@ -26,6 +25,14 @@ const LEVELS = [
 
 const input = "w-full";
 
+// Plain form box: no colored background.
+const formBox =
+  "rounded-2xl border border-line bg-transparent p-[clamp(1.25rem,3vw,1.75rem)]";
+
+// Original navy palette, used only for "Recently uploaded".
+const navyBox =
+  "relative overflow-hidden rounded-2xl bg-brand-deep p-[clamp(1.25rem,3vw,1.75rem)] text-white shadow-card-lg";
+
 // Search-as-you-type student chooser.
 function StudentPicker({ selected, onSelect }) {
   const [query, setQuery] = useState("");
@@ -47,11 +54,11 @@ function StudentPicker({ selected, onSelect }) {
 
   if (selected) {
     return (
-      <div className="flex items-center gap-3 rounded-lg border border-accent bg-accent-soft/60 px-3 py-2">
+      <div className="flex items-center gap-3 rounded-lg border border-accent bg-white px-3 py-2">
         <Avatar user={selected} />
         <div className="min-w-0 flex-1">
-          <p className="m-0 truncate font-semibold text-ink">{fullName(selected)}</p>
-          <p className={`${muted} m-0 truncate text-xs`}>
+          <p className="m-0 truncate font-semibold text-slate-900">{fullName(selected)}</p>
+          <p className="m-0 truncate text-xs text-slate-500">
             {selected.student_id}
             {selected.program_code ? `, ${selected.program_code}` : ""}
           </p>
@@ -60,7 +67,7 @@ function StudentPicker({ selected, onSelect }) {
           type="button"
           aria-label="Choose a different student"
           onClick={() => onSelect(null)}
-          className="flex size-8 items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-line hover:text-ink"
+          className="flex size-8 items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
         >
           <X size={16} aria-hidden="true" />
         </button>
@@ -77,20 +84,20 @@ function StudentPicker({ selected, onSelect }) {
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search by name, username or ID"
       />
-      <ul className="mb-0 mt-2 max-h-44 list-none divide-y divide-line overflow-y-auto rounded-lg border border-line p-0">
+      <ul className="mb-0 mt-2 max-h-44 list-none divide-y divide-slate-200 overflow-y-auto rounded-lg border border-slate-200 bg-white p-0">
         {results.length === 0 && (
-          <li className={`${muted} px-3 py-2 text-sm`}>No students found.</li>
+          <li className="px-3 py-2 text-sm text-slate-500">No students found.</li>
         )}
         {results.map((student) => (
           <li key={student.id}>
             <button
               type="button"
               onClick={() => onSelect(student)}
-              className="flex w-full items-center gap-3 rounded-none border-0 bg-transparent px-3 py-2 text-left font-normal text-ink hover:bg-accent-soft"
+              className="flex w-full items-center gap-3 rounded-none border-0 bg-transparent px-3 py-2 text-left font-normal text-slate-900 hover:bg-accent-soft"
             >
               <Avatar user={student} className="size-7 text-xs" />
               <span className="min-w-0 flex-1 truncate">{fullName(student)}</span>
-              <span className={`${muted} text-xs`}>{student.student_id}</span>
+              <span className="text-xs text-slate-500">{student.student_id}</span>
             </button>
           </li>
         ))}
@@ -186,12 +193,14 @@ export default function InstructorSkills() {
         subtitle="Grow the skill catalog and upload skills on behalf of students so they can start matching."
       />
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title="Upload a skill for a student">
+      {/* Each form is its own full-width row. */}
+      <div className="flex flex-col gap-5">
+        <section className={formBox}>
+          <h2 className="mb-4 mt-0">Upload a skill for a student</h2>
           <form onSubmit={uploadOffer} className="flex flex-col gap-4">
             <ErrorAlert error={offerError} className="mb-0" />
 
-            <div className="flex flex-col gap-[0.2rem] text-[0.9rem] text-muted dark:text-ink">
+            <div className="flex flex-col gap-[0.2rem] text-[0.9rem]">
               <span>Student</span>
               <StudentPicker
                 selected={offerForm.student}
@@ -242,9 +251,10 @@ export default function InstructorSkills() {
               {offerBusy ? "Uploading…" : "Upload skill"}
             </button>
           </form>
-        </Card>
+        </section>
 
-        <Card title="Add a skill to the catalog">
+        <section className={formBox}>
+          <h2 className="mb-4 mt-0">Add a skill to the catalog</h2>
           <form onSubmit={addSkill} className="flex flex-col gap-4">
             <ErrorAlert error={skillError} className="mb-0" />
 
@@ -286,35 +296,40 @@ export default function InstructorSkills() {
           <p className={`${muted} mb-0 mt-5 text-sm`}>
             {skills.length} {skills.length === 1 ? "skill" : "skills"} in the catalog.
           </p>
-        </Card>
+        </section>
       </div>
 
       <Toast message={offerOk || skillOk} onDismiss={() => { setOfferOk(""); setSkillOk(""); }} />
-      <h2 className="mb-3 mt-8">Recently uploaded</h2>
-      <ErrorAlert error={offers.error} />
-      {!offers.loading && (offers.data ?? []).length === 0 ? (
-        <EmptyState Icon={BookOpen} title="No skills uploaded yet">
-          Skills you upload for students will be listed here.
-        </EmptyState>
-      ) : (
-        <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
-          {(offers.data ?? []).slice(0, 10).map((offer) => (
-            <li key={offer.id} className="flex gap-3 rounded-[10px] border border-line bg-card p-4">
-              <Avatar user={offer.student} />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="m-0 font-semibold">{offer.skill_name}</p>
-                  <span className={`${tagDefault} mb-0!`}>
-                    {offer.level.charAt(0) + offer.level.slice(1).toLowerCase()}
-                  </span>
+
+      <section className={`${navyBox} mt-8`}>
+        <h2 className="mb-3 mt-0 text-white">Recently uploaded</h2>
+        <ErrorAlert error={offers.error} />
+        {!offers.loading && (offers.data ?? []).length === 0 ? (
+          <div className="rounded-lg bg-white text-slate-900">
+            <EmptyState Icon={BookOpen} title="No skills uploaded yet">
+              Skills you upload for students will be listed here.
+            </EmptyState>
+          </div>
+        ) : (
+          <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
+            {(offers.data ?? []).slice(0, 10).map((offer) => (
+              <li key={offer.id} className="flex gap-3 rounded-[10px] border border-white/20 bg-white p-4">
+                <Avatar user={offer.student} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="m-0 font-semibold text-slate-900">{offer.skill_name}</p>
+                    <span className={`${tagDefault} mb-0!`}>
+                      {offer.level.charAt(0) + offer.level.slice(1).toLowerCase()}
+                    </span>
+                  </div>
+                  <p className="m-0 text-sm text-slate-600">{fullName(offer.student)}</p>
+                  <p className="mb-0 mt-1 line-clamp-2 text-sm text-slate-700">{offer.description}</p>
                 </div>
-                <p className={`${muted} m-0 text-sm`}>{fullName(offer.student)}</p>
-                <p className="mb-0 mt-1 line-clamp-2 text-sm">{offer.description}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </section>
   );
 }
