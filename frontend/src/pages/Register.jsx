@@ -12,6 +12,7 @@ const FALLBACK_PROGRAMS = [
   { code: "BIT-ELECTRONICS", name: "Electronics" },
   { code: "BIT-ELECTRICAL", name: "Electrical" },
   { code: "BIT-DRAFTING", name: "Drafting" },
+  { code: "ALL PROGRAM", name: "All Programs" },
 ];
 
 const initialForm = {
