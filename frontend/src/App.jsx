@@ -51,6 +51,7 @@ import Requests from "./pages/Requests.jsx";
 import Sessions from "./pages/Sessions.jsx";
 import Achievements from "./pages/Achievements.jsx";
 import Profile from "./pages/Profile.jsx";
+import UserManual from "./pages/UserManual.jsx";
 import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import InstructorWorkspace from "./workspaces/instructor/InstructorWorkspace.jsx";
@@ -466,90 +467,28 @@ function AuthProvider({ children }) {
   ADMIN: [["/admin", "Admin home"]],
 };
 
-const FOOTER_FEATURES = {
-  STUDENT: [
-    ["/offers", "Skill Offers"],
-    ["/needs", "Skill Needs"],
-    ["/matches", "AI Skill Matching"],
-    ["/requests", "Swap Requests"],
-    ["/sessions", "Sessions"],
-    ["/achievements", "Achievements"],
-  ],
-  INSTRUCTOR: [
-    ["/instructor/requests", "Review Requests"],
-    ["/instructor/sessions", "Monitor Sessions"],
-    ["/instructor/skills", "Upload Skills"],
-  ],
-  ADMIN: [["/admin", "Admin Workspace"]],
-};
-
-const FOOTER_SKILLS = [
-  "Information Technology",
-  "Mechatronics",
-  "Computer Technology",
-  "Electronics",
-  "Electrical",
-  "Drafting",
-];
-
 function Footer({ className = "" }) {
-  const { user } = useAuth();
-  const features = FOOTER_FEATURES[user?.role] ?? FOOTER_FEATURES.STUDENT;
-
-  const heading =
-    "m-0 mb-3 text-[0.72rem] font-bold uppercase tracking-[0.16em] text-white";
   const link =
-    "w-fit text-[0.85rem] text-white/70 no-underline transition-colors hover:text-white";
+    "w-fit text-sm text-white/80 no-underline transition-colors hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white";
 
   return (
     <footer className={`bg-brand-deep text-white ${className}`}>
-      <div className="mx-auto grid max-w-[1280px] items-start gap-x-8 gap-y-6 px-[clamp(1.25rem,4vw,2.5rem)] pb-5 pt-8 sm:grid-cols-2 xl:grid-cols-[1.5fr_1fr_1fr_1fr]">
-        <h2 className="m-0 text-[clamp(1.2rem,1.9vw,1.6rem)] font-extrabold uppercase leading-[1.1] tracking-wide text-white sm:col-span-2 xl:col-span-1">
-          Teach your trade.
-          <br />
-          Master another.
-        </h2>
-
-        <nav aria-label="Features" className="flex flex-col gap-2">
-          <h3 className={heading}>Features</h3>
-          {features.map(([to, label]) => (
-            <NavLink key={to} to={to} className={link}>
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <nav aria-label="Community" className="flex flex-col gap-2">
-          <h3 className={heading}>Community</h3>
-          <NavLink to="/terms" className={link}>
-            Guidelines
-          </NavLink>
-          <NavLink to="/welcome" className={link}>
-            About
-          </NavLink>
-        </nav>
-
-        <div className="flex flex-col gap-2">
-          <h3 className={heading}>Learn</h3>
-          {FOOTER_SKILLS.map((skill) => (
-            <span key={skill} className="text-[0.85rem] text-white/70">
-              {skill}
-            </span>
-          ))}
+      <div className="mx-auto grid max-w-[1280px] items-start gap-6 px-[clamp(1.25rem,4vw,2.5rem)] py-6 sm:grid-cols-[1fr_auto] sm:items-center">
+        <div>
+          <p className="m-0 text-base font-bold tracking-wide text-white">SkillSwap</p>
+          <p className="mb-0 mt-1 max-w-xl text-sm leading-relaxed text-white/80">
+            Share what you know. Find a skill partner and learn together.
+          </p>
         </div>
+        <nav aria-label="Help and policies" className="flex flex-wrap gap-x-5 gap-y-3">
+          <NavLink to="/manual" className={link}>User Manual</NavLink>
+          <NavLink to="/terms" className={link}>Guidelines</NavLink>
+          <NavLink to="/privacy" className={link}>Privacy</NavLink>
+        </nav>
       </div>
-
       <div className="mx-auto max-w-[1280px] px-[clamp(1.25rem,4vw,2.5rem)]">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-white/15 py-3 text-[0.78rem] text-white/60">
-          <nav aria-label="Legal" className="flex gap-5">
-            <NavLink to="/terms" className="text-white/60 no-underline hover:text-white">
-              Terms of Use
-            </NavLink>
-            <NavLink to="/privacy" className="text-white/60 no-underline hover:text-white">
-              Privacy Policy
-            </NavLink>
-          </nav>
-          <span>© {new Date().getFullYear()} SkillSwap. CTU Danao College of Technology.</span>
+        <div className="border-t border-white/20 py-3 text-xs text-white/75">
+          © {new Date().getFullYear()} SkillSwap · CTU Danao College of Technology.
         </div>
       </div>
     </footer>
@@ -723,6 +662,7 @@ export default function App() {
             <Route path="/welcome" element={<Landing />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/privacy" element={<PrivacyPage />} />
+            <Route path="/manual" element={<UserManual />} />
             <Route
               path="/login"
               element={

@@ -59,8 +59,9 @@ export default function Sidebar({ user, onLogout }) {
   const [moreOpen, setMoreOpen] = useState(false)
   const moreRef = useRef(null)
   const moreTriggerRef = useRef(null)
-  const primaryMobileItems = appItems.slice(0, 4)
-  const moreItems = appItems.slice(4)
+  const adminMobileNav = [{ section: 'overview', label: 'Dashboard', Icon: House }, ...adminNav.slice(0, 3)]
+  const primaryMobileItems = isAdmin ? adminMobileNav : appItems.slice(0, 4)
+  const moreItems = isAdmin ? adminNav.slice(3) : appItems.slice(4)
 
   useEffect(() => {
     setMoreOpen(false)
@@ -85,7 +86,9 @@ export default function Sidebar({ user, onLogout }) {
     }
   }, [moreOpen])
 
-  const moreActive = moreItems.some(({ to }) => location.pathname === to)
+  const moreActive = isAdmin
+    ? moreItems.some(({ section }) => selectedSection === section)
+    : moreItems.some(({ to }) => location.pathname === to)
 
   const activateMore = () => {
     setMoreOpen(true)
@@ -156,17 +159,17 @@ export default function Sidebar({ user, onLogout }) {
         </button>
       </div>
     </aside>
-    {!isAdmin && <nav className="mobile-primary-nav" aria-label="Main navigation">
-      {primaryMobileItems.map(({ to, label, Icon }) => (
-        <NavLink key={to} to={to} end title={label} aria-label={label} className={({ isActive }) => `mobile-primary-nav__item${isActive || (to === '/instructor' && location.pathname.startsWith('/instructor')) ? ' is-active' : ''}`}>
+    <nav className="mobile-primary-nav" aria-label={isAdmin ? 'Administration navigation' : 'Main navigation'}>
+      {primaryMobileItems.map(({ to, section, label, Icon }) => (
+        <NavLink key={isAdmin ? section : to} to={isAdmin ? `/admin?section=${section}` : to} end title={label} aria-label={label} className={({ isActive }) => `mobile-primary-nav__item${isAdmin ? (currentAdminSection === section ? ' is-active' : '') : (isActive || (to === '/instructor' && location.pathname.startsWith('/instructor')) ? ' is-active' : '')}`}>
           <Icon size={20} aria-hidden="true" />
           <span>{label}</span>
         </NavLink>
       ))}
       <div className="mobile-more" ref={moreRef}>
         {moreOpen && <div id="mobile-more-menu" className="mobile-more__menu" aria-label="More pages">
-          {moreItems.map(({ to, label, Icon }) => (
-            <NavLink key={to} to={to} end className={({ isActive }) => `mobile-more__link${isActive || (to === '/instructor/requests' && location.pathname.startsWith('/instructor/requests')) || (to === '/instructor/sessions' && location.pathname.startsWith('/instructor/sessions')) || (to === '/instructor/skills' && location.pathname.startsWith('/instructor/skills')) ? ' is-active' : ''}`}>
+          {moreItems.map(({ to, section, label, Icon }) => (
+            <NavLink key={isAdmin ? section : to} to={isAdmin ? `/admin?section=${section}` : to} end className={({ isActive }) => `mobile-more__link${isAdmin ? (selectedSection === section ? ' is-active' : '') : (isActive || (to === '/instructor/requests' && location.pathname.startsWith('/instructor/requests')) || (to === '/instructor/sessions' && location.pathname.startsWith('/instructor/sessions')) || (to === '/instructor/skills' && location.pathname.startsWith('/instructor/skills')) ? ' is-active' : '')}`}>
               <Icon size={18} aria-hidden="true" />{label}
             </NavLink>
           ))}
@@ -175,7 +178,7 @@ export default function Sidebar({ user, onLogout }) {
           <MoreHorizontal size={20} aria-hidden="true" /><span>More</span>
         </button>
       </div>
-    </nav>}
+    </nav>
     </>
   )
 }
