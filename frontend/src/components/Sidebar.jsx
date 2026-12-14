@@ -1,7 +1,8 @@
 import { NavLink, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
 import {
   House, HandHelping, Search, Sparkles, ArrowLeftRight, Calendar,
-  Trophy, UserRound, UsersRound, BookOpen, Layers3,
+  Trophy, UserRound, UsersRound, BookOpen, Layers3, MoreHorizontal,
   MessageSquareText, Star, CalendarClock, Award, LogOut, LayoutDashboard,
 } from 'lucide-react'
 
@@ -55,9 +56,47 @@ export default function Sidebar({ user, onLogout }) {
     : 'users'
   const initials = user?.username?.trim()?.slice(0, 1)?.toUpperCase() || 'U'
   const appItems = user?.role === 'INSTRUCTOR' ? instructorNav : appNav
+  const [moreOpen, setMoreOpen] = useState(false)
+  const moreRef = useRef(null)
+  const moreTriggerRef = useRef(null)
+  const primaryMobileItems = appItems.slice(0, 4)
+  const moreItems = appItems.slice(4)
+
+  useEffect(() => {
+    setMoreOpen(false)
+  }, [location.pathname, location.search])
+
+  useEffect(() => {
+    if (!moreOpen) return undefined
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') {
+        setMoreOpen(false)
+        moreTriggerRef.current?.focus()
+      }
+    }
+    const closeOutside = (event) => {
+      if (!moreRef.current?.contains(event.target)) setMoreOpen(false)
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    document.addEventListener('pointerdown', closeOutside)
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape)
+      document.removeEventListener('pointerdown', closeOutside)
+    }
+  }, [moreOpen])
+
+  const moreActive = moreItems.some(({ to }) => location.pathname === to)
+
+  const activateMore = () => {
+    setMoreOpen(true)
+    requestAnimationFrame(() => {
+      moreRef.current?.querySelector('.mobile-more__link')?.focus()
+    })
+  }
 
   return (
-    <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white max-sm:w-20 max-sm:px-2">
+    <>
+    <aside className="app-sidebar sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white max-sm:w-20 max-sm:px-2">
       <NavLink to={isAdmin ? '/admin?section=overview' : '/'} aria-label={isAdmin ? 'SkillSwap admin dashboard' : 'SkillSwap home'} className="mb-1 flex min-h-10 items-center px-1 no-underline">
         <img src="/brand/skillswap-logo.svg" alt="" className="h-9 w-full object-contain object-left max-sm:hidden" />
         <img src="/brand/skillswap-mark.svg" alt="" className="hidden size-9 max-sm:block" />
@@ -117,5 +156,26 @@ export default function Sidebar({ user, onLogout }) {
         </button>
       </div>
     </aside>
+    {!isAdmin && <nav className="mobile-primary-nav" aria-label="Main navigation">
+      {primaryMobileItems.map(({ to, label, Icon }) => (
+        <NavLink key={to} to={to} end title={label} aria-label={label} className={({ isActive }) => `mobile-primary-nav__item${isActive || (to === '/instructor' && location.pathname.startsWith('/instructor')) ? ' is-active' : ''}`}>
+          <Icon size={20} aria-hidden="true" />
+          <span>{label}</span>
+        </NavLink>
+      ))}
+      <div className="mobile-more" ref={moreRef}>
+        {moreOpen && <div id="mobile-more-menu" className="mobile-more__menu" aria-label="More pages">
+          {moreItems.map(({ to, label, Icon }) => (
+            <NavLink key={to} to={to} end className={({ isActive }) => `mobile-more__link${isActive || (to === '/instructor/requests' && location.pathname.startsWith('/instructor/requests')) || (to === '/instructor/sessions' && location.pathname.startsWith('/instructor/sessions')) || (to === '/instructor/skills' && location.pathname.startsWith('/instructor/skills')) ? ' is-active' : ''}`}>
+              <Icon size={18} aria-hidden="true" />{label}
+            </NavLink>
+          ))}
+        </div>}
+        <button ref={moreTriggerRef} type="button" className={`mobile-primary-nav__item${moreActive || moreOpen ? ' is-active' : ''}`} aria-label="More pages" aria-haspopup="true" aria-expanded={moreOpen} aria-controls="mobile-more-menu" onClick={() => moreOpen ? setMoreOpen(false) : activateMore()}>
+          <MoreHorizontal size={20} aria-hidden="true" /><span>More</span>
+        </button>
+      </div>
+    </nav>}
+    </>
   )
 }

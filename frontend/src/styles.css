@@ -48,15 +48,14 @@ body.dark-mode .auth-brand-logo {
 
   --animate-modal-fade: modal-fade 0.18s ease-out;
   --animate-modal-pop: modal-pop 0.22s cubic-bezier(0.2, 0.8, 0.3, 1.2);
+  --animate-toast-in: toast-in 0.2s ease-out;
   --animate-loader: loader 0.75s linear infinite;
 
   @keyframes modal-fade {
     from {
       opacity: 0;
-      opacity: 0;
     }
     to {
-      opacity: 1;
       opacity: 1;
     }
   }
@@ -65,15 +64,21 @@ body.dark-mode .auth-brand-logo {
     from {
       opacity: 0;
       transform: translateY(12px) scale(0.96);
-      opacity: 0;
-      transform: translateY(12px) scale(0.96);
     }
     to {
       opacity: 1;
       transform: translateY(0) scale(1);
-      opacity: 1;
-      transform: translateY(0) scale(1);
     }
+  }
+
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(5px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes toast-timer {
+    from { transform: scaleX(1); }
+    to { transform: scaleX(0); }
   }
 
   @keyframes loader {
@@ -81,6 +86,33 @@ body.dark-mode .auth-brand-logo {
       transform: rotate(360deg);
     }
   }
+}
+
+.toast-enter { animation: var(--animate-toast-in); overflow: hidden; }
+.feedback-overlay { overscroll-behavior: contain; }
+.toast-timer { transform-origin: left; animation: toast-timer linear forwards; }
+.toast-success .toast-timer { background: var(--status-success-ink); }
+.toast-error .toast-timer { background: var(--danger); }
+.toast-dismiss {
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 1.25rem;
+  line-height: 1;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+.toast-dismiss:hover { background: var(--bg); color: var(--ink); }
+.toast-dismiss:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.feedback-modal { will-change: transform, opacity; }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-enter, .toast-timer { animation: none; }
 }
 
 @utility bg-brand {
@@ -461,6 +493,94 @@ body.dark-mode .auth-brand-logo {
   }
 }
 
+/* --- End-user compact mobile UI starts here --- */
+.mobile-primary-nav { display: none; }
+
+@media (max-width: 640px) {
+  .app-sidebar { display: none; }
+  .app-main {
+    width: 100%;
+    max-width: 100%;
+    padding: 1rem 1rem calc(6.25rem + env(safe-area-inset-bottom));
+  }
+  .mobile-primary-nav {
+    position: fixed;
+    z-index: 1200;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.125rem;
+    padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--line);
+    background: var(--card);
+    box-shadow: 0 -8px 24px rgb(15 23 42 / 0.08);
+  }
+  .mobile-primary-nav__item {
+    display: flex;
+    min-width: 0;
+    min-height: 3.5rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    border-radius: 0.75rem;
+    color: var(--muted);
+    font-size: 0.6rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .mobile-primary-nav__item span { white-space: nowrap; }
+  .mobile-more { position: relative; min-width: 0; }
+  .mobile-more > .mobile-primary-nav__item { width: 100%; border: 0; background: transparent; cursor: pointer; font: inherit; }
+  .mobile-more__menu {
+    position: absolute;
+    right: 0.25rem;
+    bottom: calc(100% + 0.65rem);
+    display: grid;
+    min-width: 12rem;
+    gap: 0.25rem;
+    padding: 0.4rem;
+    border: 1px solid var(--line);
+    border-radius: 0.9rem;
+    background: var(--card);
+    box-shadow: var(--shadow-modal);
+  }
+  .mobile-more__link {
+    display: flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: 0.6rem;
+    padding: 0 0.75rem;
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .mobile-more__link.is-active { background: var(--accent-soft); color: var(--accent-dark); }
+  .mobile-more__link:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .mobile-primary-nav__item.is-active {
+    background: var(--accent-soft);
+    color: var(--accent-dark);
+  }
+  .mobile-primary-nav__item:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .app-main h1 { font-size: clamp(1.65rem, 7vw, 2rem); line-height: 1.15; }
+  .app-main button, .app-main a[role="button"] { touch-action: manipulation; }
+  .app-main form > button[type="submit"]:not(:disabled) {
+    box-shadow: 0 3px 0 var(--accent-dark), 0 7px 16px rgb(37 99 235 / 0.2);
+  }
+  .app-main .grid { min-width: 0; }
+  .app-main input, .app-main select, .app-main textarea { max-width: 100%; }
+  .toast-enter { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+  /* Keep the floating scroll control above the bottom navigation and its More menu. */
+  .app-back-to-top { right: 1rem; bottom: calc(5.35rem + env(safe-area-inset-bottom)); }
+}
+
 
 
 
@@ -512,6 +632,27 @@ body.dark-mode .auth-brand-logo {
 
 .profile-input--mb {
   margin-bottom: 0.5rem;
+}
+
+.profile-input--changed {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 5%, var(--card));
+}
+
+.profile-change-mark {
+  margin-left: 0.5rem;
+  color: var(--accent);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.profile-tags--changed,
+.profile-days--changed {
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 3px;
+  border-radius: 0.5rem;
 }
 
 .profile-input:focus {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Search, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../api.js'
 import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
-import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid } from '../components/ui.jsx'
+import { Card, ConfirmActionDialog, Error, Field, SkeletonGrid, Toast } from '../components/ui.jsx'
 import { controlLg, listItem, muted, row } from '../components/ui.jsx'
 
 const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
@@ -36,7 +36,8 @@ export default function Offers() {
   const [skills, setSkills] = useState([])
   const [form, setForm] = useState({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
   const [error, setError] = useState(null)
-  const [showSuccess, setShowSuccess] = useState(false) 
+  const [showSuccess, setShowSuccess] = useState(false)
+  const [successMessage, setSuccessMessage] = useState('')
   const [confirmAction, setConfirmAction] = useState(null)
   const [query, setQuery] = useState('')
   const [levelFilter, setLevelFilter] = useState('ALL')
@@ -59,6 +60,7 @@ export default function Offers() {
       title: 'Publish this skill offer?',
       description: 'This offer will appear in browsing and can be used for future matches and swap requests.',
       confirmText: 'Publish offer',
+      tone: 'primary',
       run: publishOffer,
     })
   }
@@ -68,6 +70,7 @@ export default function Offers() {
     try {
       await api('/offers/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) }, confirmed: true })
       setForm({ skill_id: '', description: '', level: 'BEGINNER', availability: '' })
+      setSuccessMessage('Your offer is live. Students can discover it and send you a swap request.')
       setShowSuccess(true)
       setConfirmAction(null)
       load()
@@ -103,6 +106,8 @@ export default function Offers() {
     setError(null)
     try {
       await api(`/offers/${offer.id}/`, { method: 'PATCH', body: { is_active: !offer.is_active }, confirmed: true })
+      setSuccessMessage(`Offer ${offer.is_active ? 'deactivated' : 'activated'}. ${offer.is_active ? 'It is hidden from browsing and new matches.' : 'Students can now discover it and request a swap.'}`)
+      setShowSuccess(true)
       load()
     } catch (err) {
       setError(err)
@@ -117,6 +122,8 @@ export default function Offers() {
         body: { confirm_delete_id: String(offer.id) },
         confirmed: true,
       })
+      setSuccessMessage('Offer deleted. It has been removed from your skill listings.')
+      setShowSuccess(true)
       load()
     } catch (err) {
       setError(err)
@@ -280,28 +287,13 @@ export default function Offers() {
         })}
       </div>
 
-      {showSuccess && (
-        <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-[#061826]/55 p-4 backdrop-blur-[2px] animate-modal-fade" onClick={() => setShowSuccess(false)}>
-          <div className="w-full max-w-[420px] rounded-2xl border border-line bg-card p-[1.75rem_1.5rem_1.25rem] text-center shadow-modal animate-modal-pop max-xs:p-[1.5rem_1.1rem_1rem]" role="dialog" aria-modal="true" aria-labelledby="offer-success-title" onClick={(e) => e.stopPropagation()}>
-            <div className="mx-auto mb-[0.9rem] flex h-16 w-16 items-center justify-center rounded-full text-white bg-[linear-gradient(145deg,#083154,#063074)]" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor"
-                strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </div>
-            <h3 className="mt-0 mb-[0.4rem] text-[1.35rem] text-ink" id="offer-success-title">Offer Posted!</h3>
-            <p className="mt-0 mb-5 text-[0.95rem] leading-normal text-muted">Your skill offer has been published and is now visible to other students.</p>
-            <div className="flex justify-center gap-[0.6rem] max-xs:flex-col-reverse [&>button]:max-xs:w-full">
-              <button className="cursor-pointer rounded-[10px] px-6 py-[0.55rem] font-semibold text-white bg-accent hover:bg-accent-dark" onClick={() => setShowSuccess(false)}>Got it</button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Toast message={showSuccess ? successMessage : ''} onDismiss={() => setShowSuccess(false)} />
       <ConfirmActionDialog
         open={Boolean(confirmAction)}
         title={confirmAction?.title}
         description={confirmAction?.description}
         confirmText={confirmAction?.confirmText}
+        tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
         onCancel={() => setConfirmAction(null)}

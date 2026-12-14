@@ -39,6 +39,10 @@ the known gaps. Read this before adding an endpoint.
 - Mass assignment is prevented by explicit serializer field allowlists: the
   user, status, embedding, similarity_score and earned_at fields are never
   client settable.
+- Administrator account updates validate username and email server-side,
+  including case-insensitive uniqueness. The editor cannot bypass these
+  checks by sending a crafted request; existing self-deactivation and
+  last-active-administrator safeguards still apply.
 
 ## Input handling
 

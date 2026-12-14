@@ -54,6 +54,61 @@ class AdminRecordEditTests(TestCase):
         self.assertEqual(listing.data['count'], 1)
         self.assertEqual(listing.data['results'][0]['name'], 'Fine Arts')
 
+    def test_admin_can_change_username_and_server_rejects_invalid_values(self):
+        changed = self.patch(f'/api/admin/users/{self.student.pk}/',
+                             {'username': 'new-student-name'})
+        self.assertEqual(changed.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.username, 'new-student-name')
+
+        duplicate = self.patch(f'/api/admin/users/{self.student.pk}/',
+                               {'username': self.admin.username})
+        blank = self.patch(f'/api/admin/users/{self.student.pk}/', {'username': '   '})
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(blank.status_code, 400)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.username, 'new-student-name')
+
+    def test_admin_username_update_is_case_insensitively_unique(self):
+        response = self.patch(f'/api/admin/users/{self.student.pk}/',
+                              {'username': self.admin.username.upper()})
+        self.assertEqual(response.status_code, 400)
+
+    def test_admin_can_change_email_and_server_rejects_invalid_values(self):
+        changed = self.patch(f'/api/admin/users/{self.student.pk}/',
+                             {'email': 'new-student@example.test'})
+        self.assertEqual(changed.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.email, 'new-student@example.test')
+
+        duplicate = self.patch(f'/api/admin/users/{self.student.pk}/',
+                               {'email': self.admin.email.upper()})
+        malformed = self.patch(f'/api/admin/users/{self.student.pk}/',
+                               {'email': 'not-an-email'})
+        blank = self.patch(f'/api/admin/users/{self.student.pk}/', {'email': ' '})
+        self.assertEqual(duplicate.status_code, 400)
+        self.assertEqual(malformed.status_code, 400)
+        self.assertEqual(blank.status_code, 400)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.email, 'new-student@example.test')
+
+    def test_admin_can_edit_account_names(self):
+        response = self.patch(f'/api/admin/users/{self.student.pk}/', {
+            'first_name': 'Taylor', 'last_name': 'Jordan'})
+        self.assertEqual(response.status_code, 200)
+        self.student.refresh_from_db()
+        self.assertEqual(self.student.first_name, 'Taylor')
+        self.assertEqual(self.student.last_name, 'Jordan')
+
+    def test_admin_account_search_matches_first_and_last_name(self):
+        self.student.first_name = 'Taylor'
+        self.student.last_name = 'Jordan'
+        self.student.save(update_fields=['first_name', 'last_name'])
+        response = self.client.get('/api/admin/users/?search=Taylor%20Jordan')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(response.data['results'][0]['username'], 'student')
+
     def test_empty_and_unchanged_patch_payloads_are_rejected(self):
         cases = [
             (f'/api/admin/programs/{self.program.pk}/', {}),
@@ -62,7 +117,10 @@ class AdminRecordEditTests(TestCase):
             (f'/api/admin/offers/{self.offer.pk}/', {'description': self.offer.description}),
             (f'/api/admin/reviews/{self.review.pk}/', {'rating': self.review.rating}),
             (f'/api/admin/swap-requests/{self.swap.pk}/', {'message': self.swap.message}),
+            (f'/api/admin/swap-requests/{self.swap.pk}/', {'status': self.swap.status}),
+            (f'/api/admin/sessions/{self.session.pk}/', {'status': self.session.status}),
             (f'/api/admin/users/{self.student.pk}/', {'role': self.student.role}),
+            (f'/api/admin/users/{self.student.pk}/', {'first_name': self.student.first_name}),
         ]
         for path, payload in cases:
             with self.subTest(path=path, payload=payload):
@@ -110,6 +168,99 @@ class AdminRecordEditTests(TestCase):
             status=SwapSession.Status.DONE)
         with self.assertRaisesMessage(DRFValidationError, 'Only scheduled sessions'):
             AdminSessionViewSet().perform_update(serializer)
+
+    def test_admin_accepting_pending_request_creates_both_sessions(self):
+        request = SwapRequest.objects.create(
+            requester=self.student, receiver=self.admin,
+            offered_offer=self.offer, requested_offer=self.offer,
+            message='Please swap')
+        response = self.patch(
+            f'/api/admin/swap-requests/{request.pk}/', {'status': 'ACCEPTED'})
+        self.assertEqual(response.status_code, 200)
+        request.refresh_from_db()
+        self.assertEqual(request.status, SwapRequest.Status.ACCEPTED)
+        self.assertEqual(request.sessions.count(), 2)
+        self.assertEqual(
+            set(request.sessions.values_list('direction', flat=True)),
+            {SwapSession.Direction.REQUESTER_TEACHES,
+             SwapSession.Direction.RECEIVER_TEACHES})
+
+    def test_admin_rejects_unsafe_swap_request_transitions(self):
+        self.swap.status = SwapRequest.Status.DECLINED
+        self.swap.save(update_fields=['status'])
+        reopened = self.patch(
+            f'/api/admin/swap-requests/{self.swap.pk}/', {'status': 'ACCEPTED'})
+        self.assertEqual(reopened.status_code, 400)
+
+        accepted_without_sessions = SwapRequest.objects.create(
+            requester=self.student, receiver=self.admin,
+            offered_offer=self.offer, requested_offer=self.offer,
+            status=SwapRequest.Status.ACCEPTED)
+        premature_completion = self.patch(
+            f'/api/admin/swap-requests/{accepted_without_sessions.pk}/',
+            {'status': 'COMPLETED'})
+        self.assertEqual(premature_completion.status_code, 400)
+
+    def test_admin_cancellation_updates_only_eligible_workflow_records(self):
+        self.swap.status = SwapRequest.Status.ACCEPTED
+        self.swap.save(update_fields=['status'])
+        second = SwapSession.objects.create(
+            swap_request=self.swap,
+            direction=SwapSession.Direction.RECEIVER_TEACHES,
+            scheduled_at=timezone.now() + timedelta(days=5))
+        cancelled_swap = self.patch(
+            f'/api/admin/swap-requests/{self.swap.pk}/', {'status': 'CANCELLED'})
+        self.assertEqual(cancelled_swap.status_code, 200)
+        self.swap.refresh_from_db()
+        self.session.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual(self.swap.status, SwapRequest.Status.CANCELLED)
+        self.assertEqual(self.session.status, SwapSession.Status.CANCELLED)
+        self.assertEqual(second.status, SwapSession.Status.CANCELLED)
+
+        another_swap = SwapRequest.objects.create(
+            requester=self.student, receiver=self.admin,
+            offered_offer=self.offer, requested_offer=self.offer,
+            status=SwapRequest.Status.ACCEPTED)
+        scheduled = SwapSession.objects.create(
+            swap_request=another_swap,
+            direction=SwapSession.Direction.REQUESTER_TEACHES,
+            scheduled_at=timezone.now() + timedelta(days=6))
+        cancelled_session = self.patch(
+            f'/api/admin/sessions/{scheduled.pk}/', {'status': 'CANCELLED'})
+        self.assertEqual(cancelled_session.status_code, 200)
+        scheduled.refresh_from_db()
+        self.assertEqual(scheduled.status, SwapSession.Status.CANCELLED)
+
+    def test_admin_session_completion_updates_streaks_and_swap_status(self):
+        self.swap.status = SwapRequest.Status.ACCEPTED
+        self.swap.save(update_fields=['status'])
+        self.session.scheduled_at = timezone.now() - timedelta(days=1)
+        self.session.save(update_fields=['scheduled_at'])
+        second = SwapSession.objects.create(
+            swap_request=self.swap,
+            direction=SwapSession.Direction.RECEIVER_TEACHES,
+            scheduled_at=timezone.now() - timedelta(days=1))
+
+        first_done = self.patch(
+            f'/api/admin/sessions/{self.session.pk}/', {'status': 'DONE'})
+        self.assertEqual(first_done.status_code, 200)
+        self.swap.refresh_from_db()
+        self.assertEqual(self.swap.status, SwapRequest.Status.ACCEPTED)
+        self.assertTrue(self.student.streak.current_count >= 1)
+
+        second_done = self.patch(
+            f'/api/admin/sessions/{second.pk}/', {'status': 'DONE'})
+        self.assertEqual(second_done.status_code, 200)
+        self.swap.refresh_from_db()
+        self.assertEqual(self.swap.status, SwapRequest.Status.COMPLETED)
+
+    def test_admin_cannot_cancel_session_after_a_sibling_is_done(self):
+        self.session.status = SwapSession.Status.DONE
+        self.session.save(update_fields=['status'])
+        response = self.patch(
+            f'/api/admin/sessions/{self.session.pk}/', {'status': 'CANCELLED'})
+        self.assertEqual(response.status_code, 400)
 
     def test_catalog_create_permissions_and_required_relations(self):
         unconfirmed_program = self.client.post('/api/admin/programs/', {
@@ -241,12 +392,53 @@ class AdminRecordEditTests(TestCase):
         self.assertEqual(self.need.embedding, [0.1, 0.2])
         self.assertEqual(embedding.call_count, 2)
 
-    def test_review_and_request_content_edit_does_not_change_workflow(self):
+    @mock.patch('workspaces.administrator.views._create_embedding', return_value=[0.3, 0.4])
+    def test_admin_can_reassign_learning_need_with_duplicate_and_bad_id_checks(self, embedding):
+        other_student = User.objects.create_user(
+            username='other-student', email='other@example.test',
+            password='StudentPass!234', student_id='3240103',
+            program=self.program, first_name='Jordan', last_name='Lee')
+        other_skill = Skill.objects.create(name='Painting', program=self.program)
+        response = self.patch(f'/api/admin/needs/{self.need.pk}/', {
+            'user_id': other_student.pk,
+            'skill_id': other_skill.pk,
+            'description': 'I want to learn acrylic painting techniques.'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['user_id'], other_student.pk)
+        self.assertEqual(response.data['skill_id'], other_skill.pk)
+        self.assertEqual(response.data['user_name'], 'Jordan Lee')
+        self.assertEqual(response.data['username'], 'other-student')
+        self.need.refresh_from_db()
+        self.assertEqual(self.need.user, other_student)
+        self.assertEqual(self.need.skill, other_skill)
+        self.assertEqual(self.need.embedding, [0.3, 0.4])
+        self.assertEqual(embedding.call_count, 1)
+
+        duplicate = SkillNeed.objects.create(
+            user=self.student, skill=self.skill, description='Existing matching need')
+        conflicting = self.patch(f'/api/admin/needs/{self.need.pk}/', {
+            'user_id': self.student.pk, 'skill_id': self.skill.pk})
+        bad_student = self.patch(f'/api/admin/needs/{self.need.pk}/', {
+            'user_id': 999999, 'description': 'A changed learning goal description.'})
+        admin_owner = self.patch(f'/api/admin/needs/{self.need.pk}/', {
+            'user_id': self.admin.pk, 'description': 'Another changed learning goal.'})
+        self.assertEqual(conflicting.status_code, 400)
+        self.assertEqual(bad_student.status_code, 400)
+        self.assertEqual(admin_owner.status_code, 400)
+        duplicate.refresh_from_db()
+        self.need.refresh_from_db()
+        self.assertEqual(self.need.user, other_student)
+        self.assertEqual(self.need.skill, other_skill)
+
+    def test_review_edit_and_request_status_transition_are_validated(self):
         review = self.patch(f'/api/admin/reviews/{self.review.pk}/',
                             {'rating': 5, 'comment': 'Updated review'})
-        request = self.patch(f'/api/admin/swap-requests/{self.swap.pk}/', {
-            'message': 'Updated note', 'status': 'COMPLETED'})
+        invalid_transition = self.patch(
+            f'/api/admin/swap-requests/{self.swap.pk}/', {'status': 'COMPLETED'})
+        request = self.patch(f'/api/admin/swap-requests/{self.swap.pk}/',
+                             {'message': 'Updated note'})
         self.assertEqual(review.status_code, 200)
+        self.assertEqual(invalid_transition.status_code, 400)
         self.assertEqual(request.status_code, 200)
         self.review.refresh_from_db()
         self.swap.refresh_from_db()

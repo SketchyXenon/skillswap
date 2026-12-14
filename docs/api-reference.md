@@ -69,7 +69,7 @@ never leak: 503 when not configured, 502 when the provider fails.
 | Method and path | Auth | Purpose |
 |---|---|---|
 | GET /api/ai/status/ | token | Reports chat configuration, embedding configuration, `matching_mode` (`provider` or `local`) and `mock_fallback`; `enabled` remains an alias for `chat_enabled`. |
-| POST /api/ai/descriptions/draft/ | token | Body: kind (`offer` or `need`), skill_id, notes (optional, max 500 chars). Returns a first-person description (max 500 chars) to review and edit. 400 if you already have that offer or need. |
+| POST /api/ai/descriptions/draft/ | token | Body: kind (`offer` or `need`), skill_id, notes (optional, max 500 chars), and optional offer `level` (`BEGINNER`, `INTERMEDIATE`, `ADVANCED`; defaults to `BEGINNER`). Level shapes offer draft depth. Returns an editable first-person description (max 500 chars); drafts are not saved automatically. 400 if you already have that offer or need. |
 | GET /api/ai/recommendations/{offer_id}/explanation/ | token | Two or three sentences on why an active offer from another user fits your closest learning need. 400 for your own offer, 404 for inactive or unknown offers. |
 | GET /api/ai/sessions/{id}/plan/ | token | Participants only. A timed study plan for one direction of the swap, built from the teacher's offer and the learner's request. 404 for non-participants, 400 for a cancelled session. |
 
@@ -129,6 +129,14 @@ and reply text are not stored.
 |---|---|---|
 | GET /api/achievements/ | token | Badge catalog with earned_at when you hold it. |
 | GET /api/streak/ | token | current_count, longest_count, last_activity_date. |
+
+## Administrator workspace
+
+Administrator account edits accept `username`, `email`, `role`, `is_active`,
+`program_id` and `year_level`. Username and email are validated on the server;
+both must be nonblank, valid for their field, and unique without regard to
+letter case. The current administrator cannot change their own role or
+deactivate themselves, and at least one active administrator must remain.
 
 ## Status codes
 

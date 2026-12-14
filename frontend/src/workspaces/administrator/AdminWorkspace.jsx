@@ -5,6 +5,7 @@ import { useAuth } from "../../App.jsx";
 import {
   Card,
   ConfirmActionDialog,
+  Toast,
   Error,
   Field,
   btnDanger,
@@ -46,6 +47,10 @@ function recordLabel(section) {
 function editFields(section, record, programs) {
   if (section === "users")
     return {
+      username: record.username,
+      email: record.email,
+      first_name: record.first_name ?? "",
+      last_name: record.last_name ?? "",
       program_id: String(record.program?.id ?? ""),
       year_level: record.year_level ?? "",
       role: record.role,
@@ -58,15 +63,22 @@ function editFields(section, record, programs) {
       availability: record.availability ?? "",
       is_active: record.is_active,
     };
-  if (section === "needs") return { description: record.description ?? "" };
+  if (section === "needs")
+    return {
+      user_id: String(record.user_id),
+      skill_id: String(record.skill_id),
+      description: record.description ?? "",
+    };
   if (section === "reviews")
     return { rating: String(record.rating), comment: record.comment ?? "" };
-  if (section === "swap-requests") return { message: record.message ?? "" };
+  if (section === "swap-requests")
+    return { message: record.message ?? "", status: record.status };
   if (section === "sessions")
     return {
       scheduled_at: toLocalDateTime(record.scheduled_at),
       duration_mins: String(record.duration_mins),
       location: record.location ?? "",
+      status: record.status,
     };
   if (section === "programs")
     return {
@@ -167,6 +179,113 @@ const TABLE_FIELDS = {
   ],
 };
 
+function AdminRecordPicker({
+  resource,
+  label,
+  selectedLabel,
+  onSelect,
+  onPendingChange,
+}) {
+  const [query, setQuery] = useState("");
+  const [choices, setChoices] = useState([]);
+  const [loadingChoices, setLoadingChoices] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const onPendingChangeRef = useRef(onPendingChange);
+  const searchSequence = useRef(0);
+  onPendingChangeRef.current = onPendingChange;
+
+  useEffect(() => {
+    let active = true;
+    const sequence = ++searchSequence.current;
+    const term = query.trim();
+    onPendingChangeRef.current(Boolean(term));
+    setLookupError("");
+    if (term.length < 2) {
+      setChoices([]);
+      setLoadingChoices(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(async () => {
+      setChoices([]);
+      setLoadingChoices(true);
+      try {
+        const params = new URLSearchParams({ search: term, page: "1" });
+        const result = await api(`/admin/${resource}/?${params}`, { raw: true });
+        const results = result.results ?? [];
+        if (!active || sequence !== searchSequence.current) return;
+        setChoices(resource === "users"
+          ? results.filter((record) => record.role !== "ADMIN")
+          : results);
+      } catch (error) {
+        if (!active || sequence !== searchSequence.current) return;
+        setLookupError(error.message || "Unable to search records right now.");
+        setChoices([]);
+      } finally {
+        if (active && sequence === searchSequence.current) setLoadingChoices(false);
+      }
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [query, resource]);
+
+  const choiceLabel = (choice) => {
+    if (resource === "users") {
+      const name = [choice.first_name, choice.last_name].filter(Boolean).join(" ");
+      return name ? `${name} (@${choice.username})` : choice.username;
+    }
+    return choice.category
+      ? `${choice.name} · ${choice.category}`
+      : choice.name;
+  };
+
+  return (
+    <Field label={label}>
+      <span className={`${controlLg} flex min-h-10 items-center bg-canvas`}>
+        {selectedLabel || "No selection"}
+      </span>
+      <input
+        className={controlLg}
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder={resource === "users" ? "Search by name or username" : "Search by skill name"}
+        autoComplete="off"
+        aria-label={`Search ${resource === "users" ? "student accounts" : "skills"}`}
+      />
+      <span className={`${muted} text-xs`}>Type at least 2 characters, then choose a result.</span>
+      {loadingChoices && <span className={`${muted} text-sm`}>Searching…</span>}
+      {lookupError && <span className="text-sm text-error-ink" role="alert">{lookupError}</span>}
+      {!loadingChoices && query.trim().length >= 2 && !lookupError && choices.length === 0 && (
+        <span className={`${muted} text-sm`}>No matching records found.</span>
+      )}
+      {choices.length > 0 && (
+        <ul className="m-0 max-h-48 list-none overflow-y-auto rounded-lg border border-line bg-card p-1" role="listbox" aria-label={`${label} search results`}>
+          {choices.map((choice) => (
+            <li key={choice.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected="false"
+                className="w-full rounded-md border-0 bg-transparent px-3 py-2 text-left text-sm text-ink hover:bg-accent-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+                onClick={() => {
+                  onSelect(String(choice.id));
+                  setQuery("");
+                  setChoices([]);
+                  onPendingChangeRef.current(false);
+                }}
+              >
+                {choiceLabel(choice)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Field>
+  );
+}
+
 export default function AdminWorkspace() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -196,12 +315,23 @@ export default function AdminWorkspace() {
   const [selectedIds, setSelectedIds] = useState([]);
   const [pendingAction, setPendingAction] = useState(null);
   const [form, setForm] = useState({});
+  const [pendingLookup, setPendingLookup] = useState({});
   const [busy, setBusy] = useState(false);
   const [busyLabel, setBusyLabel] = useState("Saving administrator changes");
   const [success, setSuccess] = useState("");
   const [totalCount, setTotalCount] = useState(0);
   const [overviewCounts, setOverviewCounts] = useState(null);
   const requestSequence = useRef(0);
+  const originalEditForm = editTarget
+    ? editFields(section, editTarget, programs)
+    : null;
+  const changedEditKeys = originalEditForm
+    ? Object.keys(form).filter((key) => form[key] !== originalEditForm[key])
+    : [];
+  const hasEditChanges = changedEditKeys.length > 0;
+  const changedEditLabels = changedEditKeys
+    .map((key) => key.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase()))
+    .join(", ");
 
   useEffect(() => {
     setPage(1);
@@ -274,6 +404,7 @@ export default function AdminWorkspace() {
   const startEdit = (record) => {
     setError(null);
     setForm(editFields(section, record, programs));
+    setPendingLookup({});
     setEditTarget(record);
     setCreateOpen(false);
   };
@@ -303,11 +434,15 @@ export default function AdminWorkspace() {
   const saveRecord = async (event) => {
     event.preventDefault();
     if ((!editTarget && !createOpen) || busy) return;
+    if (Object.values(pendingLookup).some(Boolean)) return;
+    if (editTarget && !hasEditChanges) return;
     setBusy(true);
     setError(null);
     try {
       const body = { ...form };
       if ("program_id" in body) body.program_id = Number(body.program_id);
+      if ("user_id" in body) body.user_id = Number(body.user_id);
+      if ("skill_id" in body) body.skill_id = Number(body.skill_id);
       if (body.year_level === "") body.year_level = null;
       else if ("year_level" in body) body.year_level = Number(body.year_level);
       if ("rating" in body) body.rating = Number(body.rating);
@@ -315,10 +450,21 @@ export default function AdminWorkspace() {
         body.duration_mins = Number(body.duration_mins);
       if ("threshold" in body) body.threshold = Number(body.threshold);
       const target = editTarget;
+      const statusChangeDescription = target && body.status !== target.status
+        ? section === "swap-requests" && body.status === "ACCEPTED"
+          ? " Accepting this request creates its two scheduled sessions."
+          : section === "swap-requests" && body.status === "CANCELLED"
+            ? " Cancelling this request also cancels its scheduled sessions."
+            : section === "sessions" && body.status === "DONE"
+              ? " Completing this session updates both participants’ streaks and achievements."
+              : section === "sessions" && body.status === "CANCELLED"
+                ? " This session can be cancelled only before either session in the swap is completed."
+                : " The server will validate this workflow transition and apply its related updates."
+        : "";
       setPendingAction({
         title: `${target ? "Save" : "Create"} this ${recordLabel(section).toLowerCase()}?`,
         description: target
-          ? "Confirm these changes. The server will validate the record again before saving."
+          ? `You changed: ${changedEditLabels}. The server will validate the record again before saving.${statusChangeDescription}`
           : "Confirm creating this catalog record. The server will validate the submitted fields.",
         confirmText: target ? "Save changes" : "Create record",
         run: () => commitRecord(target, body),
@@ -343,6 +489,7 @@ export default function AdminWorkspace() {
         body,
         confirmed: true,
       });
+      setPendingAction(null);
       setEditTarget(null);
       setCreateOpen(false);
       setSuccess(
@@ -350,7 +497,14 @@ export default function AdminWorkspace() {
       );
       await load();
     } catch (requestError) {
-      setError(requestError);
+      if (target) {
+        setPendingAction((current) =>
+          current ? { ...current, inlineError: requestError.message } : current,
+        );
+      } else {
+        setError(requestError);
+        setPendingAction(null);
+      }
     } finally {
       setBusy(false);
     }
@@ -438,9 +592,9 @@ export default function AdminWorkspace() {
     const { as, ...inputProps } = props;
     const Control = as === "textarea" ? "textarea" : "input";
     return (
-      <Field key={key} label={label}>
+      <Field key={key} label={<>{label}{changedEditKeys.includes(key) && <span className="profile-change-mark">Changed</span>}</>}>
         <Control
-          className={control}
+          className={`${control}${changedEditKeys.includes(key) ? " profile-input--changed" : ""}`}
           {...inputProps}
           value={form[key] ?? ""}
           onChange={(event) => update(key, event.target.value)}
@@ -449,9 +603,9 @@ export default function AdminWorkspace() {
     );
   };
   const select = (label, key, options, props = {}) => (
-    <Field key={key} label={label}>
+    <Field key={key} label={<>{label}{changedEditKeys.includes(key) && <span className="profile-change-mark">Changed</span>}</>}>
       <select
-        className={controlLg}
+        className={`${controlLg}${changedEditKeys.includes(key) ? " profile-input--changed" : ""}`}
         {...props}
         value={form[key] ?? ""}
         onChange={(event) => update(key, event.target.value)}
@@ -791,6 +945,7 @@ export default function AdminWorkspace() {
                         description:
                           "The server updates all selected records atomically and will reject the entire batch if one record is no longer eligible.",
                         confirmText: "Activate selected",
+                        tone: "primary",
                         run: () => bulkSetActive(true),
                       })
                     }
@@ -807,6 +962,7 @@ export default function AdminWorkspace() {
                         description:
                           "The server updates all selected records atomically. Your own account and the last active administrator cannot be deactivated.",
                         confirmText: "Deactivate selected",
+                        tone: "danger",
                         run: () => bulkSetActive(false),
                       })
                     }
@@ -850,6 +1006,20 @@ export default function AdminWorkspace() {
             </div>
             {section === "users" && (
               <>
+                {field("Username", "username", controlLg, {
+                  required: true,
+                  minLength: 3,
+                  maxLength: 150,
+                  autoComplete: "off",
+                })}
+                {field("Email", "email", controlLg, {
+                  type: "email",
+                  required: true,
+                  maxLength: 254,
+                  autoComplete: "email",
+                })}
+                {field("First name", "first_name", controlLg, { maxLength: 150 })}
+                {field("Last name", "last_name", controlLg, { maxLength: 150 })}
                 {select(
                   "Program",
                   "program_id",
@@ -967,17 +1137,35 @@ export default function AdminWorkspace() {
               </>
             )}
             {section === "needs" && (
-              <Field label="Learning goal">
-                <textarea
-                  className={`${controlLg} min-h-28`}
-                  maxLength={500}
-                  minLength={10}
-                  value={form.description ?? ""}
-                  onChange={(event) =>
-                    update("description", event.target.value)
-                  }
+              <>
+                <AdminRecordPicker
+                  key={`${editTarget.id}-need-student`}
+                  resource="users"
+                  label="Student"
+                  selectedLabel={editTarget.user_name || editTarget.username || editTarget.user}
+                  onSelect={(id) => update("user_id", id)}
+                  onPendingChange={(pending) => setPendingLookup((state) => ({ ...state, user: pending }))}
                 />
-              </Field>
+                <AdminRecordPicker
+                  key={`${editTarget.id}-need-skill`}
+                  resource="skills"
+                  label="Skill"
+                  selectedLabel={editTarget.skill?.name}
+                  onSelect={(id) => update("skill_id", id)}
+                  onPendingChange={(pending) => setPendingLookup((state) => ({ ...state, skill: pending }))}
+                />
+                <Field label={<>Learning goal{changedEditKeys.includes("description") && <span className="profile-change-mark">Changed</span>}</>}>
+                  <textarea
+                    className={`${controlLg} min-h-28${changedEditKeys.includes("description") ? " profile-input--changed" : ""}`}
+                    maxLength={500}
+                    minLength={10}
+                    value={form.description ?? ""}
+                    onChange={(event) =>
+                      update("description", event.target.value)
+                    }
+                  />
+                </Field>
+              </>
             )}
             {section === "reviews" && (
               <>
@@ -990,9 +1178,9 @@ export default function AdminWorkspace() {
                     </option>
                   )),
                 )}
-                <Field label="Review comment">
+                <Field label={<>Review comment{changedEditKeys.includes("comment") && <span className="profile-change-mark">Changed</span>}</>}>
                   <textarea
-                    className={`${controlLg} min-h-28`}
+                    className={`${controlLg} min-h-28${changedEditKeys.includes("comment") ? " profile-input--changed" : ""}`}
                     maxLength={500}
                     value={form.comment ?? ""}
                     onChange={(event) => update("comment", event.target.value)}
@@ -1001,14 +1189,23 @@ export default function AdminWorkspace() {
               </>
             )}
             {section === "swap-requests" && (
-              <Field label="Request message">
-                <textarea
-                  className={`${controlLg} min-h-28`}
-                  maxLength={300}
-                  value={form.message ?? ""}
-                  onChange={(event) => update("message", event.target.value)}
-                />
-              </Field>
+              <>
+                <Field label={<>Request message{changedEditKeys.includes("message") && <span className="profile-change-mark">Changed</span>}</>}>
+                  <textarea
+                    className={`${controlLg} min-h-28${changedEditKeys.includes("message") ? " profile-input--changed" : ""}`}
+                    maxLength={300}
+                    value={form.message ?? ""}
+                    onChange={(event) => update("message", event.target.value)}
+                  />
+                </Field>
+                {select("Request status", "status", [
+                  ["PENDING", "Pending"],
+                  ["ACCEPTED", "Accepted"],
+                  ["DECLINED", "Declined"],
+                  ["CANCELLED", "Cancelled"],
+                  ["COMPLETED", "Completed"],
+                ].map(([value, label]) => <option key={value} value={value}>{label}</option>))}
+              </>
             )}
             {section === "sessions" && (
               <>
@@ -1023,6 +1220,11 @@ export default function AdminWorkspace() {
                   required: true,
                 })}
                 {field("Location", "location", controlLg, { maxLength: 120 })}
+                {select("Session status", "status", [
+                  ["SCHEDULED", "Scheduled"],
+                  ["DONE", "Completed"],
+                  ["CANCELLED", "Cancelled"],
+                ].map(([value, label]) => <option key={value} value={value}>{label}</option>))}
               </>
             )}
             {section === "achievements" && (
@@ -1035,9 +1237,9 @@ export default function AdminWorkspace() {
                   required: true,
                   maxLength: 100,
                 })}
-                <Field label="Description">
+                <Field label={<>Description{changedEditKeys.includes("description") && <span className="profile-change-mark">Changed</span>}</>}>
                   <textarea
-                    className={`${controlLg} min-h-24`}
+                    className={`${controlLg} min-h-24${changedEditKeys.includes("description") ? " profile-input--changed" : ""}`}
                     required
                     value={form.description ?? ""}
                     onChange={(event) =>
@@ -1074,7 +1276,7 @@ export default function AdminWorkspace() {
               >
                 Cancel
               </button>
-              <button type="submit" className={btnPrimary} disabled={busy}>
+              <button type="submit" className={btnPrimary} disabled={busy || Object.values(pendingLookup).some(Boolean) || (Boolean(editTarget) && !hasEditChanges)}>
                 {busy
                   ? "Saving..."
                   : createOpen
@@ -1096,8 +1298,11 @@ export default function AdminWorkspace() {
           `${deleteImpact} The next step asks you to type DELETE before the server accepts this action.`
         }
         confirmText={
-          pendingAction?.confirmText || "Continue to final confirmation"
+          busy ? busyLabel : pendingAction?.confirmText || "Continue to final confirmation"
         }
+        tone={pendingAction?.tone || "primary"}
+        inlineError={pendingAction?.inlineError || ""}
+        confirmDisabled={busy}
         onCancel={() => {
           setPendingAction(null);
           setDeleteStage(0);
@@ -1105,20 +1310,18 @@ export default function AdminWorkspace() {
         }}
         onConfirm={() => {
           if (pendingAction) {
-            const run = pendingAction.run;
-            setPendingAction(null);
-            run?.();
+            pendingAction.run?.();
           } else setDeleteStage(2);
         }}
       />
       {deleteStage === 2 && deleteTarget && (
-        <div className="fixed inset-0 z-[2100] flex items-center justify-center bg-[#061826]/70 p-4 backdrop-blur-sm">
+        <div className="feedback-overlay fixed inset-0 z-[2100] flex items-center justify-center bg-[#061826]/60 p-4 backdrop-blur-[2px] animate-modal-fade">
           <section
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="admin-delete-title"
             aria-describedby="admin-delete-description"
-            className="w-full max-w-md rounded-2xl border border-line bg-card p-6 text-ink shadow-modal"
+            className="feedback-modal w-full max-w-md rounded-2xl border border-line bg-card p-6 text-ink shadow-modal animate-modal-pop"
           >
             <h2 id="admin-delete-title" className="m-0 text-xl font-bold">
               Final delete confirmation
@@ -1159,40 +1362,7 @@ export default function AdminWorkspace() {
           </section>
         </div>
       )}
-      {success && (
-        <div
-          className="fixed inset-0 z-[1900] flex items-center justify-center bg-[#061826]/60 p-4 backdrop-blur-sm"
-          role="presentation"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSuccess("");
-          }}
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="admin-success-title"
-            className="w-full max-w-md rounded-2xl border border-line bg-card p-6 text-center text-ink shadow-modal"
-          >
-            <span
-              className="mx-auto mb-3 flex size-12 items-center justify-center rounded-full bg-success text-success-ink"
-              aria-hidden="true"
-            >
-              OK
-            </span>
-            <h2 id="admin-success-title" className="m-0 text-xl font-bold">
-              Changes saved
-            </h2>
-            <p className={`${muted} mb-5 mt-2`}>{success}</p>
-            <button
-              type="button"
-              className={btnPrimary}
-              onClick={() => setSuccess("")}
-            >
-              Done
-            </button>
-          </section>
-        </div>
-      )}
+      <Toast message={success} onDismiss={() => setSuccess("")} />
         </>
       )}
     </section>

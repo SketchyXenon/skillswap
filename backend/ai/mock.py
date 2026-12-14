@@ -9,11 +9,14 @@ from django.utils import timezone
 from core.models import SwapSession
 
 
-def mock_draft(kind, skill, notes):
+def mock_draft(kind, skill, notes, level=None):
     notes = (notes or '').strip()
     if kind == 'offer':
-        text = (f'I can teach {skill.name} step by step, starting from the '
-                'basics and building up with hands-on practice.')
+        level_text = (level or 'BEGINNER').lower()
+        approach = {'beginner': 'start with the basics and practice each step',
+                    'intermediate': 'build on core concepts through practical exercises',
+                    'advanced': 'work through advanced concepts and realistic projects'}[level_text]
+        text = f'I can teach {skill.name} at a {level_text} level: {approach}.'
         if notes:
             text += f' What I bring: {notes}'
         return text + ' Reach out through SkillSwap and we will set up a session.'

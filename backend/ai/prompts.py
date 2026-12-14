@@ -33,7 +33,7 @@ def _skill_block(skill):
     return f'Skill: {skill.name} (program: {skill.program.code}{category})'
 
 
-def description_draft(kind, skill, notes):
+def description_draft(kind, skill, notes, level=None):
     """(system, user) for drafting an offer or a need description."""
     system = (
         'You write short skill swap listings for college students who teach '
@@ -46,7 +46,9 @@ def description_draft(kind, skill, notes):
     label = 'can teach' if kind == 'offer' else 'wants to learn'
     user = (
         f'Write a listing for a student who {label} a skill.\n'
-        f'{_skill_block(skill)}\n'
+        + (f'Teaching level: {level.title()}. Match the examples and depth '
+           'to this level; do not claim expertise beyond it.\n' if kind == 'offer' and level else '')
+        + f'{_skill_block(skill)}\n'
         f'Notes from the student:\n{_fence(notes)}')
     return system, user
 

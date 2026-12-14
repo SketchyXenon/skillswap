@@ -45,10 +45,13 @@ touching views.
 1. On every offer or need write, embed_text() produces a vector. With
    EMBEDDING_API_URL set it calls the real endpoint; otherwise an offline
    deterministic hash vectorizer runs so the pipeline works with no service.
+   Offer vectors include skill name, category, teaching level and description.
+   Need vectors include the learning goal, category and description.
 2. GET /api/recommendations/ runs refresh_recommendations(user):
    - backfill any missing embeddings,
    - score each active offer from other users against the user's needs with
-     cosine similarity, keeping the best score per offer,
+     cosine similarity, keeping the best score per offer; scores are bounded
+     to 0–1 and zero-score matches are omitted,
    - cache the top RECOMMENDATION_LIMIT rows into the recommendations table
      (update_or_create, so the unique constraint holds).
 3. The endpoint returns the cached rows joined to offer and skill.

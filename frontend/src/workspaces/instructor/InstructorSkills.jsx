@@ -5,6 +5,7 @@ import {
   Card,
   Error as ErrorAlert,
   Field,
+  Toast,
   btnPrimary,
   muted,
   tagDefault,
@@ -24,8 +25,6 @@ const LEVELS = [
 ];
 
 const input = "w-full";
-const success =
-  "m-0 rounded-lg bg-success px-3 py-2 text-sm font-medium text-success-ink";
 
 // Search-as-you-type student chooser.
 function StudentPicker({ selected, onSelect }) {
@@ -191,7 +190,6 @@ export default function InstructorSkills() {
         <Card title="Upload a skill for a student">
           <form onSubmit={uploadOffer} className="flex flex-col gap-4">
             <ErrorAlert error={offerError} className="mb-0" />
-            {offerOk && <p className={success} role="status">{offerOk}</p>}
 
             <div className="flex flex-col gap-[0.2rem] text-[0.9rem] text-muted dark:text-ink">
               <span>Student</span>
@@ -249,7 +247,6 @@ export default function InstructorSkills() {
         <Card title="Add a skill to the catalog">
           <form onSubmit={addSkill} className="flex flex-col gap-4">
             <ErrorAlert error={skillError} className="mb-0" />
-            {skillOk && <p className={success} role="status">{skillOk}</p>}
 
             <Field label="Skill name">
               <input
@@ -292,6 +289,7 @@ export default function InstructorSkills() {
         </Card>
       </div>
 
+      <Toast message={offerOk || skillOk} onDismiss={() => { setOfferOk(""); setSkillOk(""); }} />
       <h2 className="mb-3 mt-8">Recently uploaded</h2>
       <ErrorAlert error={offers.error} />
       {!offers.loading && (offers.data ?? []).length === 0 ? (

@@ -11,16 +11,40 @@ import {
 import { api } from "../api.js";
 import { Error, muted } from "../components/ui.jsx";
 import "../styles.css";
-
+{
+  /*contributed by :john-carl-leoniso, tongco-charis, gie-ann-lapesigue, v-john-harabay*/
+}
 const btn =
   "inline-flex min-h-11 items-center gap-2 self-start rounded-[10px] bg-[#2563eb] px-5 py-2.5 text-[15px] font-bold text-white no-underline shadow-[0_3px_0_#1d4ed8] transition hover:bg-[#1d4ed8]";
 const panel = "rounded-2xl border border-line bg-card shadow-card";
-const bigNumber = "m-0 text-[clamp(2.25rem,5vw,3rem)] font-extrabold leading-none tracking-tight text-ink";
+const bigNumber =
+  "m-0 text-[clamp(2.25rem,5vw,3rem)] font-extrabold leading-none tracking-tight text-ink";
 
 const STEPS = [
-  { key: "offer", label: "Post an offer", title: "Post a skill you can teach", text: "Start with just one. Students looking for it will be able to find you.", to: "/offers", cta: "Post an offer" },
-  { key: "need", label: "Post a need", title: "Post a skill you want to learn", text: "Tell others what you’re after so we can find you a match.", to: "/needs", cta: "Post a need" },
-  { key: "session", label: "Book a session", title: "Book your first session", text: "A completed session starts your weekly streak.", to: "/sessions", cta: "Open sessions" },
+  {
+    key: "offer",
+    label: "Post an offer",
+    title: "Post a skill you can teach",
+    text: "Start with just one. Students looking for it will be able to find you.",
+    to: "/offers",
+    cta: "Post an offer",
+  },
+  {
+    key: "need",
+    label: "Post a need",
+    title: "Post a skill you want to learn",
+    text: "Tell others what you’re after so we can find you a match.",
+    to: "/needs",
+    cta: "Post a need",
+  },
+  {
+    key: "session",
+    label: "Book a session",
+    title: "Book your first session",
+    text: "A completed session starts your weekly streak.",
+    to: "/sessions",
+    cta: "Open sessions",
+  },
 ];
 
 const RING = 2 * Math.PI * 44;
@@ -51,9 +75,15 @@ function FlameIcon({ level, size = 26 }) {
 }
 // -------------------------------------------------------------------------------
 
-const asList = (data) => (Array.isArray(data) ? data : Array.isArray(data?.results) ? data.results : null);
+const asList = (data) =>
+  Array.isArray(data)
+    ? data
+    : Array.isArray(data?.results)
+      ? data.results
+      : null;
 const sameDay = (a, b) => a.toDateString() === b.toDateString();
-const shortDay = (d) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const shortDay = (d) =>
+  d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 function sessionDate(session) {
   const d = session.scheduled_at ? new Date(session.scheduled_at) : null;
@@ -71,7 +101,10 @@ export default function Dashboard({ user }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const optional = (path) => api(path).then(asList).catch(() => null);
+    const optional = (path) =>
+      api(path)
+        .then(asList)
+        .catch(() => null);
 
     Promise.all([
       api("/streak/"),
@@ -81,14 +114,23 @@ export default function Dashboard({ user }) {
       optional("/needs/?mine=1"),
       optional("/sessions/"),
     ])
-      .then(([streakData, achievementData, requestData, offerData, needData, sessionData]) => {
-        setStreak(streakData);
-        setBadges(achievementData.filter((a) => a.earned_at));
-        setRequests(requestData);
-        setOffers(offerData);
-        setNeeds(needData);
-        setSessions(sessionData);
-      })
+      .then(
+        ([
+          streakData,
+          achievementData,
+          requestData,
+          offerData,
+          needData,
+          sessionData,
+        ]) => {
+          setStreak(streakData);
+          setBadges(achievementData.filter((a) => a.earned_at));
+          setRequests(requestData);
+          setOffers(offerData);
+          setNeeds(needData);
+          setSessions(sessionData);
+        },
+      )
       .catch(setError)
       .finally(() => setLoading(false));
   }, []);
@@ -112,7 +154,11 @@ export default function Dashboard({ user }) {
 
   const weekDays = useMemo(() => {
     const now = new Date();
-    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+    const monday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - ((now.getDay() + 6) % 7),
+    );
     return Array.from({ length: 7 }, (_, i) => {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
@@ -120,12 +166,13 @@ export default function Dashboard({ user }) {
     });
   }, []);
   const today = new Date();
-  const perDay = weekDays.map((d) =>
-    (sessions ?? []).filter((s) => {
-      if (s.status === "CANCELLED") return false;
-      const when = sessionDate(s);
-      return when && sameDay(when, d);
-    }).length,
+  const perDay = weekDays.map(
+    (d) =>
+      (sessions ?? []).filter((s) => {
+        if (s.status === "CANCELLED") return false;
+        const when = sessionDate(s);
+        return when && sameDay(when, d);
+      }).length,
   );
   const weekTotal = perDay.reduce((a, b) => a + b, 0);
 
@@ -133,7 +180,8 @@ export default function Dashboard({ user }) {
     <>
       <header className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="m-0 text-4xl font-extrabold tracking-tight">
-          Welcome back, <span className="text-accent">{user?.username || "there"}</span>
+          Welcome back,{" "}
+          <span className="text-accent">{user?.username || "there"}</span>
         </h1>
       </header>
 
@@ -146,7 +194,13 @@ export default function Dashboard({ user }) {
         >
           <svg
             className="pointer-events-none absolute -bottom-24 -right-16 text-white opacity-15"
-            width="340" height="340" viewBox="0 0 340 340" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"
+            width="340"
+            height="340"
+            viewBox="0 0 340 340"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
           >
             <circle cx="170" cy="170" r="60" />
             <circle cx="170" cy="170" r="110" />
@@ -155,7 +209,9 @@ export default function Dashboard({ user }) {
 
           <div className="relative flex items-center justify-between gap-6">
             <div className="flex flex-col items-start gap-3">
-              <span className="rounded-full bg-white/20 px-3 py-1 text-sm font-bold">Your next step</span>
+              <span className="rounded-full bg-white/20 px-3 py-1 text-sm font-bold">
+                Your next step
+              </span>
               <h2 className="m-0 text-[clamp(1.6rem,3.2vw,2.1rem)] font-extrabold leading-tight">
                 {loading ? "…" : next ? next.title : "You’re all set"}
               </h2>
@@ -177,17 +233,44 @@ export default function Dashboard({ user }) {
               )}
             </div>
 
-            <div className="relative h-[104px] w-[104px] shrink-0" role="img" aria-label={`${doneCount} of 3 steps done`}>
-              <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
-                <circle cx="52" cy="52" r="44" fill="none" stroke="currentColor" strokeOpacity=".25" strokeWidth="10" />
+            <div
+              className="relative h-[104px] w-[104px] shrink-0"
+              role="img"
+              aria-label={`${doneCount} of 3 steps done`}
+            >
+              <svg
+                width="104"
+                height="104"
+                viewBox="0 0 104 104"
+                aria-hidden="true"
+              >
                 <circle
-                  cx="52" cy="52" r="44" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round"
-                  strokeDasharray={RING} strokeDashoffset={RING * (1 - doneCount / 3)}
-                  transform="rotate(-90 52 52)" className="transition-[stroke-dashoffset] duration-500"
+                  cx="52"
+                  cy="52"
+                  r="44"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeOpacity=".25"
+                  strokeWidth="10"
+                />
+                <circle
+                  cx="52"
+                  cy="52"
+                  r="44"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="10"
+                  strokeLinecap="round"
+                  strokeDasharray={RING}
+                  strokeDashoffset={RING * (1 - doneCount / 3)}
+                  transform="rotate(-90 52 52)"
+                  className="transition-[stroke-dashoffset] duration-500"
                 />
               </svg>
               <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[1.75rem] font-extrabold leading-none">{doneCount}/3</span>
+                <span className="text-[1.75rem] font-extrabold leading-none">
+                  {doneCount}/3
+                </span>
                 <span className="text-xs font-semibold opacity-90">done</span>
               </div>
             </div>
@@ -198,7 +281,10 @@ export default function Dashboard({ user }) {
               const isDone = done[step.key];
               const isNext = next?.key === step.key;
               return (
-                <li key={step.key} className="flex min-w-[9rem] flex-1 items-center gap-3">
+                <li
+                  key={step.key}
+                  className="flex min-w-[9rem] flex-1 items-center gap-3"
+                >
                   <span
                     className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-[17px] font-extrabold ${
                       isDone || isNext
@@ -206,13 +292,19 @@ export default function Dashboard({ user }) {
                         : "border-dashed border-white/70"
                     }`}
                   >
-                    {isDone ? <Check size={18} strokeWidth={3} aria-hidden="true" /> : i + 1}
+                    {isDone ? (
+                      <Check size={18} strokeWidth={3} aria-hidden="true" />
+                    ) : (
+                      i + 1
+                    )}
                   </span>
                   <span className="flex flex-col items-start gap-1">
                     <span className="text-[15px] font-bold">{step.label}</span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        isNext ? "bg-white text-[#1d4ed8] dark:bg-[#2563eb] dark:text-white" : "opacity-90"
+                        isNext
+                          ? "bg-white text-[#1d4ed8] dark:bg-[#2563eb] dark:text-white"
+                          : "opacity-90"
                       }`}
                     >
                       {isDone ? "Done" : isNext ? "Next" : "Later"}
@@ -223,20 +315,28 @@ export default function Dashboard({ user }) {
             })}
           </ol>
         </section>
-        <section className={`${panel} flex flex-col gap-4 p-7`} aria-label="Your streak">
+        <section
+          className={`${panel} flex flex-col gap-4 p-7`}
+          aria-label="Your streak"
+        >
           <div className="flex items-center gap-2 text-[15px] font-bold text-accent">
-            <FlameIcon level={loading ? "cold" : tier.level} size={26} />
+            <FlameIcon level={loading ? "cold" : tier.level} size={40} />
             <span>Your streak</span>
-            {!loading && <span className={`font-medium ${muted}`}>· {tier.label}</span>}
+            {!loading && (
+              <span className={`font-medium ${muted}`}>· {tier.label}</span>
+            )}
           </div>
           <p className="m-0 flex flex-wrap items-baseline gap-3">
             <span className="text-[clamp(3rem,7vw,4.5rem)] font-extrabold leading-none tracking-tighter text-ink">
-              {loading ? "…" : streak?.current_count ?? "-"}
+              {loading ? "…" : (streak?.current_count ?? "-")}
             </span>
-            <span className={`text-3xl font-bold ${muted}`}>{currentCount === 1 ? "week" : "weeks"}</span>
+            <span className={`text-3xl font-bold ${muted}`}>
+              {currentCount === 1 ? "week" : "weeks"}
+            </span>
           </p>
           <p className={`m-0 max-w-md text-base leading-relaxed ${muted}`}>
-            Longest: {loading ? "…" : streak?.longest_count ?? "-"} {streak?.longest_count === 1 ? "week" : "weeks"}. Complete a session
+            Longest: {loading ? "…" : (streak?.longest_count ?? "-")}{" "}
+            {streak?.longest_count === 1 ? "week" : "weeks"}. Complete a session
             each week to keep it alive.
           </p>
           <div
@@ -248,7 +348,9 @@ export default function Dashboard({ user }) {
               <span
                 key={i}
                 className={`h-[26px] w-[26px] rounded-full border-2 ${
-                  didIt ? "border-accent bg-accent" : "border-dashed border-muted"
+                  didIt
+                    ? "border-accent bg-accent"
+                    : "border-dashed border-muted"
                 }`}
               />
             ))}
@@ -267,8 +369,11 @@ export default function Dashboard({ user }) {
           aria-label="At a glance"
         >
           <div className="flex flex-col gap-2 px-7 py-3 sm:py-1">
-            <h2 className={`m-0 flex items-center gap-2 text-[15px] font-semibold ${muted}`}>
-              <Trophy size={20} className="text-accent" aria-hidden="true" /> Badges earned
+            <h2
+              className={`m-0 flex items-center gap-2 text-[15px] font-semibold ${muted}`}
+            >
+              <Trophy size={20} className="text-accent" aria-hidden="true" />{" "}
+              Badges earned
             </h2>
             <div className="flex items-center gap-4">
               <p className={bigNumber}>{loading ? "…" : badges.length}</p>
@@ -289,7 +394,9 @@ export default function Dashboard({ user }) {
               </div>
             </div>
             {!loading && badges.length > 0 && (
-              <p className={`m-0 text-sm ${muted}`}>{badges.map((b) => b.name).join(", ")}</p>
+              <p className={`m-0 text-sm ${muted}`}>
+                {badges.map((b) => b.name).join(", ")}
+              </p>
             )}
             <Link to="/achievements" className={`${btn} mt-2.5`}>
               See all badges <ArrowRight size={18} aria-hidden="true" />
@@ -297,8 +404,15 @@ export default function Dashboard({ user }) {
           </div>
 
           <div className="flex flex-col gap-2 px-7 py-3 sm:py-1">
-            <h2 className={`m-0 flex items-center gap-2 text-[15px] font-semibold ${muted}`}>
-              <ArrowLeftRight size={20} className="text-accent" aria-hidden="true" /> Pending requests
+            <h2
+              className={`m-0 flex items-center gap-2 text-[15px] font-semibold ${muted}`}
+            >
+              <ArrowLeftRight
+                size={20}
+                className="text-accent"
+                aria-hidden="true"
+              />{" "}
+              Pending requests
             </h2>
             <p className={bigNumber}>{loading ? "…" : requests.length}</p>
             <Link to="/requests" className={`${btn} mt-2.5`}>
@@ -307,10 +421,17 @@ export default function Dashboard({ user }) {
           </div>
 
           <div className="flex flex-col gap-2 px-7 py-3 sm:py-1">
-            <h2 className={`m-0 flex items-center gap-2 text-[15px] font-semibold ${muted}`}>
-              <CalendarCheck size={20} className="text-accent" aria-hidden="true" /> Sessions done
+            <h2
+              className={`m-0 flex items-center gap-2 text-[15px] font-semibold ${muted}`}
+            >
+              <CalendarCheck
+                size={20}
+                className="text-accent"
+                aria-hidden="true"
+              />{" "}
+              Sessions done
             </h2>
-            <p className={bigNumber}>{loading ? "…" : completed ?? "–"}</p>
+            <p className={bigNumber}>{loading ? "…" : (completed ?? "–")}</p>
             <Link to="/sessions" className={`${btn} mt-2.5`}>
               Open sessions <ArrowRight size={18} aria-hidden="true" />
             </Link>
@@ -329,13 +450,19 @@ export default function Dashboard({ user }) {
             </Link>
           </div>
           <div className="relative mt-6">
-            <div className="absolute left-[6%] right-[6%] top-12 border-t-2 border-dashed border-line" aria-hidden="true" />
+            <div
+              className="absolute left-[6%] right-[6%] top-12 border-t-2 border-dashed border-line"
+              aria-hidden="true"
+            />
             <ol className="relative m-0 flex list-none gap-1 p-0">
               {weekDays.map((d, i) => {
                 const isToday = sameDay(d, today);
                 const count = perDay[i];
                 return (
-                  <li key={d.toISOString()} className="flex flex-1 flex-col items-center gap-2">
+                  <li
+                    key={d.toISOString()}
+                    className="flex flex-1 flex-col items-center gap-2"
+                  >
                     <span className={`text-[13px] font-semibold ${muted}`}>
                       {d.toLocaleDateString(undefined, { weekday: "short" })}
                     </span>
@@ -348,12 +475,20 @@ export default function Dashboard({ user }) {
                             : "border-2 border-dashed border-muted bg-card text-ink"
                       }`}
                     >
-                      {count > 0 && !isToday ? <Check size={20} strokeWidth={3} aria-hidden="true" /> : d.getDate()}
+                      {count > 0 && !isToday ? (
+                        <Check size={20} strokeWidth={3} aria-hidden="true" />
+                      ) : (
+                        d.getDate()
+                      )}
                     </span>
-                    <span className={`min-h-4 text-xs font-bold ${isToday ? "text-accent" : count > 0 ? "text-accent-dark dark:text-accent" : ""}`}>
+                    <span
+                      className={`min-h-4 text-xs font-bold ${isToday ? "text-accent" : count > 0 ? "text-accent-dark dark:text-accent" : ""}`}
+                    >
                       {isToday
                         ? `Today${count > 0 ? ` · ${count} session${count > 1 ? "s" : ""}` : ""}`
-                        : count > 0 ? `${count} session${count > 1 ? "s" : ""}` : "\u00a0"}
+                        : count > 0
+                          ? `${count} session${count > 1 ? "s" : ""}`
+                          : "\u00a0"}
                     </span>
                   </li>
                 );
@@ -363,10 +498,16 @@ export default function Dashboard({ user }) {
           <p className={`mb-0 mt-5 text-[15px] ${muted}`}>
             {weekTotal > 0 ? (
               <strong className="text-ink">
-                {weekTotal} session{weekTotal > 1 ? "s" : ""} this week. Keep it up.
+                {weekTotal} session{weekTotal > 1 ? "s" : ""} this week. Keep it
+                up.
               </strong>
             ) : (
-              <>No sessions yet. <strong className="text-ink">Book one to start your streak.</strong></>
+              <>
+                No sessions yet.{" "}
+                <strong className="text-ink">
+                  Book one to start your streak.
+                </strong>
+              </>
             )}
           </p>
         </section>
@@ -380,9 +521,13 @@ export default function Dashboard({ user }) {
           <span className="flex-1">
             <span className="flex items-center gap-2 text-[17px] font-bold">
               See AI matches
-              <span className="rounded-full bg-[#2563eb] px-2.5 py-0.5 text-xs font-extrabold text-white">AI</span>
+              <span className="rounded-full bg-[#2563eb] px-2.5 py-0.5 text-xs font-extrabold text-white">
+                AI
+              </span>
             </span>
-            <span className={`text-[15px] ${muted}`}>Suggested swap partners for you.</span>
+            <span className={`text-[15px] ${muted}`}>
+              Suggested swap partners for you.
+            </span>
           </span>
           <span className="inline-flex shrink-0 items-center gap-1.5 font-bold text-accent group-hover:underline">
             View matches <ArrowRight size={16} aria-hidden="true" />

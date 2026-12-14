@@ -19,7 +19,23 @@ def cosine_similarity(vec_a, vec_b):
     norm_b = sqrt(sum(b * b for b in vec_b))
     if norm_a == 0 or norm_b == 0:
         return 0.0
-    return dot / (norm_a * norm_b)
+    # Embeddings should be finite normalized vectors, but malformed legacy
+    # data must not leak NaN or out-of-range scores into the recommendation API.
+    score = dot / (norm_a * norm_b)
+    return max(0.0, min(1.0, score))
+
+
+def _offer_text(offer):
+    skill = offer.skill
+    return (f'Skill: {skill.name}. Category: {skill.category or "unspecified"}. '
+            f'Teaching level: {offer.get_level_display()}. '
+            f'Description: {offer.description or ""}')
+
+
+def _need_text(need):
+    return (f'Learning goal: {need.skill.name}. '
+            f'Category: {need.skill.category or "unspecified"}. '
+            f'Description: {need.description or ""}')
 
 
 def recommendations_stale(user):
@@ -45,10 +61,10 @@ def recommendations_stale(user):
 def refresh_user_embeddings(user):
     """Generate embeddings for the user's offers and needs that lack one."""
     for offer in user.offers.filter(embedding__isnull=True):
-        offer.embedding = embed_text(f"{offer.skill.name} {offer.description}")
+        offer.embedding = embed_text(_offer_text(offer))
         offer.save(update_fields=['embedding'])
     for need in user.needs.filter(embedding__isnull=True):
-        need.embedding = embed_text(f"{need.skill.name} {need.description}")
+        need.embedding = embed_text(_need_text(need))
         need.save(update_fields=['embedding'])
 
 
@@ -76,7 +92,7 @@ def refresh_recommendations(user):
                   .select_related('user', 'skill'))
     for offer in offers:
         if offer.embedding is None:
-            offer.embedding = embed_text(f"{offer.skill.name} {offer.description}")
+            offer.embedding = embed_text(_offer_text(offer))
             offer.save(update_fields=['embedding'])
     scored = []
     for offer in offers:

@@ -844,6 +844,8 @@ class MatchingTests(BaseTestCase):
         self.assertEqual(cosine_similarity([], []), 0.0)
         self.assertEqual(cosine_similarity([1, 0], [0, 1]), 0.0)
         self.assertAlmostEqual(cosine_similarity([1, 2], [2, 4]), 1.0)
+        self.assertEqual(cosine_similarity([1, 0], [-1, 0]), 0.0)
+        self.assertEqual(cosine_similarity([1, 0], [1, 1e-12]), 1.0)
 
     def test_recommendations_rank_relevant_offers(self):
         SkillNeed.objects.create(user=self.bert, skill=self.python,
