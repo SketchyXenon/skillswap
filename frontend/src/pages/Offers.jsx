@@ -9,11 +9,11 @@ const LEVELS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED']
 const LEVEL_LABEL = { BEGINNER: 'Beginner', INTERMEDIATE: 'Intermediate', ADVANCED: 'Advanced' }
 
 const fieldBase = 'min-h-[46px] w-full rounded-[10px] border-[1.5px] border-muted px-3.5 py-2.5 text-base focus:border-accent focus:ring-4 focus:ring-accent/25'
-const btnRaised = 'inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-[10px] border-accent bg-accent px-5 text-[1.05rem] font-bold text-accent-ink shadow-[0_3px_0_var(--accent-dark),0_6px_12px_rgba(37,99,235,0.25)] hover:bg-accent-dark hover:border-accent-dark'
-const btnRaisedSmall = 'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-4 text-[0.92rem] font-bold'
+const btnRaised = 'inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-[10px] border-accent bg-accent px-5 text-[1.05rem] font-bold text-accent-ink shadow-[0_3px_0_var(--accent-dark),0_6px_12px_rgba(37,99,235,0.25)] transition-colors hover:bg-accent-dark hover:border-accent-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60'
+const btnRaisedSmall = 'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-4 text-[0.92rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60'
 const btnToggle = `${btnRaisedSmall} border-accent bg-accent text-accent-ink shadow-[0_3px_0_var(--accent-dark),0_6px_12px_rgba(37,99,235,0.25)] hover:border-accent-dark hover:bg-accent-dark`
 const btnRemove = `${btnRaisedSmall} border-danger bg-danger text-white shadow-[0_3px_0_#8f2a20,0_6px_12px_rgba(192,57,43,0.25)] hover:brightness-90`
-const chipBase = 'min-h-10 cursor-pointer rounded-full border-[1.5px] px-4 text-sm font-semibold'
+const chipBase = 'min-h-10 cursor-pointer rounded-full border-[1.5px] px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
 function LevelBadge({ level }) {
   return (
@@ -39,6 +39,7 @@ export default function Offers() {
   const [showSuccess, setShowSuccess] = useState(false)
   const [successMessage, setSuccessMessage] = useState('')
   const [confirmAction, setConfirmAction] = useState(null)
+  const [confirmBusy, setConfirmBusy] = useState(false)
   const [query, setQuery] = useState('')
   const [levelFilter, setLevelFilter] = useState('ALL')
   const [draftBusy, setDraftBusy] = useState(false)
@@ -66,6 +67,9 @@ export default function Offers() {
   }
 
   const publishOffer = async () => {
+    if (confirmBusy) return
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current)
+    setConfirmBusy(true)
     setError(null)
     try {
       await api('/offers/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) }, confirmed: true })
@@ -75,7 +79,9 @@ export default function Offers() {
       setConfirmAction(null)
       load()
     } catch (err) {
-      setError(err)
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current)
+    } finally {
+      setConfirmBusy(false)
     }
   }
 
@@ -103,18 +109,27 @@ export default function Offers() {
     Boolean(aiStatus && !aiStatus.chat_enabled && !aiStatus.mock_fallback)
 
   const toggleActive = async (offer) => {
+    if (confirmBusy) return
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current)
+    setConfirmBusy(true)
     setError(null)
     try {
       await api(`/offers/${offer.id}/`, { method: 'PATCH', body: { is_active: !offer.is_active }, confirmed: true })
       setSuccessMessage(`Offer ${offer.is_active ? 'deactivated' : 'activated'}. ${offer.is_active ? 'It is hidden from browsing and new matches.' : 'Students can now discover it and request a swap.'}`)
       setShowSuccess(true)
+      setConfirmAction(null)
       load()
     } catch (err) {
-      setError(err)
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current)
+    } finally {
+      setConfirmBusy(false)
     }
   }
 
   const removeOffer = async (offer) => {
+    if (confirmBusy) return
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current)
+    setConfirmBusy(true)
     setError(null)
     try {
       await api(`/offers/${offer.id}/`, {
@@ -124,9 +139,12 @@ export default function Offers() {
       })
       setSuccessMessage('Offer deleted. It has been removed from your skill listings.')
       setShowSuccess(true)
+      setConfirmAction(null)
       load()
     } catch (err) {
-      setError(err)
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current)
+    } finally {
+      setConfirmBusy(false)
     }
   }
 
@@ -296,11 +314,12 @@ export default function Offers() {
         tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
+        inlineError={confirmAction?.inlineError}
+        confirmDisabled={confirmBusy}
+        cancelDisabled={confirmBusy}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
-          const run = confirmAction?.run
-          setConfirmAction(null)
-          run?.()
+          confirmAction?.run?.()
         }}
       />
     </>

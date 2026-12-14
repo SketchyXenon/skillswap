@@ -232,6 +232,7 @@ export default function Profile() {
           tone="primary"
           inlineError={noChangesMessage}
           confirmDisabled={!hasChanges || saving}
+          cancelDisabled={saving}
           cancelText="Edit again"
           dismissOnBackdrop
           onCancel={() => {
@@ -260,8 +261,6 @@ export default function Profile() {
           </div>
         </div>
         <Error error={noChangesMessage ? null : error} />
-
-        <Error error={error} />
 
         <div className={`${grid} mb-8`}>
           <section className={`${cardBox} space-y-2 p-5`}>

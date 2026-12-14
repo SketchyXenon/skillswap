@@ -21,6 +21,7 @@ import {
   Error,
   Field,
   SkeletonGrid,
+  Toast,
 } from "../components/ui.jsx";
 import {
   btnDanger,
@@ -55,6 +56,7 @@ export default function Sessions() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState("");
   const [confirmAction, setConfirmAction] = useState(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [plans, setPlans] = useState({});
   const [expandedPlanId, setExpandedPlanId] = useState(null);
   const [planLoadingId, setPlanLoadingId] = useState(null);
@@ -102,6 +104,9 @@ export default function Sessions() {
 
   // updates the scheduled date and time of a session
   const patch = async (session, body) => {
+    if (confirmBusy) return;
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current);
+    setConfirmBusy(true);
     setError(null);
     try {
       await api(`/sessions/${session.id}/`, {
@@ -110,14 +115,20 @@ export default function Sessions() {
         confirmed: true,
       });
       setNotice("Session schedule updated.");
+      setConfirmAction(null);
       load();
     } catch (err) {
-      setError(err);
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
   // marks a session as done or cancels it after confirmation
   const act = async (session, action) => {
+    if (confirmBusy) return;
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current);
+    setConfirmBusy(true);
     setError(null);
     try {
       const confirmationPhrase =
@@ -134,14 +145,20 @@ export default function Sessions() {
           ? "Session marked complete! Your learning streak and achievements were updated."
           : "Session cancelled.",
       );
+      setConfirmAction(null);
       load();
     } catch (err) {
-      setError(err);
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
   // sends the star rating and feedback for a finished session
   const submitReview = async (session) => {
+    if (confirmBusy) return;
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current);
+    setConfirmBusy(true);
     setError(null);
     try {
       await api("/reviews/", {
@@ -156,9 +173,12 @@ export default function Sessions() {
       setReviewing(null);
       setReview({ rating: "5", comment: "" });
       setNotice("Review submitted successfully.");
+      setConfirmAction(null);
       load();
     } catch (err) {
-      setError(err);
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current);
+    } finally {
+      setConfirmBusy(false);
     }
   };
 
@@ -243,13 +263,7 @@ export default function Sessions() {
       <AIStatusNotice />
       <Error error={error} />
 
-      {/* success alert banner when a session is updated or finished */}
-      {notice && (
-        <div className="my-3 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-400">
-          <CheckCircle2 size={16} />
-          <span>{notice}</span>
-        </div>
-      )}
+      <Toast message={notice} onDismiss={() => setNotice("")} />
 
       {/* filter buttons to switch between all, scheduled, completed, and cancelled */}
       {!loading && sessions.length > 0 && (
@@ -581,14 +595,13 @@ export default function Sessions() {
         tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
-        confirmDisabled={confirmAction?.confirmDisabled}
+        confirmDisabled={confirmBusy || confirmAction?.confirmDisabled}
         inlineError={confirmAction?.inlineError}
+        cancelDisabled={confirmBusy}
         cancelText={confirmAction?.cancelText}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
-          const run = confirmAction?.run;
-          setConfirmAction(null);
-          run?.();
+          confirmAction?.run?.();
         }}
       />
     </div>

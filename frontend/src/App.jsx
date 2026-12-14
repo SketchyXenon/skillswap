@@ -401,10 +401,8 @@ function NotFound() {
       <p className={muted}>
         The page you are looking for does not exist or has been moved.
       </p>
-      <NavLink to="/" className="mt-4">
-        <button className={btnPrimary} type="button">
-          Back to Dashboard
-        </button>
+      <NavLink to="/" className={`${btnPrimary} mt-4 no-underline`}>
+        Back to Dashboard
       </NavLink>
     </div>
   );

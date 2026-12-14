@@ -120,6 +120,7 @@ export default function Matches() {
               <button
                 type="button"
                 className={btnSecondary}
+                aria-expanded={expandedId === match.offer.id}
                 disabled={loadingId === match.offer.id || (aiStatus && !aiStatus.chat_enabled && !aiStatus.mock_fallback)}
                 onClick={() => explainMatch(match.offer.id)}
               >
@@ -161,7 +162,6 @@ export default function Matches() {
                     </div>
                   </>
                 )}
-                {requestErrors[match.offer.id] && <Error error={requestErrors[match.offer.id]} />}
               </form>
             )}
             {explanationErrors[match.offer.id] && <Error error={explanationErrors[match.offer.id]} className="mt-3" />}
@@ -180,7 +180,15 @@ export default function Matches() {
         description="Your selected offer and message will be sent to the other member. They can accept or decline from Swap requests."
         confirmText="Send request"
         tone="primary"
-        onCancel={() => setPendingRequestId(null)}
+        inlineError={pendingRequestId ? requestErrors[pendingRequestId]?.message : ""}
+        confirmDisabled={Boolean(sendingId)}
+        cancelDisabled={Boolean(sendingId)}
+        onCancel={() => {
+          if (pendingRequestId) {
+            setRequestErrors((current) => ({ ...current, [pendingRequestId]: null }))
+          }
+          setPendingRequestId(null)
+        }}
         onConfirm={performSendRequest}
       />
     </>

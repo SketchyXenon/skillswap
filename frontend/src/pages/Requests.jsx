@@ -12,6 +12,7 @@ export default function Requests() {
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
   const [confirmAction, setConfirmAction] = useState(null)
+  const [actionBusy, setActionBusy] = useState(false)
 
   const load = useCallback(async (activeBox) => {
     setError(null)
@@ -28,6 +29,9 @@ export default function Requests() {
   useEffect(() => { load(box) }, [box, load])
 
   const act = async (request, action) => {
+    if (actionBusy) return
+    setConfirmAction((current) => current ? { ...current, inlineError: "" } : current)
+    setActionBusy(true)
     setError(null)
     try {
       const confirmationPhrase = action === 'decline' ? 'DECLINE' : action === 'cancel' ? 'CANCEL' : undefined
@@ -42,9 +46,12 @@ export default function Requests() {
         cancel: 'Request cancelled. Any scheduled sessions in this swap were cancelled too.',
       }
       setNotice(successMessages[action])
+      setConfirmAction(null)
       load(box)
     } catch (err) {
-      setError(err)
+      setConfirmAction((current) => current ? { ...current, inlineError: err.message } : current)
+    } finally {
+      setActionBusy(false)
     }
   }
 
@@ -113,11 +120,12 @@ export default function Requests() {
         tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
+        inlineError={confirmAction?.inlineError}
+        confirmDisabled={actionBusy}
+        cancelDisabled={actionBusy}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
-          const run = confirmAction?.run
-          setConfirmAction(null)
-          run?.()
+          confirmAction?.run?.()
         }}
       />
     </>

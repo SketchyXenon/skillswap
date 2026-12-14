@@ -7,10 +7,10 @@ import { btnPrimary, card, controlLg, listItem, muted, row } from '../components
 
 const fieldBase = 'min-h-[46px] w-full rounded-[10px] border-[1.5px] border-muted px-3.5 py-2.5 text-base focus:border-accent focus:ring-4 focus:ring-accent/25'
 const btnRaised = 'inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-[10px] border-accent bg-accent px-5 text-[1.05rem] font-bold text-accent-ink shadow-[0_3px_0_var(--accent-dark),0_6px_12px_rgba(37,99,235,0.25)] hover:bg-accent-dark hover:border-accent-dark disabled:cursor-not-allowed disabled:opacity-60'
-const btnRaisedSmall = 'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-4 text-[0.92rem] font-bold'
+const btnRaisedSmall = 'inline-flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-4 text-[0.92rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60'
 const btnFind = `${btnRaisedSmall} border-accent bg-accent text-accent-ink shadow-[0_3px_0_var(--accent-dark),0_6px_12px_rgba(37,99,235,0.25)] hover:border-accent-dark hover:bg-accent-dark`
 const btnRemove = `${btnRaisedSmall} border-danger bg-danger text-white shadow-[0_3px_0_#8f2a20,0_6px_12px_rgba(192,57,43,0.25)] hover:brightness-90`
-const chipBase = 'min-h-10 cursor-pointer rounded-[10px] border-[1.5px] px-4 text-sm font-semibold'
+const chipBase = 'min-h-10 cursor-pointer rounded-[10px] border-[1.5px] px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 const badge = 'inline-flex h-7 items-center rounded-full bg-accent-soft px-2.5 text-[0.8rem] font-bold text-accent-dark'
 const LEVEL_LABEL = { BEGINNER: 'Beginner', INTERMEDIATE: 'Intermediate', ADVANCED: 'Advanced' }
 
@@ -37,7 +37,11 @@ export default function Needs() {
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState('')
   const [needToDelete, setNeedToDelete] = useState(null)
+  const [deleteError, setDeleteError] = useState("")
+  const [deleteBusy, setDeleteBusy] = useState(false)
   const [confirmPost, setConfirmPost] = useState(false)
+  const [postError, setPostError] = useState("")
+  const [postBusy, setPostBusy] = useState(false)
   const [pendingRequestId, setPendingRequestId] = useState(null)
   const [draftBusy, setDraftBusy] = useState(false)
   const [draftSource, setDraftSource] = useState('')
@@ -60,10 +64,14 @@ export default function Needs() {
 
   const addNeed = (event) => {
     event.preventDefault()
+    setPostError("")
     setConfirmPost(true)
   }
 
   const submitNeed = async () => {
+    if (postBusy) return
+    setPostError("")
+    setPostBusy(true)
     setError(null)
     try {
       await api('/needs/', { method: 'POST', body: { ...form, skill_id: Number(form.skill_id) }, confirmed: true })
@@ -72,7 +80,9 @@ export default function Needs() {
       setConfirmPost(false)
       load()
     } catch (err) {
-      setError(err)
+      setPostError(err.message)
+    } finally {
+      setPostBusy(false)
     }
   }
 
@@ -96,6 +106,9 @@ export default function Needs() {
   }
 
   const removeNeed = async (need) => {
+    if (!need || deleteBusy) return
+    setDeleteBusy(true)
+    setDeleteError("")
     setError(null)
     try {
       await api(`/needs/${need.id}/`, {
@@ -104,9 +117,12 @@ export default function Needs() {
         confirmed: true,
       })
       setNotice('Learning need deleted. It has been removed from your matching preferences.')
+      setNeedToDelete(null)
       load()
     } catch (err) {
-      setError(err)
+      setDeleteError(err.message)
+    } finally {
+      setDeleteBusy(false)
     }
   }
 
@@ -125,6 +141,7 @@ export default function Needs() {
   const performSendRequest = async () => {
     const requestedOfferId = pendingRequestId
     if (!requestedOfferId || sendingId) return
+    setRequestErrors((current) => ({ ...current, [requestedOfferId]: null }))
     setSendingId(requestedOfferId)
     setRequestErrors((current) => ({ ...current, [requestedOfferId]: null }))
     try {
@@ -227,7 +244,7 @@ export default function Needs() {
                 </div>
                 <div className={`${row} w-full justify-between`}>
                   <button type="button" className={btnFind} onClick={() => findTeachers(n.skill.id)}>Find teachers</button>
-                  <button type="button" className={btnRemove} onClick={() => setNeedToDelete(n)}>
+                  <button type="button" className={btnRemove} onClick={() => { setDeleteError(""); setNeedToDelete(n) }}>
                     <Trash2 size={16} aria-hidden="true" />
                     Delete
                   </button>
@@ -318,7 +335,6 @@ export default function Needs() {
                       </button>
                     </>
                   )}
-                  <Error error={requestErrors[o.id]} />
                 </form>
               )}
             </article>
@@ -332,7 +348,13 @@ export default function Needs() {
         description="Your selected skill and learning goal will be saved to your account and used for matching recommendations."
         confirmText="Post need"
         tone="primary"
-        onCancel={() => setConfirmPost(false)}
+        inlineError={postError}
+        confirmDisabled={postBusy}
+        cancelDisabled={postBusy}
+        onCancel={() => {
+          setConfirmPost(false)
+          setPostError("")
+        }}
         onConfirm={submitNeed}
       />
       <ConfirmActionDialog
@@ -341,7 +363,15 @@ export default function Needs() {
         description="This sends your selected offer and message to the other member. They can accept or decline it from Swap requests."
         confirmText="Send request"
         tone="primary"
-        onCancel={() => setPendingRequestId(null)}
+        inlineError={pendingRequestId ? requestErrors[pendingRequestId]?.message : ""}
+        confirmDisabled={Boolean(sendingId)}
+        cancelDisabled={Boolean(sendingId)}
+        onCancel={() => {
+          if (pendingRequestId) {
+            setRequestErrors((current) => ({ ...current, [pendingRequestId]: null }))
+          }
+          setPendingRequestId(null)
+        }}
         onConfirm={performSendRequest}
       />
       <ConfirmActionDialog
@@ -352,11 +382,15 @@ export default function Needs() {
         secondConfirmText="DELETE"
         finalConfirmText="Delete permanently"
         tone="danger"
-        onCancel={() => setNeedToDelete(null)}
-        onConfirm={() => {
-          const need = needToDelete
+        inlineError={deleteError}
+        confirmDisabled={deleteBusy}
+        cancelDisabled={deleteBusy}
+        onCancel={() => {
           setNeedToDelete(null)
-          if (need) removeNeed(need)
+          setDeleteError("")
+        }}
+        onConfirm={() => {
+          removeNeed(needToDelete)
         }}
       />
     </>
