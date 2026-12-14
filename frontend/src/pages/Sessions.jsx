@@ -1,32 +1,28 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Calendar,
-  Clock,
-  MapPin,
-  Sparkles,
-  Star,
-  XCircle,
-} from "lucide-react";
+// Vector icons from Lucide React used for session cards and buttons
+import { Calendar, Clock, MapPin, Sparkles, Star, XCircle } from "lucide-react";
+// Helper that sends authenticated HTTP requests (GET, POST, PATCH) to the Django backend
 import { api } from "../api.js";
+// AI status banner, source label, and hook to check if the AI study plan service is active
 import AIStatusNotice, {
   AIResultSource,
   useAIStatus,
 } from "../components/AIStatusNotice.jsx";
+// Reusable UI components (cards, confirmation popup, error box, form field wrapper, loading skeleton)
 import {
   Card,
   ConfirmActionDialog,
   Error as ErrorMessage,
   Field,
   SkeletonGrid,
-  Toast,
 } from "../components/ui.jsx";
+// Shared Tailwind CSS button, layout, and status badge styles used across the app
 import {
   btnDanger,
   btnPrimary,
   btnSecondary,
   cardBox,
-  grid,
   muted,
   row,
   tagDefault,
@@ -46,22 +42,34 @@ function toLocalDateTimeValue(timestamp) {
 }
 
 export default function Sessions() {
+  // List of tutoring sessions fetched from the database
   const [sessions, setSessions] = useState([]);
+  // Whether the page is currently loading data from the server
   const [loading, setLoading] = useState(true);
+  // Active status filter tab: 'ALL', 'SCHEDULED', 'DONE', or 'CANCELLED'
   const [filter, setFilter] = useState("ALL");
+  // ID of the session currently open for writing a partner review
   const [reviewing, setReviewing] = useState(null);
+  // Star rating (1-5) and optional comment being typed by the user
   const [review, setReview] = useState({ rating: "5", comment: "" });
+  // API or validation error to display on screen
   const [error, setError] = useState(null);
+  // Green success notification text
   const [notice, setNotice] = useState("");
+  // Popup details when asking the user to confirm an action
   const [confirmAction, setConfirmAction] = useState(null);
-  const [confirmBusy, setConfirmBusy] = useState(false);
+  // Generated AI study plans keyed by session ID
   const [plans, setPlans] = useState({});
+  // Which session's AI study plan box is expanded
   const [expandedPlanId, setExpandedPlanId] = useState(null);
+  // Which session is waiting for the AI study plan API
   const [planLoadingId, setPlanLoadingId] = useState(null);
+  // Errors specific to generating an AI study plan, keyed by session ID
   const [planErrors, setPlanErrors] = useState({});
+  // Whether the backend AI provider or mock fallback is enabled
   const { status: aiStatus } = useAIStatus();
 
-  // fetches all tutoring sessions from the backend
+  // Fetches all tutoring sessions of the logged-in user from GET /api/sessions/
   const load = useCallback(async () => {
     setError(null);
     setLoading(true);
@@ -74,11 +82,12 @@ export default function Sessions() {
     }
   }, []);
 
+  // Runs load() as soon as the Sessions page opens
   useEffect(() => {
     load();
   }, [load]);
 
-  // builds or toggles the AI study plan for a scheduled session
+  // Builds or toggles the AI study plan for a scheduled session
   const getPlan = async (sessionId) => {
     if (planLoadingId === sessionId) return;
     if (plans[sessionId]) {
@@ -100,7 +109,7 @@ export default function Sessions() {
     }
   };
 
-  // updates the scheduled date and time of a session
+  // Updates the scheduled date and time of a session
   const patch = async (session, body) => {
     if (confirmBusy) return;
     setConfirmAction((current) =>
@@ -115,7 +124,6 @@ export default function Sessions() {
         confirmed: true,
       });
       setNotice("Session schedule updated.");
-      setConfirmAction(null);
       load();
     } catch (err) {
       setConfirmAction((current) =>
@@ -126,7 +134,7 @@ export default function Sessions() {
     }
   };
 
-  // marks a session as done or cancels it after confirmation
+  // Marks a session as done or cancels it after confirmation
   const act = async (session, action) => {
     if (confirmBusy) return;
     setConfirmAction((current) =>
@@ -149,7 +157,6 @@ export default function Sessions() {
           ? "Session marked complete! Your learning streak and achievements were updated."
           : "Session cancelled.",
       );
-      setConfirmAction(null);
       load();
     } catch (err) {
       setConfirmAction((current) =>
@@ -178,10 +185,10 @@ export default function Sessions() {
         },
         confirmed: true,
       });
+      // Closes the review form, resets inputs, shows a banner, reloads sessions
       setReviewing(null);
       setReview({ rating: "5", comment: "" });
       setNotice("Review submitted successfully.");
-      setConfirmAction(null);
       load();
     } catch (err) {
       setConfirmAction((current) =>
@@ -192,7 +199,7 @@ export default function Sessions() {
     }
   };
 
-  // counts for the top summary cards
+  // Counts for the top summary cards
   const scheduledCount = sessions.filter(
     (s) => s.status === "SCHEDULED",
   ).length;
@@ -201,14 +208,14 @@ export default function Sessions() {
     (s) => s.status === "CANCELLED",
   ).length;
 
-  // filters the session cards based on which tab is clicked
+  // Filters which session cards appear depending on the selected tab
   const visibleSessions = sessions.filter((s) =>
     filter === "ALL" ? true : s.status === filter,
   );
 
   return (
     <div>
-      {/* page title and description */}
+      {/* Page header */}
       <div className="mb-6">
         <h1 className="mb-1 text-3xl font-bold tracking-tight text-ink">
           Peer Tutoring Sessions
@@ -261,6 +268,7 @@ export default function Sessions() {
         </div>
       </div>
 
+      {/* AI provider notice and any API error */}
       <AIStatusNotice />
       <ErrorMessage error={error} />
 
@@ -287,17 +295,14 @@ export default function Sessions() {
         </div>
       )}
 
-      {/* loading skeleton while fetching sessions */}
+      {/* Placeholder skeleton cards while fetching sessions */}
       {loading && <SkeletonGrid count={3} className="mt-4 mb-8" />}
 
-      {/* empty state card when the student has no sessions yet */}
+      {/* Empty state when the student has no sessions yet */}
       {!loading && !error && sessions.length === 0 && (
         <div
           className={`${cardBox} mt-6 flex flex-col items-center justify-center px-6 py-12 text-center`}
         >
-          <span className="mb-3 inline-flex size-12 items-center justify-center rounded-2xl bg-accent/15 text-accent">
-            <Calendar size={24} />
-          </span>
           <h3 className="m-0 text-lg font-bold">
             No tutoring sessions scheduled yet
           </h3>
@@ -316,7 +321,7 @@ export default function Sessions() {
         </div>
       )}
 
-      {/* message when a filter tab has zero matching sessions */}
+      {/* Shown when the selected filter tab has no matching sessions */}
       {!loading &&
         !error &&
         sessions.length > 0 &&
@@ -362,11 +367,12 @@ export default function Sessions() {
                 </span>
               </div>
 
+              {/* Who is teaching which skill */}
               <p className="mb-3 text-sm">
                 <strong>{teacher}</strong> teaches <strong>{skillName}</strong>
               </p>
 
-              {/* date, duration, and location details */}
+              {/* Date, duration, and location */}
               <div className={`${muted} mb-4 flex flex-col gap-1.5 text-xs`}>
                 <span className="inline-flex items-center gap-1.5">
                   <Calendar size={14} />
@@ -384,7 +390,7 @@ export default function Sessions() {
                 )}
               </div>
 
-              {/* AI study plan button for upcoming sessions */}
+              {/* AI study plan: only while the session is still SCHEDULED */}
               {s.status === "SCHEDULED" && (
                 <div className="mb-3">
                   <button
@@ -427,21 +433,28 @@ export default function Sessions() {
                     e.preventDefault();
                     const selectedTime = e.currentTarget.elements.when.value;
                     const selectedDate = new Date(selectedTime);
+                    // Prevents empty or invalid timestamps
                     if (!selectedTime || Number.isNaN(selectedDate.getTime())) {
                       setError(
-                        new globalThis.Error("Choose a valid session date and time."),
+                        new globalThis.Error(
+                          "Choose a valid session date and time.",
+                        ),
                       );
                       return;
                     }
+                    // Prevents scheduling a session in the past
                     if (selectedDate <= new Date()) {
                       setError(
-                        new globalThis.Error("Choose a session time in the future."),
+                        new globalThis.Error(
+                          "Choose a session time in the future.",
+                        ),
                       );
                       return;
                     }
                     const unchangedTime =
                       selectedTime === toLocalDateTimeValue(s.scheduled_at);
                     const scheduledAt = selectedDate.toISOString();
+                    // Opens the confirmation popup before sending PATCH /api/sessions/{id}/
                     setConfirmAction({
                       title: "Save this session time?",
                       description: unchangedTime
@@ -507,7 +520,7 @@ export default function Sessions() {
                 </form>
               )}
 
-              {/* rating and review form for completed sessions */}
+              {/* Rating and review form for completed sessions */}
               {s.status === "DONE" &&
                 (reviewing === s.id ? (
                   <div className="flex flex-col gap-2 border-t border-line pt-3">
@@ -572,7 +585,7 @@ export default function Sessions() {
                   </button>
                 ))}
 
-              {/* message shown if the session was cancelled */}
+              {/* Message shown if the session was cancelled */}
               {s.status === "CANCELLED" && (
                 <p
                   className={`${muted} mt-2 inline-flex items-center gap-1.5 text-xs`}
@@ -586,7 +599,7 @@ export default function Sessions() {
         })}
       </div>
 
-      {/* confirmation popup before saving time, completing, cancelling, or submitting a review */}
+      {/* Confirmation popup before saving time, completing, cancelling, or reviewing */}
       <ConfirmActionDialog
         open={Boolean(confirmAction)}
         title={confirmAction?.title}
@@ -595,13 +608,14 @@ export default function Sessions() {
         tone={confirmAction?.tone}
         secondConfirmText={confirmAction?.secondConfirmText}
         finalConfirmText={confirmAction?.finalConfirmText}
-        confirmDisabled={confirmBusy || confirmAction?.confirmDisabled}
+        confirmDisabled={confirmAction?.confirmDisabled}
         inlineError={confirmAction?.inlineError}
-        cancelDisabled={confirmBusy}
         cancelText={confirmAction?.cancelText}
         onCancel={() => setConfirmAction(null)}
         onConfirm={() => {
-          confirmAction?.run?.();
+          const run = confirmAction?.run;
+          setConfirmAction(null);
+          run?.();
         }}
       />
     </div>
