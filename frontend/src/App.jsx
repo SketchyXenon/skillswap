@@ -54,6 +54,9 @@ import { PrivacyPage, TermsPage } from "./pages/Policies.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import InstructorWorkspace from "./workspaces/instructor/InstructorWorkspace.jsx";
 import InstructorRegister from "./workspaces/instructor/instructorRegister.jsx";
+import InstructorRequests from "./workspaces/instructor/InstructorRequests.jsx";
+import InstructorSessions from "./workspaces/instructor/InstructorSessions.jsx";
+import InstructorSkills from "./workspaces/instructor/InstructorSkills.jsx";
 import AdminWorkspace from "./workspaces/administrator/AdminWorkspace.jsx";
 
 const iconText = {
@@ -675,6 +678,21 @@ export default function App() {
                   </RoleProtected>
                 }
               />
+              <Route 
+                path="/instructor/requests" 
+                element={
+                  <RoleProtected role="INSTRUCTOR">
+                    <InstructorRequests />
+                  </RoleProtected>} />
+              <Route 
+                path="/instructor/sessions" 
+                element={<RoleProtected role="INSTRUCTOR">
+                  <InstructorSessions />
+                </RoleProtected>} />
+              <Route 
+                path="/instructor/skills" 
+                element={<RoleProtected role="INSTRUCTOR">
+                  <InstructorSkills /></RoleProtected>} />
               <Route
                 path="/admin"
                 element={

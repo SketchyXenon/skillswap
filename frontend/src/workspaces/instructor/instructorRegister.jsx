@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../api.js";
 import { cardBox, muted } from "../../components/ui.jsx";
 
-const STUDENT_ID = /^32\d{5}$/; // same rule as the backend: 7 digits starting with 32
+const INSTRUCTOR_ID = /^32\d{5}$/; // adjust if instructor IDs follow a different rule
 
 const inputClass =
   "mt-1 block w-full rounded-md border border-line bg-transparent px-3 py-2 " +
@@ -12,10 +12,9 @@ const inputClass =
 const EMPTY = {
   username: "",
   email: "",
+  instructor_id: "",
   password: "",
   confirm: "",
-  student_id: "",
-  program: "",
 };
 
 // Pull { field: "message" } out of a DRF 400 response.
@@ -50,18 +49,8 @@ function Field({ label, name, error, children }) {
 export default function InstructorRegister() {
   const navigate = useNavigate();
   const [form, setForm] = useState(EMPTY);
-  const [programs, setPrograms] = useState([]);
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
-
-  // The programs list is public (GET /api/programs/) and not paginated.
-  useEffect(() => {
-    let active = true;
-    api("/programs/")
-      .then((list) => { if (active) setPrograms(Array.isArray(list) ? list : []); })
-      .catch(() => { if (active) setPrograms([]); });
-    return () => { active = false; };
-  }, []);
 
   const set = (name) => (event) =>
     setForm((prev) => ({ ...prev, [name]: event.target.value }));
@@ -69,11 +58,10 @@ export default function InstructorRegister() {
   async function onSubmit(event) {
     event.preventDefault();
     const next = {};
-    if (!STUDENT_ID.test(form.student_id)) {
-      next.student_id = "Use 7 digits starting with 32, for example 3200010.";
+    if (!INSTRUCTOR_ID.test(form.instructor_id)) {
+      next.instructor_id = "Use 7 digits starting with 32, for example 3200010.";
     }
     if (form.password !== form.confirm) next.confirm = "Passwords do not match.";
-    if (!form.program) next.program = "Choose a program.";
     if (Object.keys(next).length) { setErrors(next); return; }
 
     setErrors({});
@@ -83,7 +71,7 @@ export default function InstructorRegister() {
       // ADJUST HERE if your api helper takes the request differently.
       await api("/instructor/register/", {
         method: "POST",
-        body: { ...payload, program: Number(payload.program) },
+        body: payload,
       });
       navigate("/login", { replace: true, state: { registered: true } });
     } catch (err) {
@@ -114,21 +102,9 @@ export default function InstructorRegister() {
             onChange={set("email")} autoComplete="email" required />
         </Field>
 
-        <Field label="School ID" name="student_id" error={errors.student_id}>
-          <input id="student_id" inputMode="numeric" maxLength={7} className={inputClass}
-            value={form.student_id} onChange={set("student_id")} placeholder="3200010" required />
-        </Field>
-
-        <Field label="Program" name="program" error={errors.program}>
-          <select id="program" className={inputClass} value={form.program}
-            onChange={set("program")} required>
-            <option value="">Select a program</option>
-            {programs.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.code ? `${p.code} - ${p.name}` : p.name}
-              </option>
-            ))}
-          </select>
+        <Field label="Instructor ID" name="instructor_id" error={errors.instructor_id}>
+          <input id="instructor_id" inputMode="numeric" maxLength={7} className={inputClass}
+            value={form.instructor_id} onChange={set("instructor_id")} placeholder="3200010" required />
         </Field>
 
         <Field label="Password" name="password" error={errors.password}>

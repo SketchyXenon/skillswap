@@ -1,8 +1,8 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   House, HandHelping, Search, Sparkles, ArrowLeftRight, Calendar,
-  Trophy, UserRound, GraduationCap, UsersRound, BookOpen, Layers3,
-  MessageSquareText, Star, CalendarClock, Award, LogOut,
+  Trophy, UserRound, UsersRound, BookOpen, Layers3,
+  MessageSquareText, Star, CalendarClock, Award, LogOut, LayoutDashboard,
 } from 'lucide-react'
 
 const appNav = [
@@ -13,6 +13,16 @@ const appNav = [
   { to: '/requests', label: 'Requests', Icon: ArrowLeftRight },
   { to: '/sessions', label: 'Sessions', Icon: Calendar },
   { to: '/achievements', label: 'Achievements', Icon: Trophy },
+  { to: '/profile', label: 'Profile', Icon: UserRound },
+]
+
+// Instructors share this sidebar but only see the tools they can use:
+// no Offers, Needs, Matches or Achievements.
+const instructorNav = [
+  { to: '/instructor', label: 'Dashboard', Icon: LayoutDashboard },
+  { to: '/instructor/requests', label: 'Requests', Icon: ArrowLeftRight },
+  { to: '/instructor/sessions', label: 'Sessions', Icon: Calendar },
+  { to: '/instructor/skills', label: 'Skills', Icon: BookOpen },
   { to: '/profile', label: 'Profile', Icon: UserRound },
 ]
 
@@ -44,6 +54,7 @@ export default function Sidebar({ user, onLogout }) {
     ? selectedSection
     : 'users'
   const initials = user?.username?.trim()?.slice(0, 1)?.toUpperCase() || 'U'
+  const appItems = user?.role === 'INSTRUCTOR' ? instructorNav : appNav
 
   return (
     <aside className="sticky top-0 flex h-dvh w-60 shrink-0 flex-col gap-3 overflow-hidden bg-brand-deep px-3 py-4 text-white max-sm:w-20 max-sm:px-2">
@@ -81,9 +92,9 @@ export default function Sidebar({ user, onLogout }) {
             })}
           </ul>
         </> : <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {[...appNav, ...(user?.role === 'INSTRUCTOR' ? [{ to: '/instructor', label: 'Instructor', Icon: GraduationCap }] : [])].map(({ to, label, Icon }) => (
+          {appItems.map(({ to, label, Icon }) => (
             <li key={to}>
-              <NavLink to={to} end={to === '/'} title={label} aria-label={label} className={({ isActive }) => activeClasses(isActive)}>
+              <NavLink to={to} end title={label} aria-label={label} className={({ isActive }) => activeClasses(isActive)}>
                 <Icon size={18} aria-hidden="true" /><span className="max-sm:hidden">{label}</span>
               </NavLink>
             </li>

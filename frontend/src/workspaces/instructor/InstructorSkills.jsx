@@ -1,0 +1,322 @@
+import { useEffect, useState } from "react";
+import { BookOpen, X } from "lucide-react";
+import { api } from "../../api.js";
+import {
+  Card,
+  Error as ErrorAlert,
+  Field,
+  btnPrimary,
+  muted,
+  tagDefault,
+} from "../../components/ui.jsx";
+import {
+  Avatar,
+  EmptyState,
+  PageHeader,
+  fullName,
+  useLoad,
+} from "./parts.jsx";
+
+const LEVELS = [
+  ["BEGINNER", "Beginner"],
+  ["INTERMEDIATE", "Intermediate"],
+  ["ADVANCED", "Advanced"],
+];
+
+const input = "w-full";
+const success =
+  "m-0 rounded-lg bg-success px-3 py-2 text-sm font-medium text-success-ink";
+
+// Search-as-you-type student chooser.
+function StudentPicker({ selected, onSelect }) {
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState([]);
+
+  useEffect(() => {
+    if (selected) return undefined;
+    let active = true;
+    const timer = setTimeout(() => {
+      api(`/instructor/students/?q=${encodeURIComponent(query.trim())}`)
+        .then((list) => active && setResults(list))
+        .catch(() => active && setResults([]));
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [query, selected]);
+
+  if (selected) {
+    return (
+      <div className="flex items-center gap-3 rounded-lg border border-accent bg-accent-soft/60 px-3 py-2">
+        <Avatar user={selected} />
+        <div className="min-w-0 flex-1">
+          <p className="m-0 truncate font-semibold text-ink">{fullName(selected)}</p>
+          <p className={`${muted} m-0 truncate text-xs`}>
+            {selected.student_id}
+            {selected.program_code ? `, ${selected.program_code}` : ""}
+          </p>
+        </div>
+        <button
+          type="button"
+          aria-label="Choose a different student"
+          onClick={() => onSelect(null)}
+          className="flex size-8 items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted hover:bg-line hover:text-ink"
+        >
+          <X size={16} aria-hidden="true" />
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <input
+        type="search"
+        className={input}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        placeholder="Search by name, username or ID"
+      />
+      <ul className="mb-0 mt-2 max-h-44 list-none divide-y divide-line overflow-y-auto rounded-lg border border-line p-0">
+        {results.length === 0 && (
+          <li className={`${muted} px-3 py-2 text-sm`}>No students found.</li>
+        )}
+        {results.map((student) => (
+          <li key={student.id}>
+            <button
+              type="button"
+              onClick={() => onSelect(student)}
+              className="flex w-full items-center gap-3 rounded-none border-0 bg-transparent px-3 py-2 text-left font-normal text-ink hover:bg-accent-soft"
+            >
+              <Avatar user={student} className="size-7 text-xs" />
+              <span className="min-w-0 flex-1 truncate">{fullName(student)}</span>
+              <span className={`${muted} text-xs`}>{student.student_id}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function InstructorSkills() {
+  const catalog = useLoad("/instructor/skills/");
+  const programs = useLoad("/programs/");
+  const offers = useLoad("/instructor/offers/");
+
+  const [skillForm, setSkillForm] = useState({ name: "", category: "", program: "" });
+  const [skillError, setSkillError] = useState(null);
+  const [skillOk, setSkillOk] = useState("");
+  const [skillBusy, setSkillBusy] = useState(false);
+
+  const blankOffer = { student: null, skill: "", level: "BEGINNER", description: "", availability: "" };
+  const [offerForm, setOfferForm] = useState(blankOffer);
+  const [offerError, setOfferError] = useState(null);
+  const [offerOk, setOfferOk] = useState("");
+  const [offerBusy, setOfferBusy] = useState(false);
+
+  const setSkill = (key) => (event) =>
+    setSkillForm((prev) => ({ ...prev, [key]: event.target.value }));
+  const setOffer = (key) => (event) =>
+    setOfferForm((prev) => ({ ...prev, [key]: event.target.value }));
+
+  async function addSkill(event) {
+    event.preventDefault();
+    setSkillError(null);
+    setSkillOk("");
+    setSkillBusy(true);
+    try {
+      const created = await api("/instructor/skills/", {
+        method: "POST",
+        body: {
+          name: skillForm.name.trim(),
+          category: skillForm.category.trim(),
+          program: Number(skillForm.program),
+        },
+      });
+      catalog.setData((list) =>
+        [...(list ?? []), created].sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      setSkillOk(`${created.name} is now in the catalog.`);
+      setSkillForm({ name: "", category: "", program: "" });
+    } catch (requestError) {
+      setSkillError(requestError);
+    } finally {
+      setSkillBusy(false);
+    }
+  }
+
+  async function uploadOffer(event) {
+    event.preventDefault();
+    setOfferError(null);
+    setOfferOk("");
+    if (!offerForm.student) {
+      setOfferError({ title: "Choose a student", message: "Pick the student this skill is for." });
+      return;
+    }
+    setOfferBusy(true);
+    try {
+      const created = await api("/instructor/offers/", {
+        method: "POST",
+        body: {
+          student: offerForm.student.id,
+          skill: Number(offerForm.skill),
+          level: offerForm.level,
+          description: offerForm.description.trim(),
+          availability: offerForm.availability.trim(),
+        },
+      });
+      offers.setData((list) => [created, ...(list ?? [])]);
+      setOfferOk(`${created.skill_name} was added for ${fullName(offerForm.student)}.`);
+      setOfferForm(blankOffer);
+    } catch (requestError) {
+      setOfferError(requestError);
+    } finally {
+      setOfferBusy(false);
+    }
+  }
+
+  const skills = catalog.data ?? [];
+  const programList = programs.data ?? [];
+
+  return (
+    <section>
+      <PageHeader
+        title="Skills"
+        subtitle="Grow the skill catalog and upload skills on behalf of students so they can start matching."
+      />
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <Card title="Upload a skill for a student">
+          <form onSubmit={uploadOffer} className="flex flex-col gap-4">
+            <ErrorAlert error={offerError} className="mb-0" />
+            {offerOk && <p className={success} role="status">{offerOk}</p>}
+
+            <div className="flex flex-col gap-[0.2rem] text-[0.9rem] text-muted dark:text-ink">
+              <span>Student</span>
+              <StudentPicker
+                selected={offerForm.student}
+                onSelect={(student) => setOfferForm((prev) => ({ ...prev, student }))}
+              />
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Skill">
+                <select className={input} value={offerForm.skill} onChange={setOffer("skill")} required>
+                  <option value="">Choose a skill</option>
+                  {skills.map((skill) => (
+                    <option key={skill.id} value={skill.id}>{skill.name}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Level">
+                <select className={input} value={offerForm.level} onChange={setOffer("level")}>
+                  {LEVELS.map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+
+            <Field label="What can they teach?">
+              <textarea
+                className={input}
+                rows={3}
+                maxLength={500}
+                value={offerForm.description}
+                onChange={setOffer("description")}
+                required
+              />
+            </Field>
+
+            <Field label="Availability (optional)">
+              <input
+                className={input}
+                maxLength={120}
+                value={offerForm.availability}
+                onChange={setOffer("availability")}
+                placeholder="Weekdays after 3 PM"
+              />
+            </Field>
+
+            <button type="submit" className={`${btnPrimary} self-start`} disabled={offerBusy}>
+              {offerBusy ? "Uploading…" : "Upload skill"}
+            </button>
+          </form>
+        </Card>
+
+        <Card title="Add a skill to the catalog">
+          <form onSubmit={addSkill} className="flex flex-col gap-4">
+            <ErrorAlert error={skillError} className="mb-0" />
+            {skillOk && <p className={success} role="status">{skillOk}</p>}
+
+            <Field label="Skill name">
+              <input
+                className={input}
+                maxLength={100}
+                value={skillForm.name}
+                onChange={setSkill("name")}
+                placeholder="AutoCAD 2D drafting"
+                required
+              />
+            </Field>
+            <Field label="Category (optional)">
+              <input
+                className={input}
+                maxLength={60}
+                value={skillForm.category}
+                onChange={setSkill("category")}
+                placeholder="Drafting"
+              />
+            </Field>
+            <Field label="Program">
+              <select className={input} value={skillForm.program} onChange={setSkill("program")} required>
+                <option value="">Choose a program</option>
+                {programList.map((program) => (
+                  <option key={program.id} value={program.id}>
+                    {program.code}{program.name ? `: ${program.name}` : ""}
+                  </option>
+                ))}
+              </select>
+            </Field>
+
+            <button type="submit" className={`${btnPrimary} self-start`} disabled={skillBusy}>
+              {skillBusy ? "Adding…" : "Add to catalog"}
+            </button>
+          </form>
+
+          <p className={`${muted} mb-0 mt-5 text-sm`}>
+            {skills.length} {skills.length === 1 ? "skill" : "skills"} in the catalog.
+          </p>
+        </Card>
+      </div>
+
+      <h2 className="mb-3 mt-8">Recently uploaded</h2>
+      <ErrorAlert error={offers.error} />
+      {!offers.loading && (offers.data ?? []).length === 0 ? (
+        <EmptyState Icon={BookOpen} title="No skills uploaded yet">
+          Skills you upload for students will be listed here.
+        </EmptyState>
+      ) : (
+        <ul className="m-0 grid list-none gap-3 p-0 md:grid-cols-2">
+          {(offers.data ?? []).slice(0, 10).map((offer) => (
+            <li key={offer.id} className="flex gap-3 rounded-[10px] border border-line bg-card p-4">
+              <Avatar user={offer.student} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="m-0 font-semibold">{offer.skill_name}</p>
+                  <span className={`${tagDefault} mb-0!`}>
+                    {offer.level.charAt(0) + offer.level.slice(1).toLowerCase()}
+                  </span>
+                </div>
+                <p className={`${muted} m-0 text-sm`}>{fullName(offer.student)}</p>
+                <p className="mb-0 mt-1 line-clamp-2 text-sm">{offer.description}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
