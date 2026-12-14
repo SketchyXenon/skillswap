@@ -4,23 +4,19 @@ import { api } from '../api.js'
 import AIStatusNotice, { AIResultSource, useAIStatus } from '../components/AIStatusNotice.jsx'
 import { ConfirmActionDialog, Error, Field, SkeletonGrid, muted } from '../components/ui.jsx'
 
-// Rectangular, slightly raised buttons (same look as Offers and Dashboard).
-const btnBase =
-  'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] px-5 py-2.5 text-[15px] font-bold no-underline transition disabled:cursor-not-allowed disabled:opacity-60'
+
+const btnBase = 'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] px-5 py-2.5 text-[15px] font-bold no-underline transition disabled:cursor-not-allowed disabled:opacity-60'
 const btnSolid = `${btnBase} border border-[#2563eb] bg-[#2563eb] text-white shadow-[0_3px_0_#1d4ed8] hover:border-[#1d4ed8] hover:bg-[#1d4ed8]`
 const btnOutline = `${btnBase} border-[1.5px] border-[#2563eb] bg-card text-[#1d4ed8] hover:bg-accent/10 dark:border-accent dark:text-accent`
-// On the featured (blue) card
 const btnWhite = `${btnBase} border border-white bg-white text-[#1d4ed8] shadow-[0_3px_0_rgba(6,24,38,0.35)] hover:bg-white dark:border-[#2563eb] dark:bg-[#2563eb] dark:text-white dark:shadow-[0_3px_0_#1d4ed8] dark:hover:bg-[#1d4ed8]`
 const btnGhostWhite = `${btnBase} border-[1.5px] border-white bg-transparent text-white hover:bg-white/10`
 const fieldCls = 'w-full rounded-[10px] border-[1.5px] border-muted px-3.5 py-2.5 text-base focus:border-accent'
 
-// "bert (3240002)" -> { name: "bert", id: "3240002" }
 function splitUser(user = '') {
   const m = /^(.*?)\s*\((.+)\)$/.exec(user)
   return m ? { name: m[1], id: m[2] } : { name: user.replace(/\s*\(\s*\)\s*$/, ''), id: '' }
 }
 
-// Score ring. The number is always printed, so the score never relies on the ring alone.
 function ScoreRing({ pct, featured }) {
   const size = featured ? 150 : 84
   const r = featured ? 62 : 34
@@ -249,7 +245,7 @@ export default function Matches() {
             </div>
             <div className="flex flex-col items-center gap-2">
               <ScoreRing pct={pct} featured />
-              <span className="text-[13px] font-semibold opacity-90">Similarity</span>
+              <span className="text-[13px] font-semibold opacity-90">Match Similarity</span>
             </div>
           </div>
           <div className="relative flex flex-col gap-3 empty:hidden">{renderPanels(offer)}</div>
