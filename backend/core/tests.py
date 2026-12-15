@@ -891,6 +891,42 @@ class SessionReviewTests(BaseTestCase):
         self.assertEqual(response.status_code, 201)
 
 
+class AchievementProgressTests(BaseTestCase):
+    def test_achievements_endpoint_reports_user_progress_for_each_criteria(self):
+        Achievement.objects.create(
+            code='progress-swaps', name='Swaps', description='Complete swaps',
+            criteria=Achievement.Criteria.SESSIONS_COMPLETED, threshold=4)
+        Achievement.objects.create(
+            code='progress-streak', name='Streak', description='Keep a streak',
+            criteria=Achievement.Criteria.STREAK_WEEKS, threshold=5)
+        Achievement.objects.create(
+            code='progress-reviews', name='Reviews', description='Earn reviews',
+            criteria=Achievement.Criteria.FIVE_STAR_REVIEWS, threshold=3)
+        swap = SwapRequest.objects.create(
+            requester=self.ana, receiver=self.bert,
+            offered_offer=self.ana_offer, requested_offer=self.bert_offer,
+            status=SwapRequest.Status.COMPLETED)
+        session = SwapSession.objects.create(
+            swap_request=swap,
+            direction=SwapSession.Direction.REQUESTER_TEACHES,
+            scheduled_at=timezone.now(), status=SwapSession.Status.DONE)
+        Review.objects.create(
+            session=session, reviewer=self.bert, reviewee=self.ana,
+            rating=5, comment='Helpful exchange')
+        Streak.objects.create(user=self.ana, current_count=2, longest_count=3)
+
+        self.auth(self.ana)
+        response = self.client.get('/api/achievements/')
+
+        self.assertEqual(response.status_code, 200)
+        progress = {item['code']: item['progress'] for item in response.data}
+        self.assertEqual(progress, {
+            'progress-swaps': 1,
+            'progress-streak': 2,
+            'progress-reviews': 1,
+        })
+
+
 class StreakAchievementTests(BaseTestCase):
     def test_streak_increments_across_weeks_and_resets_after_gap(self):
         streak = update_streak_for_completed_session(self.ana)

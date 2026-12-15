@@ -102,13 +102,22 @@ def _post(path, payload):
 
 def complete(system, user):
     """One chat completion. Returns the reply as cleaned plain text."""
-    body, usage = _post('/chat/completions', {
+    payload = {
         'model': settings.AI_MODEL,
         'temperature': 0.4,
         'max_tokens': settings.AI_MAX_TOKENS,
         'messages': [{'role': 'system', 'content': system},
                      {'role': 'user', 'content': user}],
-    })
+    }
+    # Groq's GPT-OSS models spend completion tokens on internal reasoning.
+    # The old 400-token max_tokens cap often left no usable final plan, which
+    # was then interpreted as a stub and served by the mock fallback.
+    if settings.AI_MODEL.lower().startswith('openai/gpt-oss-'):
+        payload.pop('max_tokens')
+        payload['max_completion_tokens'] = settings.AI_MAX_COMPLETION_TOKENS
+        payload['reasoning_effort'] = 'low'
+        payload['include_reasoning'] = False
+    body, usage = _post('/chat/completions', payload)
     try:
         choice = body['choices'][0]
         content = choice['message']['content']

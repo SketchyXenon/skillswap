@@ -484,10 +484,11 @@ class RecommendationSerializer(serializers.ModelSerializer):
 
 class AchievementSerializer(serializers.ModelSerializer):
     earned_at = serializers.SerializerMethodField()
+    progress = serializers.IntegerField(read_only=True)
 
     class Meta:
         model = Achievement
-        fields = ['id', 'code', 'name', 'description', 'criteria', 'threshold', 'earned_at']
+        fields = ['id', 'code', 'name', 'description', 'criteria', 'threshold', 'progress', 'earned_at']
 
     def get_earned_at(self, achievement):
         award = getattr(achievement, 'user_award', None)

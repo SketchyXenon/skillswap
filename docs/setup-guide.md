@@ -76,6 +76,7 @@ Every variable:
 | AI_API_KEY | empty | Enables the AI module (docs/architecture.md). Empty = AI off |
 | AI_BASE_URL | https://api.openai.com/v1 | Any OpenAI-compatible API root |
 | AI_MODEL | gpt-4o-mini | Chat model for drafts, explanations and plans |
+| AI_MAX_COMPLETION_TOKENS | 1200 | GPT-OSS completion budget, including reasoning and final output |
 | AI_EMBEDDING_MODEL | empty | Embedding model; empty keeps the offline vectorizer |
 | AI_TIMEOUT | 20 | Seconds per provider call |
 | AI_RATE | 10/min | Per-user throttle for AI endpoints |

@@ -691,9 +691,20 @@ class AchievementsView(APIView):
     def get(self, request):
         awards = {a.achievement_id: a for a in
                   request.user.user_achievements.select_related('achievement')}
+        progress = {
+            Achievement.Criteria.SESSIONS_COMPLETED: SwapRequest.objects.filter(
+                Q(requester=request.user) | Q(receiver=request.user),
+                status=SwapRequest.Status.COMPLETED).count(),
+            Achievement.Criteria.STREAK_WEEKS: (
+                Streak.objects.filter(user=request.user)
+                .values_list('current_count', flat=True).first() or 0),
+            Achievement.Criteria.FIVE_STAR_REVIEWS: Review.objects.filter(
+                reviewee=request.user, rating=5).count(),
+        }
         achievements = Achievement.objects.all()
         for achievement in achievements:
             achievement.user_award = awards.get(achievement.id)
+            achievement.progress = progress[achievement.criteria]
         return Response(AchievementSerializer(achievements, many=True).data)
 
 

@@ -118,6 +118,23 @@ class ClientTests(BaseAITestCase):
         self.assertEqual(json.loads(request.data)['model'], 'test-model')
         self.assertIsNotNone(urlopen.call_args.kwargs.get('timeout'))
 
+    def test_gpt_oss_uses_reasoning_aware_completion_budget(self):
+        ai_on(self)
+        with self.settings(AI_MODEL='openai/gpt-oss-120b',
+                           AI_MAX_COMPLETION_TOKENS=1200), \
+                mock.patch('ai.client.urllib.request.urlopen',
+                           return_value=http_response({
+                               'choices': [{'message': {'content':
+                                   '1. Review the learner goal (5 min).'}}]})) as urlopen:
+            text, _ = complete('system', 'session details')
+
+        self.assertIn('Review the learner goal', text)
+        payload = json.loads(urlopen.call_args.args[0].data)
+        self.assertEqual(payload['max_completion_tokens'], 1200)
+        self.assertEqual(payload['reasoning_effort'], 'low')
+        self.assertFalse(payload['include_reasoning'])
+        self.assertNotIn('max_tokens', payload)
+
     def test_transient_failure_is_retried_once(self):
         ai_on(self)
         responses = [URLError('down'),
@@ -653,6 +670,30 @@ class EndpointTests(BaseAITestCase):
         SwapSession.objects.filter(pk=session.pk).update(
             status=SwapSession.Status.CANCELLED)
         self.assertEqual(self.client.get(url).status_code, 400)
+
+    def test_gpt_oss_session_plan_returns_provider_output(self):
+        ai_on(self)
+        session = self.accepted_session()
+        self.auth(self.ana)
+        content = ('1. Review the goal (5 min): choose one topic.\\n'
+                   '2. Demonstrate (10 min): model the core technique.\\n'
+                   '3. Practice (15 min): learner tries with guidance.\\n'
+                   '4. Recap (5 min): name one next step.')
+        payload = {'choices': [{'message': {'content': content}}],
+                   'usage': {'prompt_tokens': 50, 'completion_tokens': 80}}
+        with self.settings(AI_MODEL='openai/gpt-oss-120b',
+                           AI_MAX_COMPLETION_TOKENS=1200), \
+                mock.patch('ai.client.urllib.request.urlopen',
+                           return_value=http_response(payload)) as urlopen:
+            response = self.client.get(
+                f'/api/ai/sessions/{session.id}/plan/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['source'], 'provider')
+        self.assertIn('Review the goal', response.data['plan'])
+        request_payload = json.loads(urlopen.call_args.args[0].data)
+        self.assertEqual(request_payload['reasoning_effort'], 'low')
+        self.assertEqual(request_payload['max_completion_tokens'], 1200)
 
     def test_provider_failure_returns_generic_502(self):
         ai_on(self)

@@ -188,6 +188,7 @@ AI_TIMEOUT = int(os.environ.get('AI_TIMEOUT', '20'))
 # instead of an error (docs/architecture.md, AI failure modes).
 AI_MOCK_FALLBACK = os.environ.get('AI_MOCK_FALLBACK', 'true').lower() == 'true'
 AI_MAX_TOKENS = int(os.environ.get('AI_MAX_TOKENS', '400'))
+AI_MAX_COMPLETION_TOKENS = int(os.environ.get('AI_MAX_COMPLETION_TOKENS', '1200'))
 AI_MAX_OUTPUT_CHARS = int(os.environ.get('AI_MAX_OUTPUT_CHARS', '1500'))
 # Circuit breaker: after this many consecutive failures the AI module fails
 # fast (502, no outbound call) for the cooldown period.
