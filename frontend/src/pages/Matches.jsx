@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Sparkles } from "lucide-react";
 import { api } from "../api.js";
 import AIStatusNotice, {
   AIResultSource,
@@ -406,10 +405,7 @@ export default function Matches() {
 
   return (
     <>
-      <h1 className="m-0 flex items-center gap-3 text-4xl font-extrabold tracking-tight">
-        <span className="flex h-12 w-12 items-center justify-center rounded-[14px] bg-accent-soft text-accent dark:bg-accent/15">
-          <Sparkles size={26} aria-hidden="true" />
-        </span>
+      <h1 className="m-0 text-4xl font-extrabold tracking-tight">
         AI matches
       </h1>
       <p className={`${muted} mb-0 mt-3 text-[17px]`}>
