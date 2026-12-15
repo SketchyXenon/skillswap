@@ -66,10 +66,6 @@ export default function InstructorWorkspace() {
   return (
     <div>
       <section className="relative overflow-hidden rounded-2xl bg-brand-deep p-[clamp(1.25rem,4vw,2.25rem)] text-white shadow-card-lg">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-20 -top-24 size-72 rounded-full bg-accent/25 blur-3xl"
-        />
         <div className="relative grid items-end gap-6 lg:grid-cols-[1.4fr_1fr]">
           <div>
             <p className="m-0 text-sm text-white/70">Welcome back, {name}</p>
@@ -106,7 +102,7 @@ export default function InstructorWorkspace() {
           <Link
             key={key}
             to={to}
-            className="flex flex-col gap-3 bg-card p-4 text-ink no-underline transition-colors hover:bg-accent-soft"
+            className="flex flex-col gap-3 bg-card p-4 text-ink no-underline transition-colors hover:bg-accent-soft/60 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent active:bg-accent-soft"
           >
             <Icon size={20} className="text-accent" aria-hidden="true" />
             <span className="text-3xl font-extrabold leading-none">

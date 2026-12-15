@@ -6,7 +6,7 @@ the known gaps. Read this before adding an endpoint.
 ## Authentication
 
 - DRF token authentication (rest_framework.authtoken) on every endpoint except
-  register, token, programs and skills. Passwords use Django's built-in
+  register, token, password reset request/confirm, programs and skills. Passwords use Django's built-in
   hasher (argon2 or PBKDF2 depending on Django version), never plaintext, and
   Django's password validators enforce length and common password checks.
 - Login (POST /auth/token/) returns the same error body whether the username
@@ -14,8 +14,11 @@ the known gaps. Read this before adding an endpoint.
   hash when a username is unknown, reducing timing-based user enumeration.
 - Registration does reveal uniqueness conflicts (username, email, student_id
   already taken). Acceptable for a campus tool; a production deployment
-  should return a uniform response and confirm by email. This is the main
-  known authentication gap.
+  should confirm the email address before enabling the account.
+- Password-reset requests return the same response for known and unknown
+  emails. Reset credentials are cryptographically random, only their SHA-256
+  hashes are stored, links expire, and successful use invalidates outstanding
+  reset links and existing API tokens. Public reset endpoints are throttled.
 - Tokens are long lived and do not expire. Mitigation: rotate by deleting the
   token on logout. Upgrade path: djangorestframework-simplejwt with short
   access tokens and rotating refresh tokens.

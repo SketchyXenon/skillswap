@@ -30,9 +30,12 @@ class WorkspaceAccessTests(APITestCase):
         self.program = make_program()
 
     def make_user(self, username, role):
+        identity = ({'student_id': '3290001'} if role == 'STUDENT'
+                    else {'staff_id': f'STAFF-{username}'})
         return get_user_model().objects.create_user(
             username=username, password='pass12345', role=role,
             program=self.program,
+            **identity,
         )
 
     def test_anonymous_is_rejected(self):

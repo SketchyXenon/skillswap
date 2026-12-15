@@ -120,7 +120,7 @@ export default function InstructorRegister() {
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded-md border border-accent px-4 py-2 font-medium hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full rounded-md border border-accent px-4 py-2 font-medium text-accent transition-colors hover:bg-accent hover:text-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
         >
           {busy ? "Creating account…" : "Create account"}
         </button>

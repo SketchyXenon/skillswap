@@ -121,12 +121,14 @@ function display(record, key) {
   if (key === "offered_skill")
     return `${record.offered_skill} to ${record.requested_skill}`;
   if (key === "name") return record.name || record.code;
+  if (key === "identity") return record.student_id || record.staff_id || "-";
   return record[key] ?? "-";
 }
 
 const TABLE_FIELDS = {
   users: [
     ["username", "Account"],
+    ["identity", "Identity"],
     ["email", "Email"],
     ["role", "Role"],
     ["program", "Program"],
@@ -792,7 +794,46 @@ export default function AdminWorkspace() {
         ) : records.length === 0 ? (
           <p className={`${muted} mb-0 py-5 text-center`}>No records found.</p>
         ) : (
-          <div className="overflow-x-auto rounded-lg border border-line">
+          <>
+          {/* Mobile record cards keep the key fields and actions readable without a page-wide table. */}
+          <ul className="m-0 grid list-none gap-3 p-0 md:hidden">
+            {records.map((record) => (
+              <li key={record.id} className="min-w-0 rounded-xl border border-line bg-card p-3 text-ink shadow-card">
+                <div className="mb-3 flex min-w-0 items-start gap-3">
+                  {canBatchStatus && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${record.username || record.name || record.id}`}
+                      checked={selectedIds.includes(record.id)}
+                      disabled={section === "users" && record.id === user?.id}
+                      onChange={() => setSelectedIds((current) => current.includes(record.id)
+                        ? current.filter((id) => id !== record.id)
+                        : [...current, record.id])}
+                    />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="m-0 break-words font-semibold">{display(record, TABLE_FIELDS[section][0][0]) || `${recordLabel(section)} ${record.id}`}</p>
+                    <p className={`${muted} mb-0 mt-1 text-xs`}>Record #{record.id}</p>
+                  </div>
+                </div>
+                <dl className="m-0 grid min-w-0 gap-2 border-t border-line pt-3 text-sm">
+                  {TABLE_FIELDS[section].slice(1).map(([key, label]) => (
+                    <div key={key} className="grid min-w-0 grid-cols-[minmax(5rem,0.7fr)_minmax(0,1.3fr)] gap-2">
+                      <dt className={`${muted} min-w-0 break-words text-xs font-semibold`}>{label}</dt>
+                      <dd className="m-0 min-w-0 break-words">{display(record, key) || "—"}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-3 flex flex-wrap gap-2 border-t border-line pt-3">
+                  <button type="button" className={`${btnSecondary} min-h-10 flex-1`} onClick={() => startEdit(record)}>Edit</button>
+                  {!(section === "users" && record.id === user?.id) && (
+                    <button type="button" className={`${btnDanger} min-h-10 flex-1`} onClick={() => requestDelete(record)}>Delete</button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto rounded-lg border border-line md:block">
             <table className="w-full min-w-[700px] border-collapse text-left text-sm">
               <thead className="bg-canvas text-muted">
                 <tr>
@@ -895,8 +936,9 @@ export default function AdminWorkspace() {
               </tbody>
             </table>
           </div>
+          </>
         )}
-        <div className="mt-4 flex items-center justify-between gap-3">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <span className={`${muted} text-sm`}>
             Page {page} - {totalCount} records total
           </span>

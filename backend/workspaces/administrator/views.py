@@ -182,7 +182,7 @@ class AdminRecordViewSet(RequireExplicitConfirmationMixin,
 class AdminUserViewSet(AdminRecordViewSet):
     queryset = User.objects.select_related('program')
     serializer_class = AdminUserSerializer
-    search_fields = ('username', 'email', 'student_id', 'first_name', 'last_name')
+    search_fields = ('username', 'email', 'student_id', 'staff_id', 'first_name', 'last_name')
     ordering_fields = ('id', 'username', 'email', 'role')
     filter_fields = ('role', 'is_active', 'program_id')
 

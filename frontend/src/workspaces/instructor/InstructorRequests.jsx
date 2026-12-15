@@ -96,7 +96,7 @@ function RequestCard({ request, busy, onAccept, onDecline }) {
           </button>
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-[0.9rem] py-[0.45rem] font-medium text-ink transition-colors hover:border-danger hover:bg-danger hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-card px-[0.9rem] py-[0.45rem] font-medium text-ink transition-colors hover:border-danger/50 hover:bg-error hover:text-error-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:cursor-not-allowed disabled:opacity-60"
             disabled={busy}
             onClick={() => onDecline(request)}
           >

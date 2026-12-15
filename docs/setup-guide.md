@@ -64,6 +64,13 @@ Every variable:
 | DJANGO_ALLOWED_HOSTS | localhost,127.0.0.1 | Comma separated host list |
 | DJANGO_CORS_ALLOWED_ORIGINS | http://localhost:5173 | Comma-separated browser origins allowed to call the API |
 | DJANGO_TIME_ZONE | Asia/Manila | Your time zone |
+| FRONTEND_URL | http://localhost:5173 | Frontend origin included in password reset emails |
+| PASSWORD_RESET_TIMEOUT | 1800 | Reset link lifetime in seconds |
+| EMAIL_BACKEND | console in DEBUG, SMTP otherwise | Local console delivery prints reset emails in the backend terminal; set Django's SMTP backend to use MailHog or a real mail server |
+| EMAIL_HOST / EMAIL_PORT | 127.0.0.1 / 1025 | SMTP host and port when using the SMTP email backend (MailHog defaults) |
+| EMAIL_HOST_USER / EMAIL_HOST_PASSWORD | empty | Optional SMTP credentials |
+| EMAIL_USE_TLS / EMAIL_USE_SSL | false / false | Enable the corresponding SMTP transport security option when required |
+| DEFAULT_FROM_EMAIL | SkillSwap <no-reply@localhost> | Sender address for reset emails |
 | DB_BACKEND | mysql | `mysql` or `sqlite` |
 | DB_NAME / DB_USER / DB_PASSWORD / DB_HOST / DB_PORT | skillswap / root / empty / 127.0.0.1 / 3306 | MySQL connection |
 | AI_API_KEY | empty | Enables the AI module (docs/architecture.md). Empty = AI off |
@@ -146,6 +153,18 @@ python manage.py runserver
 
 The API is now at http://127.0.0.1:8000/api/ and the admin at
 http://127.0.0.1:8000/admin/.
+
+### Password reset in local development
+
+With `DJANGO_DEBUG=true`, the default email backend is Django's console
+backend. Submit the Forgot password form at http://localhost:5173/forgot-password
+and copy the reset URL printed in the backend terminal. The frontend and API
+remain on localhost; no public URL, tunnel, or internet mail service is needed.
+To inspect messages in a local MailHog instance instead, run MailHog locally
+and set `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`,
+`EMAIL_HOST=127.0.0.1`, and `EMAIL_PORT=1025` in `backend/.env`. MailHog's web
+inbox is usually available at http://localhost:8025. Real inbox delivery
+requires a configured SMTP provider and network access.
 
 Demo accounts created by seed_demo (all use the password from
 SKILLSWAP_DEMO_PASSWORD): students `ana`, `bert`, and `cely`; `instructor_demo`

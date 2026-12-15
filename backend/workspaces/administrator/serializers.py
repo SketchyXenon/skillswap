@@ -1,4 +1,5 @@
 """Explicitly allowlisted serializers for administrator record management."""
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -52,9 +53,9 @@ class AdminUserSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerialize
     class Meta:
         model = User
         fields = ['id', 'username', 'email', 'first_name', 'last_name',
-                  'student_id', 'role', 'is_active', 'program', 'program_id',
+                  'student_id', 'staff_id', 'role', 'is_active', 'program', 'program_id',
                   'year_level']
-        read_only_fields = ['id', 'student_id']
+        read_only_fields = ['id', 'student_id', 'staff_id']
 
     def validate_username(self, value):
         value = value.strip()
@@ -99,6 +100,26 @@ class AdminUserSerializer(RejectUnchangedUpdateMixin, serializers.ModelSerialize
                     role=User.Role.ADMIN, is_active=True).exclude(pk=instance.pk).exists():
                 raise serializers.ValidationError(
                     {'role': 'Keep at least one active administrator account.'})
+        if instance:
+            target_role = attrs.get('role', instance.role)
+            if target_role != instance.role:
+                identity = (instance.student_id if instance.role == User.Role.STUDENT
+                            else instance.staff_id)
+                if not identity:
+                    raise serializers.ValidationError({
+                        'role': 'This account needs an identity number before its role can change.'})
+                if target_role == User.Role.STUDENT:
+                    try:
+                        User._meta.get_field('student_id').run_validators(identity)
+                    except DjangoValidationError as exc:
+                        raise serializers.ValidationError({
+                            'role': 'This staff ID cannot be used as a student ID. Assign a valid student ID first.'
+                        }) from exc
+                    attrs['student_id'] = identity
+                    attrs['staff_id'] = None
+                else:
+                    attrs['student_id'] = None
+                    attrs['staff_id'] = identity
         return self.reject_unchanged(attrs)
 
 

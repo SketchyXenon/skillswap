@@ -1,9 +1,12 @@
 """Test suite: model rules, permissions, swap flow, streaks, achievements, matching."""
 import itertools
 import os
+import re
 from datetime import timedelta
 from unittest import mock
+from urllib.parse import parse_qs, urlparse
 
+from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
@@ -14,10 +17,11 @@ from django.utils import timezone
 from rest_framework.authtoken.models import Token
 from rest_framework.test import APIClient, APIRequestFactory, force_authenticate
 
-from core.models import (Achievement, Program, Recommendation, Review, Skill,
+from core.models import (Achievement, PasswordResetToken, Program, Recommendation, Review, Skill,
                          SkillNeed, SkillOffer, Streak, SwapRequest,
                          SwapSession, User)
 from core.services.matching import cosine_similarity, refresh_recommendations
+from core.services.password_reset import hash_reset_token
 from core.services.streaks import update_streak_for_completed_session
 
 # Monotonic 7-digit student IDs for ORM-created users; explicit IDs used by
@@ -151,6 +155,115 @@ class AuthTests(BaseTestCase):
         self.assertEqual(self.client.post('/api/auth/logout/').status_code, 204)
         self.assertFalse(Token.objects.filter(user=self.ana).exists())
         self.assertEqual(self.client.get('/api/auth/me/').status_code, 401)
+
+
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    FRONTEND_URL='http://localhost:5173',
+    PASSWORD_RESET_TIMEOUT=1800,
+)
+class PasswordResetTests(BaseTestCase):
+    demo_password = 'Demo-seed-Pass!123'
+
+    @classmethod
+    def setUpTestData(cls):
+        with mock.patch.dict(os.environ, {'SKILLSWAP_DEMO_PASSWORD': cls.demo_password}):
+            call_command('seed_demo', verbosity=0)
+
+    def setUp(self):
+        cache.clear()
+        mail.outbox = []
+        self.client = APIClient()
+        self.client.defaults['HTTP_X_CONFIRM_ACTION'] = 'true'
+
+    def request_reset(self, email):
+        return self.client.post('/api/auth/password-reset/', {'email': email})
+
+    def token_from_latest_email(self):
+        match = re.search(r'http://localhost:5173/reset-password\?token=([^\s]+)',
+                          mail.outbox[-1].body)
+        self.assertIsNotNone(match)
+        return parse_qs(urlparse(match.group(0)).query)['token'][0]
+
+    def confirm_reset(self, token, password='A-new-Secure-pass!456', confirm=None):
+        return self.client.post('/api/auth/password-reset/confirm/', {
+            'token': token,
+            'new_password': password,
+            'password_confirm': password if confirm is None else confirm,
+        })
+
+    def test_seeded_student_and_admin_receive_local_reset_email(self):
+        for email in ('ana@cot.edu', 'admin@cot.edu'):
+            with self.subTest(email=email):
+                response = self.request_reset(email)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response['Cache-Control'], 'no-store')
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(mail.outbox[0].to, ['ana@cot.edu'])
+        token = self.token_from_latest_email()
+        self.assertNotIn(token, [reset.token_hash for reset in PasswordResetToken.objects.all()])
+
+    def test_unknown_email_has_same_response_and_sends_nothing(self):
+        known = self.request_reset('ana@cot.edu')
+        mail.outbox.clear()
+        unknown = self.request_reset('not-registered@cot.edu')
+        self.assertEqual(known.status_code, unknown.status_code)
+        self.assertEqual(known.data, unknown.data)
+        self.assertEqual(mail.outbox, [])
+
+    def test_inactive_seeded_account_gets_generic_response_without_email(self):
+        User.objects.filter(username='ana').update(is_active=False)
+        response = self.request_reset('ana@cot.edu')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(PasswordResetToken.objects.filter(
+            user__username='ana').exists())
+
+    def test_reset_changes_demo_password_once_and_revokes_auth_tokens(self):
+        demo = User.objects.get(username='ana')
+        old_token, _ = Token.objects.get_or_create(user=demo)
+        self.assertEqual(self.request_reset('ANA@COT.EDU').status_code, 200)
+        reset_token = self.token_from_latest_email()
+
+        response = self.confirm_reset(reset_token)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Token.objects.filter(pk=old_token.pk).exists())
+        self.assertEqual(self.client.post('/api/auth/token/', {
+            'username': 'ana', 'password': self.demo_password}).status_code, 400)
+        self.assertEqual(self.client.post('/api/auth/token/', {
+            'username': 'ana', 'password': 'A-new-Secure-pass!456'}).status_code, 200)
+        self.assertEqual(self.confirm_reset(reset_token).status_code, 400)
+
+    def test_new_request_invalidates_previous_link(self):
+        self.request_reset('ana@cot.edu')
+        old_reset_token = self.token_from_latest_email()
+        self.request_reset('ana@cot.edu')
+        new_reset_token = self.token_from_latest_email()
+        self.assertNotEqual(old_reset_token, new_reset_token)
+        self.assertEqual(self.confirm_reset(old_reset_token).status_code, 400)
+        self.assertEqual(self.confirm_reset(new_reset_token).status_code, 200)
+
+    def test_expired_malformed_and_used_tokens_are_rejected(self):
+        raw_token = 'valid-looking-reset-token-' + ('x' * 24)
+        expired = PasswordResetToken.objects.create(
+            user=User.objects.get(username='ana'),
+            token_hash=hash_reset_token(raw_token),
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+        self.assertEqual(self.confirm_reset(raw_token).status_code, 400)
+        self.assertIsNone(expired.used_at)
+        self.assertEqual(self.confirm_reset('bad-token').status_code, 400)
+
+    def test_password_mismatch_weak_password_and_email_delivery_failure(self):
+        self.request_reset('ana@cot.edu')
+        reset_token = self.token_from_latest_email()
+        self.assertEqual(self.confirm_reset(reset_token, confirm='Different-pass!456').status_code, 400)
+        self.assertEqual(self.confirm_reset(reset_token, password='123').status_code, 400)
+        with mock.patch('core.views.send_mail', side_effect=OSError('local mail unavailable')):
+            response = self.request_reset('admin@cot.edu')
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(PasswordResetToken.objects.filter(
+            user__username='admin_demo', used_at__isnull=True).exists())
 
 
 def register_payload(**overrides):

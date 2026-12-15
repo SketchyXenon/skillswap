@@ -9,7 +9,7 @@ pinned with Meta.db_table so the schema matches the ERD exactly.
 | Table | Model | Purpose | Key fields |
 |---|---|---|---|
 | programs | Program | Academic programs | code (unique), name |
-| users | User | Custom user (AbstractUser) | email (unique), student_id (unique, 7 digits starting with 32, e.g. 3240000), role, program FK, year_level (1 to 4), bio (max 500) |
+| users | User | Custom user (AbstractUser) | email (unique), role-specific identity: student_id (unique, 7 digits starting with 32) for students or staff_id (unique) for instructors/admins, program FK, year_level (1 to 4), bio (max 500) |
 | skills | Skill | Skill catalog | name (unique), category, program FK |
 | skill_offers | SkillOffer | What a student can teach | user FK, skill FK, description, level, availability, embedding JSON, is_active |
 | skill_needs | SkillNeed | What a student wants to learn | user FK, skill FK, description, embedding JSON |
@@ -49,7 +49,7 @@ pinned with Meta.db_table so the schema matches the ERD exactly.
 | uniq_review_per_session | reviews | A user reviews a session once |
 | uniq_recommendation | recommendations | One cached match per user per offer |
 | uniq_user_achievement | user_achievements | A badge is earned once |
-| users.email, users.student_id | users | Unique identity fields |
+| users.email, users.student_id, users.staff_id | users | Unique account and role identity fields; a check constraint requires exactly the identity column for the user's role |
 | programs.code, skills.name, achievements.code | catalogs | Unique catalog entries |
 | reviews.rating | reviews | Validator: 1 to 5 |
 

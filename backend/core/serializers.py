@@ -7,10 +7,13 @@ from django.core.validators import URLValidator
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
+from rest_framework.authtoken.models import Token
+from rest_framework.validators import UniqueValidator
 
-from .models import (Achievement, Program, Recommendation, Review, Skill,
+from .models import (Achievement, PasswordResetToken, Program, Recommendation, Review, Skill,
                      SkillNeed, SkillOffer, Streak, SwapRequest, SwapSession,
-                     User, YEAR_LEVEL_MAX)
+                     STUDENT_ID_VALIDATOR, User, YEAR_LEVEL_MAX)
+from .services.password_reset import hash_reset_token
 
 
 def duplicate_account_fields(model, values):
@@ -20,6 +23,7 @@ def duplicate_account_fields(model, values):
         'username': 'That username is already taken.',
         'email': 'An account with that email is already registered.',
         'student_id': 'That student ID is already registered.',
+        'staff_id': 'That staff ID is already registered.',
     }
     for field, message in messages.items():
         value = values.get(field)
@@ -75,6 +79,12 @@ class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, style={'input_type': 'password'})
     password_confirm = serializers.CharField(
         write_only=True, style={'input_type': 'password'})
+    student_id = serializers.CharField(
+        min_length=7, max_length=7, trim_whitespace=True,
+        validators=[STUDENT_ID_VALIDATOR, UniqueValidator(
+            queryset=User.objects.all(),
+            message='That student ID is already registered.')],
+        error_messages={'blank': 'Student ID is required.'})
     program = ActiveProgramField(
         queryset=Program.objects.filter(is_active=True))
 
@@ -117,6 +127,73 @@ class RegisterSerializer(serializers.ModelSerializer):
         return User.objects.create_user(**validated_data)
 
 
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+
+    def validate_email(self, value):
+        return value.strip().casefold()
+
+
+class PasswordResetConfirmSerializer(serializers.Serializer):
+    token = serializers.CharField(min_length=32, max_length=128, trim_whitespace=True)
+    new_password = serializers.CharField(
+        write_only=True, trim_whitespace=False, min_length=8, max_length=128)
+    password_confirm = serializers.CharField(
+        write_only=True, trim_whitespace=False, min_length=8, max_length=128)
+
+    default_error_messages = {
+        'invalid_token': 'This password reset link is invalid or has expired. Request a new one.',
+    }
+
+    def validate(self, attrs):
+        if attrs['new_password'] != attrs['password_confirm']:
+            raise serializers.ValidationError({
+                'password_confirm': 'Passwords do not match.'})
+
+        record = PasswordResetToken.objects.select_related('user').filter(
+            token_hash=hash_reset_token(attrs['token']),
+            used_at__isnull=True,
+            expires_at__gt=timezone.now(),
+            user__is_active=True,
+        ).first()
+        if record is None:
+            raise serializers.ValidationError({
+                'token': self.error_messages['invalid_token']})
+
+        try:
+            validate_password(attrs['new_password'], user=record.user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({
+                'new_password': list(exc.messages)}) from exc
+        attrs['_reset_record'] = record
+        return attrs
+
+    def create(self, validated_data):
+        record = validated_data['_reset_record']
+        now = timezone.now()
+        with transaction.atomic():
+            locked = PasswordResetToken.objects.select_for_update().select_related(
+                'user').filter(
+                    pk=record.pk,
+                    used_at__isnull=True,
+                    expires_at__gt=now,
+                    user__is_active=True,
+                ).first()
+            if locked is None:
+                raise serializers.ValidationError({
+                    'token': self.error_messages['invalid_token']})
+
+            user = locked.user
+            user.set_password(validated_data['new_password'])
+            user.save(update_fields=['password'])
+            locked.used_at = now
+            locked.save(update_fields=['used_at'])
+            PasswordResetToken.objects.filter(
+                user=user, used_at__isnull=True).exclude(pk=locked.pk).delete()
+            Token.objects.filter(user=user).delete()
+            return user
+
+
 class UserSerializer(RejectUnchangedUpdateSerializer):
     program = ProgramSerializer(read_only=True)
     skills_offered = serializers.ListField(
@@ -126,11 +203,11 @@ class UserSerializer(RejectUnchangedUpdateSerializer):
 
     class Meta:
         model = User
-        fields = ['id', 'username', 'email', 'student_id', 'role',
+        fields = ['id', 'username', 'email', 'student_id', 'staff_id', 'role',
                   'program', 'year_level', 'bio', 'headline', 'location',
                   'timezone', 'skills_offered', 'skills_wanted', 'availability',
                   'socials']
-        read_only_fields = ['id', 'username', 'email', 'student_id', 'role',
+        read_only_fields = ['id', 'username', 'email', 'student_id', 'staff_id', 'role',
                             'program', 'year_level']
 
     def validate_skills_offered(self, values):

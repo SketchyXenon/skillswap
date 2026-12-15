@@ -7,15 +7,15 @@ cd backend
 python manage.py test
 ```
 
-102 tests in the current suite (47 in `core`, 55 in `ai`). With
-DB_BACKEND=mysql the suite needs a test database; use DB_BACKEND=sqlite if
-no MySQL is available for quick runs.
+The suite includes API integration tests for the core and AI applications.
+With `DB_BACKEND=mysql` it needs a dedicated test database; use
+`--settings=config.test_settings` to run against isolated in-memory SQLite.
 
 ## What is covered, by risk
 
 | Area | Tests | What they prove |
 |---|---|---|
-| Auth | test_register_creates_user_token_and_streak, test_endpoints_require_auth, test_token_login_and_me | Registration creates a token and a streak row; unauthenticated calls get 401; login returns a working token; /auth/me exposes the streak. |
+| Auth | AuthTests, PasswordResetTests | Registration and login work; seeded student/admin demo accounts receive local reset emails; unknown emails get the same response; valid, expired, reused, replaced, malformed, mismatched, and weak-password reset cases are covered; successful reset changes the password and revokes API tokens. |
 | Offers | test_create_offer_generates_embedding, test_duplicate_offer_rejected, test_other_user_cannot_edit_offer | Writing an offer stores a vector; the per user per skill unique rule returns 400; strangers cannot edit. |
 | Swap flow | test_full_swap_flow, test_decline_and_cancel, test_stranger_cannot_see_swap | Accept creates exactly two sessions with both directions; only the receiver accepts; only the receiver declines; only the requester cancels; strangers get 404 because the queryset filters them out; both sessions done completes the request. |
 | Reviews | test_review_rules_and_five_star_award | Reviewing an unfinished session fails; a stranger cannot review; a participant reviews their partner exactly once; a duplicate is rejected; a five star review awards the badge. |
